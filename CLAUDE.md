@@ -10,6 +10,8 @@ Product direction and the build plan live in `docs/product/`:
   phase (or part of one) per session.
 - `email-ingestion.md` — design notes for the forwarding pipeline: architecture, extraction,
   AI cost, privacy and security.
+- `trip-page.md` — design for storing any kind of trip item and the AI-composed trip page: schemas,
+  prompts, test results.
 
 Before scoping or building a feature, read its phase in the roadmap and the docs it links. When a
 decision is made or a phase moves on, update these docs in the same change.

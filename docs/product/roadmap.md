@@ -86,7 +86,7 @@ review.
 
 **Scope**
 
-Split into two slices. 2a doesn't need phase 1's accounts, so it can be built first.
+Split into three slices. 2a doesn't need phase 1's accounts, so it can be built first.
 
 **2a — Receive and store** ✅ (see
 [email-ingestion.md](./email-ingestion.md#receive-and-store-phase-2a))
@@ -113,15 +113,28 @@ Split into two slices. 2a doesn't need phase 1's accounts, so it can be built fi
 - ✅ Flights and each email's status on the trip dashboard.
 - ⬜ Sender rules: verified member addresses only, SPF/DKIM pass; others to an approval queue
   (needs phase 1 accounts).
-- ⬜ Measure Haiku's accuracy on real emails with `pnpm extract`; other booking kinds.
+- ⬜ Measure Haiku's accuracy on real emails with `pnpm extract` (now part of 2c).
+
+**2c — Any trip item** ⬜ (see [trip-page.md](./trip-page.md))
+
+- First, without the database: the general extractor in `pnpm extract`, run on 20 or more real emails
+  of different kinds. Record accuracy and cost, and confirm the schema on the live API.
+- `bookings` becomes `trip_items`, with a migration that keeps existing flights; date-only times;
+  private details; new duplicate matching.
+- Every email goes to Claude. schema.org markup still wins for the flights it describes, but no longer
+  stops the rest of the email being read.
+- Failed checks keep the item and flag it, rather than dropping it.
+- The dashboard lists every kind of item in a plain timeline (later the page's fallback).
+- Done when: a hotel, a car, a restaurant, a package and something unusual, all from real emails, show
+  correctly on the dashboard, and no booking reference or door code appears in shared text.
 
 **Out of scope:** the board UI beyond a basic list for testing.
 
 **Done when:** forwarding a real booking email from a member's address produces a correct
 pending booking within a minute on production, and duplicates and unknown senders are handled.
 
-**Open questions:** is Haiku 5.5 accurate enough on real flight emails? Which kind comes
-next (stays, probably)?
+**Open questions:** is Haiku 5.5 accurate enough on real emails? Do we store prices now, for expense
+splitting later?
 
 ---
 
@@ -129,10 +142,19 @@ next (stays, probably)?
 
 **Goal:** the thing people actually use — on a phone first.
 
-**Scope**
+**3a — The composed page** (needs 2c, not accounts; design in [trip-page.md](./trip-page.md))
+
+- The blocks as React components: alert, arrivals, stay, timeline, card, checklist.
+- `trip_pages` and the page-plan step in the existing job: 30-second wait, daily refresh near the trip,
+  per-trip daily cap, tokens logged.
+- Plan checks, the "Also on this trip" catch-all and the plain-timeline fallback.
+- Gaps found by code: no return flight; "6 of 9 added" once members exist.
+- Done when: forwarding a new email updates the page within two minutes, opening it makes no AI call,
+  and it still works with the AI switched off.
+
+**3b — The group features** (needs phase 1 accounts)
 
 - Review step: "check this" cards for pending bookings, every field editable, confirm or discard.
-- Itinerary timeline in local times; stays with address and check-in; events.
 - **Who arrives when**, and **who's missing** ("6 of 9 flights added") with a nudge (email; WhatsApp
   share link).
 - Map booking travellers to members (fuzzy name match + confirm).
@@ -145,8 +167,8 @@ next (stays, probably)?
 **Done when:** a real group can run a real trip on it — the organiser forwards the stay, others
 forward flights, everyone can see arrivals on their phone.
 
-**Open questions:** what does an empty board look like on day one? Who can edit or delete a
-booking — forwarder, organiser, anyone?
+**Open questions:** the four in [trip-page.md](./trip-page.md#open-questions-for-review). What does an
+empty board look like on day one? Who can edit or delete a booking — forwarder, organiser, anyone?
 
 ---
 
