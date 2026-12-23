@@ -19,6 +19,10 @@ the details onto a shared **trip board**:
 - where we're staying, check-in times, addresses
 - the documents people need to hand during the trip
 
+Trips are full of things no fixed list predicts: a ferry, a ski lesson, a babysitter. The board takes
+any of them. Facts are stored in the database; AI arranges the page from ready-made components and
+points out what connects them. Design: [trip-page.md](./trip-page.md).
+
 ### Why this first
 
 - **Unique value on its own.** "Forward it and the whole group can see it" is something groups
@@ -64,6 +68,8 @@ hasn't, who arrives when, nudges for the gaps — and later, who owes whom.
   default.
 - **Inbound email is untrusted data.** The AI only extracts; it never acts on instructions written
   inside an email.
+- **Facts come from the database, never from AI prose.** AI chooses what to show and writes short
+  notes; times, addresses and flight numbers are always rendered from stored data.
 - **Money is stored as integer minor units** (cents/pence), never floats.
 - **Domain logic stays out of the UI.** Shared infrastructure lives in `src/server/`,
   feature logic in `src/features/<name>/server/` (guarded with `server-only`), exposed through
@@ -142,3 +148,10 @@ separate project.
 | 2026-10-30 | Extraction job runs in the app; `inbound_emails` is its queue | No new service or dependency; NOTIFY wakes it, a poll backs it up                |
 | 2026-10-30 | Extractors are pluggable per booking kind; flights first      | New kinds plug in without touching the pipeline, job or Claude call              |
 | 2026-10-30 | Default extraction model: Claude Haiku 5.5                    | Cost first; to be checked against real emails with `pnpm extract`                |
+| 2026-12-23 | One table for any kind of trip item; only flights add detail  | Unusual items aren't lost; replaces the per-kind tables of 2026-10-30            |
+| 2026-12-23 | One general extractor beside flights; all email goes to AI    | A keyword filter can't spot the unexpected; ~0.1¢ an email                       |
+| 2026-12-23 | AI arranges the page from ready-made blocks, writes no HTML   | Facts stay exact and layout stable; ~0.1–0.4¢ an update                          |
+| 2026-12-23 | The page plan is saved; it regenerates on change, not on view | Cost follows emails, not traffic; the page works when AI is down                 |
+| 2026-12-23 | Predictable gaps (no return flight, who's missing) are code   | Haiku mentioned a planted one in only 1 of 10 test plans                         |
+| 2026-12-23 | Screenshots and pasted text are accepted alongside email      | Many plans never arrive by email; same extraction, ~0.15¢ a screenshot           |
+| 2026-12-23 | The uploader confirms what was read from an image             | Look-alike characters in references were misread in every test run               |

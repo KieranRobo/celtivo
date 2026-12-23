@@ -4,6 +4,10 @@ Technical notes for the forwarding pipeline behind the trip board. These are the
 for scoping, not a final spec — confirm or revise them in the phase that builds each part (see
 [roadmap.md](./roadmap.md)).
 
+> **Changing in phase 2c.** Extraction moves from flights only to any kind of trip item, which changes
+> the extractors, data model, duplicate matching and pre-filter below. The target design and test
+> results are in [trip-page.md](./trip-page.md). This file describes what is built today.
+
 ## Pipeline
 
 ```
