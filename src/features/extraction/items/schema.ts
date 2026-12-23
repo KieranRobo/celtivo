@@ -1,0 +1,146 @@
+import { z } from "zod";
+
+import type { ExtractionPath } from "@/features/bookings/schema";
+
+// What Claude returns for any kind of trip item, and what we keep after checking it. The
+// design and its test results are in docs/product/trip-page.md.
+//
+// Structured outputs on Haiku 5.5 allow at most 16 nullable fields per request, and this uses
+// 14. A test counts them. Prefer an entry in `details` to a new nullable field.
+
+export const itemCategories = ["stay", "transport", "food", "activity", "other"] as const;
+export const tripItemCategories = ["flight", ...itemCategories] as const;
+export type TripItemCategory = (typeof tripItemCategories)[number];
+
+const LOCAL_TIME =
+  "Local date and time exactly as printed, ISO 8601 without an offset: 2027-02-06T07:15. Date only (2027-02-06) when the email gives no time. Null when there is no date";
+
+const detail = z.object({ label: z.string(), value: z.string() });
+
+const legEnd = z.object({
+  airport: z.string().nullable().describe("IATA airport code, e.g. LHR"),
+  localTime: z.string().nullable().describe(LOCAL_TIME),
+  timeZone: z.string().nullable().describe("IANA time zone of this airport, e.g. Europe/London"),
+});
+
+const flight = z.object({
+  provider: z.string().nullable(),
+  reference: z.string().nullable().describe("Booking reference / PNR"),
+  people: z.array(z.string()).describe("Passenger names exactly as written"),
+  segments: z
+    .array(
+      z.object({
+        airline: z.string().nullable(),
+        flightNumber: z.string().nullable().describe("Carrier code and number, e.g. BA342"),
+        departure: legEnd,
+        arrival: legEnd,
+      }),
+    )
+    .describe(
+      "Every flight leg in the booking, in travel order, including connections and returns",
+    ),
+  details: z.array(detail).describe("Other useful facts, e.g. baggage"),
+});
+
+const item = z.object({
+  category: z.enum(itemCategories),
+  kind: z
+    .string()
+    .describe("Short lower-case description of what this is, e.g. car rental, ski lesson, ferry"),
+  title: z.string().describe("Short name for the group, e.g. Hotel Sol, Málaga"),
+  provider: z.string().nullable(),
+  reference: z.string().nullable().describe("Booking or order reference"),
+  startsLocal: z.string().nullable().describe(LOCAL_TIME),
+  endsLocal: z.string().nullable().describe(LOCAL_TIME),
+  timeZone: z.string().nullable().describe("IANA time zone of the place, e.g. Europe/Madrid"),
+  location: z.string().nullable().describe("Address or meeting point"),
+  people: z.array(z.string()).describe("People named on the booking, exactly as written"),
+  details: z.array(detail).describe("Any other fact the group would find useful, one per entry"),
+  privateDetails: z.array(detail).describe("Door and lockbox codes, wifi passwords, booking PINs"),
+  summary: z.string().describe("One or two plain sentences for the group"),
+  endTimeZone: z
+    .string()
+    .nullable()
+    .describe(
+      "IANA time zone where it ends, only when that differs from timeZone, such as a ferry to another country",
+    ),
+});
+
+/** Claude's answer. `parts` comes first so that it lists the plans before filling them in. */
+export const extractionSchema = z.object({
+  parts: z
+    .array(z.object({ category: z.enum(tripItemCategories), name: z.string() }))
+    .describe(
+      "First, every separate confirmed plan in the email, one short name each. A flight booking is one part, all its legs together",
+    ),
+  flights: z.array(flight).describe("One entry for each flight part"),
+  items: z.array(item).describe("One entry for every other part, in the same order"),
+  uncertain: z
+    .array(z.string())
+    .describe(
+      "Anything you inferred, or that is cropped or hard to read, in a few words each. Empty when everything is plainly shown",
+    ),
+});
+
+export type RawExtraction = z.infer<typeof extractionSchema>;
+export type RawItem = RawExtraction["items"][number];
+type RawLeg = RawExtraction["flights"][number]["segments"][number];
+/** `at` is set only on times from schema.org markup, whose offsets give the exact instant. */
+export type RawLegEnd = RawLeg["departure"] & { at?: string };
+export type RawFlight = Omit<RawExtraction["flights"][number], "segments"> & {
+  segments: (Omit<RawLeg, "departure" | "arrival"> & {
+    departure: RawLegEnd;
+    arrival: RawLegEnd;
+  })[];
+  path?: ExtractionPath;
+};
+
+export type Detail = z.infer<typeof detail>;
+
+type TripItemBase = {
+  provider: string | null;
+  /** Private, like `privateDetails`: hidden wherever it turns up in text the group reads. */
+  reference: string | null;
+  people: string[];
+  details: Detail[];
+  path: ExtractionPath;
+  /** What our checks found wrong. The bad field is blanked and the item kept. */
+  issues: string[];
+};
+
+export type LegEnd = {
+  airport: string | null;
+  /** As printed: "2027-02-06T07:15", or "2027-02-06" when no time was given. */
+  localTime: string | null;
+  timeZone: string | null;
+  /** The instant, for sorting; null without both a time and a zone. */
+  at: string | null;
+};
+
+export type FlightLeg = {
+  airline: string | null;
+  flightNumber: string | null;
+  departure: LegEnd;
+  arrival: LegEnd;
+};
+
+export type FlightItem = TripItemBase & { category: "flight"; segments: FlightLeg[] };
+
+export type GeneralItem = TripItemBase & {
+  category: (typeof itemCategories)[number];
+  kind: string;
+  title: string;
+  summary: string;
+  location: string | null;
+  /** As printed, like `LegEnd.localTime`. */
+  startsLocal: string | null;
+  endsLocal: string | null;
+  timeZone: string | null;
+  /** Only when it ends in another zone, like a ferry to Morocco. */
+  endTimeZone: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  privateDetails: Detail[];
+};
+
+export type TripItem = FlightItem | GeneralItem;
