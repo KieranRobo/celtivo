@@ -26,6 +26,20 @@ Status: ⬜ not started · 🟨 in progress · ✅ done
 
 ---
 
+## Getting to a first real test
+
+The order that puts something usable in front of a real group soonest, one pull request each:
+
+1. **2c, extraction only.** Run it on real bookings. If accuracy is poor, fix that before going on.
+2. **2c, storage and a plain timeline.** Deploy. From here a real trip can use it.
+3. **2d, screenshots and pasted text.**
+4. **3a, the composed page.** Tune it with what real trips have collected by then.
+
+Accounts and sender checks (phase 1, the rest of 2b) can wait while only people we know use it, and
+must be done before anyone else does.
+
+---
+
 ## Phase 0 — Extraction prototype ⬜
 
 **Goal:** prove extraction is accurate enough and learn what it really costs, before building
@@ -86,7 +100,7 @@ review.
 
 **Scope**
 
-Split into three slices. 2a doesn't need phase 1's accounts, so it can be built first.
+Split into four slices. 2a doesn't need phase 1's accounts, so it can be built first.
 
 **2a — Receive and store** ✅ (see
 [email-ingestion.md](./email-ingestion.md#receive-and-store-phase-2a))
@@ -117,8 +131,8 @@ Split into three slices. 2a doesn't need phase 1's accounts, so it can be built 
 
 **2c — Any trip item** ⬜ (see [trip-page.md](./trip-page.md))
 
-- First, without the database: the general extractor in `pnpm extract`, run on 20 or more real emails
-  of different kinds. Record accuracy and cost, and confirm the schema on the live API.
+- First, without the database: the general extractor in `pnpm extract`, taking `.eml` files, images and
+  text, run on 20 or more real bookings of different kinds. Record accuracy and cost, and confirm the schema on the live API.
 - `bookings` becomes `trip_items`, with a migration that keeps existing flights; date-only times;
   private details; new duplicate matching.
 - Every email goes to Claude. schema.org markup still wins for the flights it describes, but no longer
@@ -127,6 +141,17 @@ Split into three slices. 2a doesn't need phase 1's accounts, so it can be built 
 - The dashboard lists every kind of item in a plain timeline (later the page's fallback).
 - Done when: a hotel, a car, a restaurant, a package and something unusual, all from real emails, show
   correctly on the dashboard, and no booking reference or door code appears in shared text.
+
+**2d — Screenshots and pasted text** ⬜ (see
+[trip-page.md](./trip-page.md#reading-screenshots-and-pasted-text))
+
+- "Add something" on the trip page: up to 10 images, or pasted text. Same extraction as email.
+- `trip_uploads`, a private R2 bucket with a write token, images deleted once confirmed or discarded
+  (7 days at most), 20 uploads per trip per day.
+- A confirm-and-edit step before an upload reaches the trip.
+- Later: images and PDFs attached to forwarded emails.
+- Done when: from a phone, a real app screenshot, a chat and a photographed ticket each become correct
+  items after confirming, and the images are gone from R2.
 
 **Out of scope:** the board UI beyond a basic list for testing.
 

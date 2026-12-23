@@ -153,3 +153,5 @@ separate project.
 | 2026-12-23 | AI arranges the page from ready-made blocks, writes no HTML   | Facts stay exact and layout stable; ~0.1–0.4¢ an update                          |
 | 2026-12-23 | The page plan is saved; it regenerates on change, not on view | Cost follows emails, not traffic; the page works when AI is down                 |
 | 2026-12-23 | Predictable gaps (no return flight, who's missing) are code   | Haiku mentioned a planted one in only 1 of 10 test plans                         |
+| 2026-12-23 | Screenshots and pasted text are accepted alongside email      | Many plans never arrive by email; same extraction, ~0.15¢ a screenshot           |
+| 2026-12-23 | The uploader confirms what was read from an image             | Look-alike characters in references were misread in every test run               |
