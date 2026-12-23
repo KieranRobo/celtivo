@@ -25,7 +25,7 @@ pnpm dev          # http://localhost:3000 — applies pending migrations on star
 | `pnpm db:studio`      | Browse the database in Drizzle Studio                |
 | `pnpm inbound:send`   | Run an `.eml` through the inbound pipeline locally   |
 | `pnpm inbound:deploy` | Deploy the inbound Email Worker to Cloudflare        |
-| `pnpm extract`        | Run booking extraction on `.eml` files (no database) |
+| `pnpm extract`        | Read trip items from emails and images (no database) |
 
 ## Docker
 
@@ -99,11 +99,16 @@ as "pending review". It starts with the server when `ANTHROPIC_API_KEY` is set; 
 wakes it through Postgres `NOTIFY`, and it also polls every minute. Design and the
 add-a-booking-kind guide: [email-ingestion.md](./docs/product/email-ingestion.md#extract-phase-2b).
 
-**Locally** it reads raw mail from `.inbound/` (where `pnpm inbound:send` writes). To try the
-extraction alone on real emails, without a database:
+**Locally** it reads raw mail from `.inbound/` (where `pnpm inbound:send` writes).
+
+`pnpm extract` tries the extractor that will replace it, which reads any kind of trip item from
+emails, screenshots and text files ([design](./docs/product/trip-page.md)). It uses no database, and
+prints what each file yields, anything to check, and the cost:
 
 ```bash
-pnpm extract fixtures/emails/*.eml     # fixtures/emails/ is gitignored: real emails hold personal data
+pnpm extract fixtures/emails/*.eml     # fixtures/emails/ is gitignored: real bookings hold personal data
+pnpm extract --destination "Málaga, Spain" --time-zone Europe/Madrid chat.txt screenshot.png
+pnpm extract --together page-1.png page-2.png                            # one booking, several images
 EXTRACTION_MODEL=claude-sonnet-5-5 pnpm extract fixtures/emails/ba.eml   # compare models
 ```
 

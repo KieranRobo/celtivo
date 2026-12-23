@@ -6,7 +6,8 @@ for scoping, not a final spec — confirm or revise them in the phase that build
 
 > **Changing in phase 2c.** Extraction moves from flights only to any kind of trip item, which changes
 > the extractors, data model, duplicate matching and pre-filter below. The target design and test
-> results are in [trip-page.md](./trip-page.md). This file describes what is built today.
+> results are in [trip-page.md](./trip-page.md). This file describes what the deployed app does today;
+> `pnpm extract` already runs the new extractor.
 
 ## Pipeline
 
@@ -145,8 +146,8 @@ no zones, so those segments have a null zone.
   Set a spend limit in the Anthropic Console too.
 
 **Model:** `claude-haiku-5-5` by default (`EXTRACTION_MODEL` to change), at effort `medium`.
-Chosen for cost before accuracy has been measured — check it with `pnpm extract` on real emails
-(the phase 0 script) and switch if times or legs come out wrong.
+Chosen for cost before accuracy has been measured on real emails. `pnpm extract` now runs the general
+extractor that replaces this one: check it there, and switch if times or legs come out wrong.
 
 **Not yet:** sender verification (needs accounts, phase 1), PDF attachments, reschedules and
 cancellations updating a booking (phase 4), other kinds.

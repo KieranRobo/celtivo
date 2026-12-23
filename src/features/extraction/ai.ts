@@ -79,7 +79,8 @@ function systemPrompt(extractors: readonly Extractor[]): string {
   ].join("\n");
 }
 
-function emailPrompt(email: ParsedEmail): string {
+/** The email as Claude sees it, marked off from anything else in the message. */
+export function emailPrompt(email: ParsedEmail): string {
   const body =
     email.text.length > MAX_TEXT_CHARS
       ? `${email.text.slice(0, MAX_TEXT_CHARS)}\n[… email truncated]`
