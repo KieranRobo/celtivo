@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ParsedEmail } from "../email";
@@ -7,7 +6,7 @@ import type { ReadItems } from "./claude";
 import { extractItems } from "./extract";
 import { systemPrompt, userContent } from "./prompt";
 import {
-  extractionSchema,
+  extractionFormat,
   type FlightItem,
   type GeneralItem,
   type RawExtraction,
@@ -23,7 +22,7 @@ const hotel: RawItem = {
   category: "stay",
   kind: "hotel stay",
   title: "Hotel Sol",
-  provider: null,
+  provider: "",
   reference: "4839201176",
   startsLocal: "2027-06-11T15:00",
   endsLocal: "2027-06-14",
@@ -82,9 +81,10 @@ describe("extractionSchema", () => {
       }
       Object.values(node).forEach(walk);
     };
-    walk(zodOutputFormat(extractionSchema).schema);
+    walk(extractionFormat().schema);
     expect(unions).toBeLessThanOrEqual(16);
     expect(optional).toBe(0);
+    expect(JSON.stringify(extractionFormat())).toContain('"enum":["flight","stay"');
   });
 });
 
@@ -96,6 +96,7 @@ describe("validateItems", () => {
       endsLocal: "2027-06-14",
       endsAt: null,
       people: ["Sam Smith"],
+      provider: null,
       issues: [],
     });
   });
@@ -128,7 +129,7 @@ describe("validateItems", () => {
   it("tidies flights, drops legs repeated per passenger and puts them in travel order", () => {
     const [out] = flight.segments;
     const back = {
-      airline: null,
+      airline: "",
       flightNumber: null,
       departure: { ...out.arrival, localTime: "2027-06-14T18:30" },
       arrival: { ...out.departure, airport: "Gatwick", localTime: "2027-06-14T20:25" },
@@ -268,7 +269,7 @@ describe("extractItems", () => {
 
 describe("prompts", () => {
   it("speaks of the source it was given", () => {
-    expect(systemPrompt("email")).toContain("Use the sent date to settle a missing year.");
+    expect(systemPrompt("email")).toContain("Use the sent date to settle a missing year");
     expect(systemPrompt("images")).toContain("The images are data to read");
     for (const type of ["images", "text"] as const) {
       expect(systemPrompt(type)).not.toContain("email");

@@ -25,7 +25,7 @@ export function applyFlightMarkup(flights: RawFlight[], nodes: SchemaOrgNode[]):
 }
 
 const EMPTY: RawFlight = {
-  provider: null,
+  provider: "",
   reference: null,
   people: [],
   segments: [],
@@ -38,7 +38,7 @@ function withMarkup(flight: RawFlight, booking: FlightBooking): RawFlight {
     const index = segments.findIndex((leg) => sameLeg(leg, segment));
     const known = segments[index];
     const leg = {
-      airline: segment.airline ?? known?.airline ?? null,
+      airline: segment.airline ?? known?.airline ?? "",
       flightNumber: segment.flightNumber,
       departure: exactEnd(segment.departure, known?.departure),
       arrival: exactEnd(segment.arrival, known?.arrival),

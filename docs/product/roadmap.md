@@ -30,7 +30,8 @@ Status: ⬜ not started · 🟨 in progress · ✅ done
 
 The order that puts something usable in front of a real group soonest, one pull request each:
 
-1. **2c, extraction only.** Run it on real bookings. If accuracy is poor, fix that before going on.
+1. **2c, extraction only.** 🟨 Built, and accurate on made-up bookings. Still to do: run it on real
+   ones. If accuracy is poor, fix that before going on.
 2. **2c, storage and a plain timeline.** Deploy. From here a real trip can use it.
 3. **2d, screenshots and pasted text.**
 4. **3a, the composed page.** Tune it with what real trips have collected by then.
@@ -129,10 +130,12 @@ Split into four slices. 2a doesn't need phase 1's accounts, so it can be built f
   (needs phase 1 accounts).
 - ⬜ Measure Haiku's accuracy on real emails with `pnpm extract` (now part of 2c).
 
-**2c — Any trip item** ⬜ (see [trip-page.md](./trip-page.md))
+**2c — Any trip item** 🟨 (see [trip-page.md](./trip-page.md))
 
-- First, without the database: the general extractor in `pnpm extract`, taking `.eml` files, images and
-  text, run on 20 or more real bookings of different kinds. Record accuracy and cost, and confirm the schema on the live API.
+- ✅ First, without the database: the general extractor in `pnpm extract`, taking `.eml` files, images and
+  text. The schema is confirmed on the live API, with
+  [accuracy and cost](./trip-page.md#on-the-live-api) recorded for the made-up set.
+- ⬜ Run it on 20 or more real bookings of different kinds, and record accuracy and cost.
 - `bookings` becomes `trip_items`, with a migration that keeps existing flights; date-only times;
   private details; new duplicate matching.
 - Every email goes to Claude. schema.org markup still wins for the flights it describes, but no longer

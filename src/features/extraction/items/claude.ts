@@ -1,9 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 
 import { DEFAULT_MODEL, PermanentExtractionError, type AiUsage } from "../ai";
 import { systemPrompt, userContent, type ExtractionSource, type TripContext } from "./prompt";
-import { extractionSchema, type RawExtraction } from "./schema";
+import { extractionFormat, extractionSchema, type RawExtraction } from "./schema";
 
 export type ReadItems = (
   source: ExtractionSource,
@@ -18,13 +17,13 @@ export function claudeItemReader(
   client = new Anthropic(),
   model = process.env.EXTRACTION_MODEL || DEFAULT_MODEL,
 ): ReadItems {
-  const { type, schema } = zodOutputFormat(extractionSchema);
+  const format = extractionFormat();
 
   return async (source, trip) => {
     const response = await client.messages.create({
       model,
       max_tokens: 16_000,
-      output_config: { effort: "medium", format: { type, schema } },
+      output_config: { effort: "medium", format },
       system: systemPrompt(source.type),
       messages: [{ role: "user", content: userContent(source, trip) }],
     });

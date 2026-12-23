@@ -155,3 +155,4 @@ separate project.
 | 2026-12-23 | Predictable gaps (no return flight, who's missing) are code   | Haiku mentioned a planted one in only 1 of 10 test plans                         |
 | 2026-12-23 | Screenshots and pasted text are accepted alongside email      | Many plans never arrive by email; same extraction, ~0.15¢ a screenshot           |
 | 2026-12-23 | The uploader confirms what was read from an image             | Look-alike characters in references were misread in every test run               |
+| 2026-12-23 | Extraction schema: 13 nullable fields, sent as our own JSON   | The live API refused 17, and the SDK's Zod helper leaves enums unenforced        |
