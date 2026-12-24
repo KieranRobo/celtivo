@@ -169,3 +169,5 @@ separate project.
 | 2026-12-24 | Hide the notes when an item changes, until the next plan       | A wrong note is worse than none; the facts are always current                    |
 | 2026-12-24 | `TRIP_PAGE=off` shows the plain timeline                       | A way back that needs no deploy or database change                               |
 | 2026-12-24 | Tell Claude today's date only from a week before the trip      | It wrote countdowns that would go stale; daily updates only start then           |
+| 2026-12-24 | Open trip pages poll for changes; nothing is pushed            | One cheap query, no open connections to manage, and it survives restarts         |
+| 2026-12-24 | Hold page updates while an upload is unfinished                | A refresh can become a full reload, which would lose what's typed                |

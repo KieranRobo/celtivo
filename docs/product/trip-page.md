@@ -2,7 +2,8 @@
 
 _Proposed 2026-12-23. Built for emails: extraction, storage, duplicate matching and a plain timeline
 (`src/features/extraction/items/`, `src/features/trip-items/`). Built for screenshots and pasted text too
-(`src/features/uploads/`), and for the composed page (`src/features/trip-page/`). Not built: editing items
+(`src/features/uploads/`), for the composed page (`src/features/trip-page/`), and for keeping an open page
+up to date (`src/features/trip-live/`). Not built: editing items
 on the trip. It has not been tried on real bookings or a real phone._
 
 ## Summary
@@ -368,6 +369,32 @@ These checks can't tell whether a note is true. See [what this doesn't prove](#w
 `generated_at`, model, token counts, the next refresh, recent run times, retry and lock times, and the last
 error. The step runs in the app, beside the email job but apart from it (`src/features/trip-page/job.ts`).
 
+## Keeping an open page up to date
+
+Built in `src/features/trip-live/`. An open page polls `GET /api/trips/<slug>/status` and calls
+`router.refresh()` when the trip has changed.
+
+- **The answer is a fingerprint and whether work is in progress,** never trip content. It's one query, about
+  1 ms, never cached, with no Claude call.
+- **The fingerprint covers everything the page shows.** Items, people and flight legs go in by row version, so
+  no reference or door code is hashed. **Anything new on the page has to be added to that query**
+  (`repository.ts`), or open pages won't notice it.
+- **Pending uploads aren't in it.** Reading one changes the AI cost, which the page already shows everyone.
+- **The page reads its fingerprint before anything else,** so a change while it loads is caught by the first
+  check.
+- **Every 3 seconds while emails are being read or the page is being arranged, otherwise every 15.** Work
+  stops counting when its lock runs out, when it waits for a retry, or after 5 minutes without starting. An
+  email read within one 15-second gap appears without "Reading 1 email…" ever showing.
+- **Nothing while the tab is hidden,** then at once on return or reconnect. After repeated errors the wait
+  doubles, up to 4 minutes.
+- **The reader's place is kept.** The topmost thing on screen stays where it was, even when a new plan moves it to
+  another block, and open details stay open. New items fade in, unless reduced motion is on. Screen
+  readers hear "1 new item on the trip" politely.
+- **The page is held while an upload is unfinished:** the dialog is open, an upload is still being read or
+  failed to send, or it has unsaved edits. `router.refresh()` becomes a full page load when the server is down
+  or was just deployed, which would lose what's typed. If the trip changes meanwhile, the page says so.
+- After a deploy, the next change therefore reloads open pages in full, once.
+
 ## Validation
 
 Run on 2026-12-23 with Haiku 5.5, using the repo's own email parser and prototype versions of the checks
@@ -506,6 +533,19 @@ Run on 2026-12-24 with the built step on the live API at `low` effort, 20 runs p
 - **30 page opens made no Claude call.** No reference, private detail or price was in any request to Claude or
   any page's HTML.
 
+### An open page, updating
+
+Run on 2026-12-24 in Chromium at desktop and phone widths, on the live API for emails and uploads:
+
+- **Five emails appeared in two open browsers,** the first within 15 seconds, and so did the new plan, with no
+  page reload.
+- **An unchanged trip never refreshed:** 11 polls over three minutes, including a 40-second server restart.
+- **A hidden tab made no polls in 35 seconds,** and caught up within 0.1 seconds of returning. Reconnecting was
+  the same.
+- **Text being typed on "Is this right?" survived** the trip changing and the server going down.
+- **The item being read stayed within half a pixel** when others were added above it and when the page was
+  rearranged.
+
 ### Cost and speed
 
 From the prototype runs, at $0.10 / $0.50 per million input / output tokens, with no caching:
@@ -533,7 +573,7 @@ so the page should show the new item straight away in a plain card while the pla
 - **That notes are true.** Only the planted clashes were scored, and wrong notes were seen (above). The label
   says they're written by AI, and the facts beside them come from the database.
 - **Uploads from a real phone.** The flow was tested in desktop Chromium at desktop and phone widths, not in
-  Safari, and not through Cloudflare. That HEIC photos arrive converted on an iPhone is unconfirmed.
+  Safari, and not through Cloudflare. Nor was keeping the reader's place. That HEIC photos arrive converted on an iPhone is unconfirmed.
 - **Taste.** The checks show plans are valid, not that people like the page. That needs a real group.
 
 ## Privacy
