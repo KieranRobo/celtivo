@@ -142,8 +142,14 @@ the result before it reaches the trip. Design:
 3. `R2_ENDPOINT=https://<account-id>.eu.r2.cloudflarestorage.com` (the EU endpoint, because the
    bucket is in the EU jurisdiction; the account ID is on the R2 overview page).
 
+**The trip page** is arranged by Claude about 30 seconds after a trip's items change, then saved, so opening it
+makes no call (`src/features/trip-page/`). It only needs `ANTHROPIC_API_KEY`. `TRIP_PAGE=off` turns this off and
+shows the plain timeline. Each trip's plan and last error are in `trip_pages`. Design:
+[trip-page.md](./docs/product/trip-page.md#composing-the-page).
+
 Optional: `EXTRACTION_MODEL` (default `claude-haiku-5-5`), `EXTRACTION_DAILY_AI_CAP` (default
-50 Claude calls per trip per day, for emails and uploads together), `EXTRACTION_JOB=off`. Each email's outcome and error are on its
+50 Claude calls per trip per day, for emails and uploads together; pages have
+their own limit of 30), `TRIP_PAGE=off`, `EXTRACTION_JOB=off` (stops both reading emails and arranging pages). Each email's outcome and error are on its
 `inbound_emails` row, every Claude call and its cost is in `ai_calls`, and the server log has a line per
 email.
 

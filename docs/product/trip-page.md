@@ -2,8 +2,8 @@
 
 _Proposed 2026-12-23. Built for emails: extraction, storage, duplicate matching and a plain timeline
 (`src/features/extraction/items/`, `src/features/trip-items/`). Built for screenshots and pasted text too
-(`src/features/uploads/`). Not built: editing items on the trip, and the composed page. It has not been
-tried on real bookings or a real phone._
+(`src/features/uploads/`), and for the composed page (`src/features/trip-page/`). Not built: editing items
+on the trip. It has not been tried on real bookings or a real phone._
 
 ## Summary
 
@@ -322,34 +322,51 @@ No single email says the dinner and the kayak clash. That kind of connection is 
 
 ### Who does what
 
-| Our code                                             | Haiku                                 |
-| ---------------------------------------------------- | ------------------------------------- |
-| Every time, date, address and flight number          | Which blocks to show, and their order |
-| Known gaps: no return flight, "6 of 9 flights added" | Clashes and connections between items |
-| Duplicates, permissions, anything private            | The headline and short notes          |
+| Our code                                                                      | Haiku                                 |
+| ----------------------------------------------------------------------------- | ------------------------------------- |
+| Every time, date, address and flight number                                   | Which blocks to show, and their order |
+| Known gaps: no return flight (built), "6 of 9 flights added" (needs accounts) | Clashes and connections between items |
+| Duplicates, permissions, anything private                                     | The headline and short notes          |
 
 Known gaps must be code. When we left them to Haiku, it mentioned Jack's missing return flight in 1 of
 10 plans.
 
 ### Checks before a plan is saved
 
+Built in `src/features/trip-page/check.ts` and `view.ts`.
+
 1. Drop blocks that point to unknown items, and `stay` or `arrivals` blocks for the wrong category.
-2. Remove any note containing a clock time. Haiku sometimes writes one despite the rule, and it would
-   go stale if the booking changed.
-3. Add items the plan left out to an "Also on this trip" timeline, so nothing goes missing.
-4. If the call fails, keep the last good plan. With no plan yet, show a plain timeline.
+2. Remove any headline, note, title or alert containing a clock time, an amount of money, an address, a
+   flight number, a reference or private detail, or a count from today such as "six weeks to go". Haiku
+   sometimes writes one despite the rules, and it would go stale or give something away.
+3. Add items the plan left out to an "Also on this trip" timeline, so nothing goes missing. This is worked
+   out when the page is opened, so an item added a moment ago shows there until the next plan.
+4. If the call fails, or no usable block is left, keep the last good plan and try again after 1, 5 and 30
+   minutes, then every 6 hours. With no plan yet, show the plain timeline.
+
+These checks can't tell whether a note is true. See [what this doesn't prove](#what-this-doesnt-prove).
 
 ### When it regenerates
 
 - About 30 seconds after the last change to a trip's items, so a burst of emails makes one update. One
-  run at a time per trip, in the existing job.
-- Once a day from a week before the trip until it ends, so the page can lead with what's next.
-- When someone edits an item, its facts change at once. Notes and alerts that mention it are hidden
-  until the new plan arrives, because they may now be wrong.
-- At most 30 times per trip per day, alongside the caps of 50 emails and 20 uploads.
+  run at a time per trip.
+- **Changes are found by comparing, not by a call from whatever saved them.** Every 10 seconds the job
+  hashes each trip's items and compares that with the hash its plan was built from. Emails, uploads and SQL
+  edits are all noticed. The hash leaves out references, private details and prices, which Claude never
+  sees, so changing one of those costs nothing.
+- Once a day from a week before the trip until it ends, just after midnight at the destination, so the page
+  can lead with what's next. Trips without dates have no daily update. Claude is told today's date only in
+  this period: earlier, it wrote countdowns that would have gone stale.
+- When an item changes or goes, its facts change at once. Until the new plan arrives, the headline, every
+  note, and the alerts and checklist entries that involve it are hidden, because they may now be wrong. A
+  new item hides only the headline.
+- At most 30 runs per trip in 24 hours, counting failures, apart from the cap of 50 calls that emails and
+  uploads share. Over the limit, the last plan stays.
+- `TRIP_PAGE=off` stops the step and shows every trip as the plain timeline.
 
-`trip_pages` has one row per trip: `plan` (JSONB), a hash of the items it was built from,
-`generated_at`, model, token counts and the last error.
+`trip_pages` has one row per trip: `plan` (JSONB), a hash of the items it was built from and one per item,
+`generated_at`, model, token counts, the next refresh, recent run times, retry and lock times, and the last
+error. The step runs in the app, beside the email job but apart from it (`src/features/trip-page/job.ts`).
 
 ## Validation
 
@@ -457,6 +474,38 @@ through the real page and the live API.
 - **The made-up checks still pass as before:** 299 of 306. Six misses are the look-alike reference and one is
   a gate code missed in a chat screenshot.
 
+### The composed page, built
+
+Run on 2026-12-24 with the built step on the live API at `low` effort, 20 runs per trip:
+
+| Trip                    | Tokens in / out | Cost  | Time    | Planted clashes found                     |
+| ----------------------- | --------------- | ----- | ------- | ----------------------------------------- |
+| 1 item                  | 2.3k / 0.1k     | 0.03¢ | 1–2 s   | none planted                              |
+| 5 items                 | 3.0k / 1.5k     | 0.11¢ | 6–10 s  | none planted                              |
+| 6 items, after a change | 3.4k / 1.4k     | 0.10¢ | 6–8 s   | kayak and dinner 20 of 20                 |
+| 10 items                | 3.7k / 2.5k     | 0.16¢ | 9–15 s  | minibus 18 of 20, lunch and walk 20 of 20 |
+| 18 items                | 4.8k / 3.5k     | 0.22¢ | 13–18 s | minibus 14 of 20, lunch and walk 20 of 20 |
+
+- **Cheaper and faster than the prototype,** which cost 0.15¢ and 0.33¢ for 5 and 18 items and took up to 31
+  seconds.
+- **Worse at one clash.** Someone landing after the only minibus was found in 14 of 20 plans for the 18-item
+  trip (20 of 25 in an earlier round), against 15 of 15 in the prototype. The kayak clash was found more
+  often: 20 of 20 against 13 of 15.
+- **All 100 plans were usable, and all 20 updates kept the block order.** Two plans left an item out. The
+  checks removed four headlines that counted from today, and there were no clock times.
+- **Some notes were wrong.** In the browser checks, an alert put a ferry on the day a hotel stay began (it was
+  the day after), and a note had someone landing in the evening who landed in the morning. The facts beside
+  them were right. We haven't measured how often this happens.
+- **The live API refused the tested schema:** `discriminatedUnion` becomes `oneOf`, which it doesn't support. A
+  plain union works.
+- **Two rules were added to the prompt.** Going through the trip day by day first raised the kayak clash from
+  18 of 25 to 25 of 25. Repeating that every item needs a block cut plans with an item left out from 14 of 25
+  to 1 of 25. Both were tuned on the made-up trips they were checked on.
+- **Seven emails sent over about 13 seconds made one update,** ready 76 seconds after the last. An uploaded
+  item appeared on the page straight away, and in a new plan within a minute.
+- **30 page opens made no Claude call.** No reference, private detail or price was in any request to Claude or
+  any page's HTML.
+
 ### Cost and speed
 
 From the prototype runs, at $0.10 / $0.50 per million input / output tokens, with no caching:
@@ -481,9 +530,8 @@ so the page should show the new item straight away in a plain card while the pla
 
 - **Real emails and screenshots.** Made-up ones are shorter, tidier and sharper. Measure accuracy with
   `pnpm extract` on real bookings before building the page.
-- **The page plan on the live API.** It and the other prototype runs above went through the Claude Code
-  CLI, which checks the schema after the fact. The extraction schema passed there and was then refused
-  by the API, so send the page plan's schema to the API before building on it.
+- **That notes are true.** Only the planted clashes were scored, and wrong notes were seen (above). The label
+  says they're written by AI, and the facts beside them come from the database.
 - **Uploads from a real phone.** The flow was tested in desktop Chromium at desktop and phone widths, not in
   Safari, and not through Cloudflare. That HEIC photos arrive converted on an iPhone is unconfirmed.
 - **Taste.** The checks show plans are valid, not that people like the page. That needs a real group.
@@ -514,11 +562,11 @@ so the page should show the new item straight away in a plain card while the pla
 2. **Who sees door codes?** Recommendation: everyone who has joined the trip, but behind a tap.
 3. **Is a review step still needed** for emails? Recommendation: show items immediately, marked "check
    this" only when validation found an issue. Uploads always ask the uploader first.
-4. **Should notes say they're AI-written?** Recommendation: one small label on the page.
+4. ~~Should notes say they're AI-written?~~ Yes, one small label on the page (built).
 
 ## Appendix: schemas and prompts
 
-The extraction schema and prompts are as built; the page plan is as tested. Most field descriptions are
+The schemas and prompts are as built. Most field descriptions are
 left out for length. Two of those matter when rebuilding them: times are "local date and time exactly as printed, ISO 8601 without an offset;
 date only when the email gives no time; null when there is no date", and each page block says what it
 is for, as in [the block table](#composing-the-page).
@@ -640,7 +688,7 @@ const note = z.string().nullable();
 const plan = z.object({
   headline: z.string(),
   blocks: z.array(
-    z.discriminatedUnion("type", [
+    z.union([
       z.object({ type: z.literal("alert"), text: z.string(), itemIds: ids }),
       z.object({ type: z.literal("arrivals"), itemIds: ids }),
       z.object({ type: z.literal("stay"), itemId: z.string(), note }),
@@ -663,7 +711,7 @@ const plan = z.object({
 
 ### Page plan prompt
 
-The user message holds the trip and today's date, `<known_gaps>` from our code, one item per line with
+The user message holds the trip (with today's date from a week before it), `<known_gaps>` from our code, one item per line with
 short IDs (`i1`, `i2`), and the previous plan. Send the previous plan **after** our checks; sending the
 raw one brought a removed clock time back.
 
@@ -674,11 +722,15 @@ database, so your text never needs them.
 
 - Put what the group needs most first: problems, then arrivals, where they're staying, then the rest
   in date order. Close to the trip, lead with what happens next.
-- Every item appears in at least one block. Prefer arrivals for flights, stay for places to stay,
-  timeline or card for the rest. Use a card when an item's details matter.
+- Every item appears in at least one arrivals, stay, timeline or card block, even when an alert or
+  checklist mentions it. Prefer arrivals for flights, stay for places to stay, timeline or card for
+  the rest. Use a card when an item's details matter.
 - Never write a clock time, address, flight number or price in headline, text, title or note.
 - Only state what the items say or what follows directly from them. Point out useful connections
   between items, such as a long wait before check-in. Don't invent people, plans or advice.
+- Before choosing blocks, go through the trip day by day and compare the items on each day: who is
+  on them, when they start and end, and where. Look for two that can't both happen, or that miss
+  each other.
 - An alert is only for a clash between items that nobody would see by reading them one at a time. No
   alerts is a good answer.
 - The page already shows the gaps listed in <known_gaps> above your blocks. Don't repeat them.

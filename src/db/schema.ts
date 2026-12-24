@@ -21,6 +21,8 @@ import {
   tripItemStatusValues,
   type Detail,
 } from "../features/trip-items/schema";
+import type { Plan } from "../features/trip-page/schema";
+import type { ItemHashes } from "../features/trip-page/view";
 import { groupSizeValues } from "../features/trips/schema";
 import {
   uploadFailureValues,
@@ -241,6 +243,38 @@ export const flightSegments = pgTable(
   },
   (table) => [index().on(table.itemId)],
 );
+
+// How each trip's page is arranged (features/trip-page/). Holds item ids, order and notes, never
+// facts: those are read from trip_items when the page is opened. Doubles as the page step's queue,
+// like inbound_emails. A trip gets its row once it has items.
+export const tripPages = pgTable("trip_pages", {
+  tripId: uuid()
+    .primaryKey()
+    .references(() => trips.id, { onDelete: "cascade" }),
+
+  // The last good plan, and what the items said when it was made. Null until the first one.
+  plan: jsonb().$type<Plan>(),
+  itemsHash: text(),
+  // By item id, to tell which notes may no longer be true.
+  itemHashes: jsonb().$type<ItemHashes>(),
+  generatedAt: timestamptz(),
+  model: text(),
+  inputTokens: integer(),
+  outputTokens: integer(),
+
+  // The items as last seen, and since when: the step waits for them to settle.
+  seenHash: text().notNull(),
+  seenAt: timestamptz().notNull(),
+  // When to make a new plan though nothing changed. Null when it isn't near the trip.
+  refreshAt: timestamptz(),
+  // When each run in the last day started, for the daily limit.
+  recentRuns: timestamptz().array().notNull().default([]),
+  // Failures since the last good plan or change.
+  attempts: integer().notNull().default(0),
+  retryAt: timestamptz(),
+  lockedUntil: timestamptz(),
+  error: text(),
+});
 
 function timestamptz() {
   return timestamp({ withTimezone: true });
