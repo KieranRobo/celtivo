@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { Tag } from "@/components/ui/tag";
 import {
+  AddedBy,
   dayOf,
   DetailList,
   ICONS,
@@ -89,6 +90,7 @@ function Card({
           <p className="m-0 text-[13px]">{itemFacts({ ...item, startsLocal: null })}</p>
           {item.location && <p className="m-0">{item.location}</p>}
           {children}
+          <AddedBy item={item} />
           {item.duplicateNote && <p className="m-0 mt-1 text-accent-800">{item.duplicateNote}</p>}
           {note && <Note className="mt-3">{note}</Note>}
         </div>

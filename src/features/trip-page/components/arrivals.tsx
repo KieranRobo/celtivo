@@ -2,6 +2,7 @@ import { AirplaneLandingIcon, AirplaneTakeoffIcon } from "@phosphor-icons/react/
 
 import { Tag } from "@/components/ui/tag";
 import {
+  AddedBy,
   dayOf,
   ItemDetails,
   joined,
@@ -116,6 +117,7 @@ function Extras({ item, withDetails = true }: { item: SharedTripItem; withDetail
   return (
     <>
       {item.duplicateNote && <p className="m-0 text-accent-800">{item.duplicateNote}</p>}
+      {withDetails && <AddedBy item={item} />}
       {withDetails && <ItemDetails summary={item.summary} details={item.details} />}
     </>
   );

@@ -2,24 +2,26 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { NamesInput } from "@/features/travellers/components/names-input";
+import { saveTravellerId } from "@/features/travellers/identity";
+import { splitNames } from "@/features/travellers/schema";
 
 import { useCreateTrip } from "../api";
 import { useTripDraft } from "../draft-store";
-import { createTripSchema, GROUP_SIZES, type CreateTripInput } from "../schema";
+import { createTripSchema, type CreateTripInput } from "../schema";
 import { EXAMPLE_TRIP_NAME, slugify, tripTitle } from "../slug";
 
 const nextSteps = [
   {
     n: "1",
     title: "The group joins",
-    copy: "They tap the link, add their name, and they are in. No app, no password.",
+    copy: "They tap the link, pick their name, and they are in. No app, no password.",
   },
   {
     n: "2",
@@ -41,8 +43,11 @@ export function CreateTripForm() {
 
   const form = useForm<CreateTripInput>({
     resolver: zodResolver(createTripSchema),
-    defaultValues: { name: draftName, destination: "", roughDates: "", groupSize: "9-15" },
+    defaultValues: { name: draftName, destination: "", roughDates: "", you: "", others: [] },
   });
+
+  /** A name typed under "Who else" but not added to the list yet. */
+  const [typedName, setTypedName] = useState("");
 
   // The draft rehydrates from sessionStorage after mount; pick it up if the
   // organiser hasn't started typing here yet.
@@ -54,21 +59,31 @@ export function CreateTripForm() {
   const title = tripTitle(name);
   const inviteUrl = `celtivo.com/join/${slugify(title)}`;
   const { errors } = form.formState;
+  // Either about the list as a whole or about one name in it.
+  const othersError = errors.others?.message ?? errors.others?.find?.(Boolean)?.message;
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    // They needn't press Add for the last name to count.
+    form.setValue("others", [...form.getValues("others"), ...splitNames(typedName)]);
+    setTypedName("");
+    return form.handleSubmit((values) =>
+      createTrip.mutate(values, {
+        onSuccess: (trip) => {
+          saveTravellerId(trip.slug, trip.yourId);
+          router.push(`/trip/${trip.slug}`);
+        },
+      }),
+    )(event);
+  }
 
   return (
     <div className="grid lg:grid-cols-2">
-      <form
-        noValidate
-        className="px-[clamp(28px,4vw,56px)] pt-11 pb-12"
-        onSubmit={form.handleSubmit((values) =>
-          createTrip.mutate(values, { onSuccess: (trip) => router.push(`/trip/${trip.slug}`) }),
-        )}
-      >
+      <form noValidate className="px-[clamp(28px,4vw,56px)] pt-11 pb-12" onSubmit={submit}>
         <h1 className="m-0 mb-2.5 text-[32px] leading-[1.14] tracking-[-0.018em] text-neutral-900">
           Let&apos;s make it real
         </h1>
         <p className="mb-8 max-w-[44ch] text-[15px] leading-[25px] text-neutral-700">
-          Two things now, the rest when the group shows up.
+          A few things now, the rest when the group shows up.
         </p>
 
         <Field
@@ -104,23 +119,46 @@ export function CreateTripForm() {
           </Field>
         </div>
 
-        <div className="mb-[26px] flex flex-col">
-          <span id="group-size-label" className="mb-[5px] block text-xs text-neutral-700">
-            How many of you?
-          </span>
+        <Field
+          label="Your name"
+          htmlFor="your-name"
+          error={errors.you?.message}
+          className="mb-[22px]"
+        >
+          <Input
+            id="your-name"
+            placeholder="What the group calls you"
+            autoComplete="given-name"
+            aria-invalid={errors.you ? true : undefined}
+            {...form.register("you")}
+          />
+        </Field>
+
+        <Field
+          label="Who else is going?"
+          hint="add the rest later if you like"
+          htmlFor="other-travellers"
+          error={othersError}
+          className="mb-[26px]"
+        >
           <Controller
             control={form.control}
-            name="groupSize"
+            name="others"
             render={({ field }) => (
-              <SegmentedControl
-                aria-labelledby="group-size-label"
-                options={GROUP_SIZES}
-                value={field.value}
-                onValueChange={field.onChange}
+              <NamesInput
+                id="other-travellers"
+                names={field.value}
+                onNamesChange={(names) => {
+                  form.clearErrors("others");
+                  field.onChange(names);
+                }}
+                typed={typedName}
+                onTypedChange={setTypedName}
+                isInvalid={othersError !== undefined}
               />
             )}
           />
-        </div>
+        </Field>
 
         <div className="mb-[26px] rule-fade" />
 

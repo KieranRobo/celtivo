@@ -23,11 +23,16 @@ const SAVE_SECONDS = 15;
 export async function readUpload(
   uploader: Uploader,
   trip: { destination: string | null; roughDates: string | null },
-  { id, source }: UploadInput,
+  { id, travellerId, source }: UploadInput,
 ): Promise<UploadRefusal | null> {
   const signal = AbortSignal.timeout(READ_TIMEOUT_SECONDS * 1000);
   const seconds = READ_TIMEOUT_SECONDS + SAVE_SECONDS;
-  const started = await startUpload(uploader, { id, kind: source.type, seconds });
+  const started = await startUpload(uploader, {
+    id,
+    travellerId,
+    kind: source.type,
+    seconds,
+  });
   if (typeof started === "string") return started;
 
   try {

@@ -6,6 +6,7 @@ import type { UploadRefusal } from "./schema";
 
 const STATUS: Record<UploadRefusal, number> = {
   "not-found": 404,
+  "no-traveller": 403,
   invalid: 400,
   "bad-type": 415,
   "too-many": 400,

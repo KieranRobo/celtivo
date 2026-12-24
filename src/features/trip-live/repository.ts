@@ -30,6 +30,8 @@ export async function getTripStatus(slug: string): Promise<TripStatus | null> {
     select
       encode(sha256(convert_to(jsonb_build_array(
         t.id, t.xmin::text,
+        (select jsonb_agg(jsonb_build_array(m.id, m.xmin::text) order by m.id)
+           from travellers m where m.trip_id = t.id),
         (select jsonb_agg(jsonb_build_array(i.id, i.xmin::text) order by i.id)
            from trip_items i where i.trip_id = t.id),
         (select jsonb_agg(jsonb_build_array(p.id, p.xmin::text) order by p.id)

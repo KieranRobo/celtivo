@@ -10,11 +10,11 @@ import {
 } from "./schema";
 
 export type UploadSource = Exclude<ExtractionSource, { type: "email" }>;
-export type UploadInput = { id: string; source: UploadSource };
+export type UploadInput = { id: string; travellerId: string; source: UploadSource };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-export const isUploadId = (value: unknown): value is string =>
+export const isUuid = (value: unknown): value is string =>
   typeof value === "string" && UUID.test(value);
 
 /**
@@ -40,13 +40,15 @@ export async function parseUpload(
   const id = form.get("id");
   const files = form.getAll("images");
   const text = form.get("text");
-  if (!isUploadId(id)) return "invalid";
+  if (!isUuid(id)) return "invalid";
+  const travellerId = form.get("travellerId");
+  if (!isUuid(travellerId)) return "no-traveller";
   const uploadedAt = uploadTime(form.get("uploadedAt"), now);
 
   if (text !== null) {
     if (typeof text !== "string" || files.length > 0 || !text.trim()) return "invalid";
     if (text.length > MAX_TEXT_CHARS) return "too-large";
-    return { id, source: { type: "text", text: text.trim(), uploadedAt } };
+    return { id, travellerId, source: { type: "text", text: text.trim(), uploadedAt } };
   }
 
   if (files.length === 0) return "invalid";
@@ -60,7 +62,7 @@ export async function parseUpload(
     if (!mediaType) return "bad-type";
     images.push({ mediaType, data });
   }
-  return { id, source: { type: "images", images, uploadedAt } };
+  return { id, travellerId, source: { type: "images", images, uploadedAt } };
 }
 
 /** An image's type from its first bytes, or null when it isn't one we accept. */

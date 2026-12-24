@@ -86,6 +86,22 @@ describe("ComposedPage", () => {
     expect(screen.getByText("Two")).not.toBeVisible();
   });
 
+  it("says who added a booking, once even when it flies both ways", () => {
+    const legs = [
+      leg("LGW 2027-06-11T07:10", "AGP 2027-06-11T11:00"),
+      leg("AGP 2027-06-14T18:30", "LGW 2027-06-14T20:25"),
+    ];
+    const flights = { ...flight("f", ["Sam Smith"], legs), addedBy: "Kieran" };
+    const hotel = stay("s", { addedBy: "Aoife" });
+    const blocks: TripPageView["blocks"] = [
+      { type: "arrivals", items: [flights] },
+      { type: "stay", item: hotel, note: null },
+    ];
+    render(<ComposedPage page={view({ blocks, items: [flights, hotel] })} />);
+    expect(screen.getAllByText("Added by Kieran")).toHaveLength(1);
+    expect(screen.getByText("Added by Aoife")).toBeVisible();
+  });
+
   it("shows gaps, alerts and checklists", () => {
     render(
       <ComposedPage

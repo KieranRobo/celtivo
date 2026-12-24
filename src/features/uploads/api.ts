@@ -23,9 +23,15 @@ export async function fetchUploads(slug: string): Promise<PendingUpload[]> {
 }
 
 /** Sends an upload and waits while it's read. Any error but UploadRefused is a lost connection. */
-export async function sendUpload(slug: string, id: string, draft: UploadDraft) {
+export async function sendUpload(
+  slug: string,
+  id: string,
+  travellerId: string,
+  draft: UploadDraft,
+) {
   const form = new FormData();
   form.set("id", id);
+  form.set("travellerId", travellerId);
   form.set("uploadedAt", localTime(new Date()));
   if (draft.type === "text") form.set("text", draft.text);
   // The file names stay here too: they can hold a date or a place.

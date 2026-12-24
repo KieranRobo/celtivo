@@ -16,6 +16,7 @@ export const item = (id: string, changes: Partial<SharedTripItem> = {}): SharedT
   endTimeZone: null,
   startsAt: null,
   people: [],
+  addedBy: null,
   details: [],
   legs: [],
   needsCheck: false,

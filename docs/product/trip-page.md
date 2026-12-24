@@ -376,8 +376,8 @@ Built in `src/features/trip-live/`. An open page polls `GET /api/trips/<slug>/st
 
 - **The answer is a fingerprint and whether work is in progress,** never trip content. It's one query, about
   1 ms, never cached, with no Claude call.
-- **The fingerprint covers everything the page shows.** Items, people and flight legs go in by row version, so
-  no reference or door code is hashed. **Anything new on the page has to be added to that query**
+- **The fingerprint covers everything the page shows.** Travellers, items, people and flight legs go in by
+  row version, so no reference, door code or forwarding address is hashed. **Anything new on the page has to be added to that query**
   (`repository.ts`), or open pages won't notice it.
 - **Pending uploads aren't in it.** Reading one changes the AI cost, which the page already shows everyone.
 - **The page reads its fingerprint before anything else,** so a change while it loads is caught by the first

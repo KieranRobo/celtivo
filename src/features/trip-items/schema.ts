@@ -59,7 +59,10 @@ export type SharedTripItem = {
   /** Only when it ends in another zone, like a ferry to Morocco. */
   endTimeZone: string | null;
   startsAt: string | null;
+  /** Who it's for, as written on the booking. */
   people: string[];
+  /** The traveller who uploaded or forwarded it, if known. They needn't be one of `people`. */
+  addedBy: string | null;
   details: Detail[];
   /** Only flights have legs. */
   legs: FlightLeg[];

@@ -111,10 +111,16 @@ function Entry({ entry: { item, leg, time } }: { entry: TimelineEntry }) {
         {item.location && <p className="m-0">{item.location}</p>}
         {item.duplicateNote && <p className="m-0 text-accent-800">{item.duplicateNote}</p>}
         {item.people.length > 0 && <p className="m-0">{item.people.join(", ")}</p>}
+        <AddedBy item={item} />
         <ItemDetails summary={item.summary} details={item.details} />
       </div>
     </li>
   );
+}
+
+/** Who uploaded or forwarded it, which needn't be who it's for. */
+export function AddedBy({ item }: { item: SharedTripItem }) {
+  return item.addedBy && <p className="m-0 text-xs">Added by {item.addedBy}</p>;
 }
 
 /** Everything else about an item, behind a tap. */

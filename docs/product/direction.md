@@ -10,8 +10,8 @@ the group stops scrolling WhatsApp for "what time do you land?".
 
 ## The first feature: forward it to the trip
 
-Each trip gets a private inbound address, e.g. `ski-trip-2027-7hd2kq9x@celtivo.space`. Members
-forward any booking email — flights, stays, trains, events, PDF e-tickets — and Celtivo extracts
+Each traveller gets a private inbound address for the trip, e.g.
+`ski-trip-2027-sam-7hd2kq9x@celtivo.space`. They forward any booking email — flights, stays, trains, events, PDF e-tickets — and Celtivo extracts
 the details onto a shared **trip board**:
 
 - the itinerary, in order, in local times
@@ -169,5 +169,9 @@ separate project.
 | 2026-12-24 | Hide the notes when an item changes, until the next plan       | A wrong note is worse than none; the facts are always current                    |
 | 2026-12-24 | `TRIP_PAGE=off` shows the plain timeline                       | A way back that needs no deploy or database change                               |
 | 2026-12-24 | Tell Claude today's date only from a week before the trip      | It wrote countdowns that would go stale; daily updates only start then           |
+| 2026-12-24 | Travellers are names without accounts, picked per browser      | No sign-up to join; a label only, so it never unlocks anything private           |
+| 2026-12-24 | Anyone with the link can edit the traveller list               | Without accounts an organiser-only rule couldn't be enforced                     |
+| 2026-12-24 | A forwarding address per traveller; the trip's still works     | Attributes email from any inbox with nothing to register                         |
+| 2026-12-24 | The list of names replaces the group size question             | The two could disagree, and "6 of 9 added" needs names                           |
 | 2026-12-24 | Open trip pages poll for changes; nothing is pushed            | One cheap query, no open connections to manage, and it survives restarts         |
 | 2026-12-24 | Hold page updates while an upload is unfinished                | A refresh can become a full reload, which would lose what's typed                |

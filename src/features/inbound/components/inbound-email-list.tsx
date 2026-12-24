@@ -33,8 +33,7 @@ export function InboundEmailList({ emails }: { emails: InboundEmail[] }) {
       </h2>
       {emails.length === 0 ? (
         <p className="m-0 rounded-control border border-dashed border-neutral-300 px-4 py-5 text-[14px] text-neutral-600">
-          Nothing yet. Forward a booking confirmation to the trip&apos;s address and it shows up
-          here.
+          Nothing yet. Forward a booking confirmation to your address and it shows up here.
         </p>
       ) : (
         <ul className="m-0 list-none overflow-hidden rounded-control border border-neutral-300 p-0">
@@ -49,7 +48,9 @@ export function InboundEmailList({ emails }: { emails: InboundEmail[] }) {
                   {email.subject ?? "(no subject)"}
                 </p>
                 <p className="m-0 truncate text-[13px] text-neutral-600">
-                  {email.fromName ? `${email.fromName} · ${email.fromAddress}` : email.fromAddress}
+                  {[email.addedBy && `Added by ${email.addedBy}`, email.fromName, email.fromAddress]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-3">

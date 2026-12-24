@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -23,7 +24,6 @@ import {
 } from "../features/trip-items/schema";
 import type { Plan } from "../features/trip-page/schema";
 import type { ItemHashes } from "../features/trip-page/view";
-import { groupSizeValues } from "../features/trips/schema";
 import {
   uploadFailureValues,
   uploadKindValues,
@@ -41,12 +41,35 @@ export const trips = pgTable("trips", {
   name: text().notNull(),
   destination: text(),
   roughDates: text(),
-  // Plain text rather than a Postgres enum so the buckets can change freely.
-  groupSize: text({ enum: groupSizeValues }).notNull(),
-  // The secret in the trip's forwarding address (see features/inbound/address.ts).
+  // No longer asked for or shown: the list of travellers replaced it. Kept for older trips.
+  groupSize: text(),
+  // The secret in the trip's own forwarding address (see features/inbound/address.ts). Travellers
+  // have one each now, but this one still works; its mail isn't put down to anyone.
   inboundToken: text().notNull().unique(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+// The people going on a trip. Someone removed keeps their row, so what they added keeps their name.
+export const travellers = pgTable(
+  "travellers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tripId: uuid()
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    // The secret in their own forwarding address, which says who an email came through.
+    inboundToken: text().notNull().unique(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamptz(),
+  },
+  (table) => [
+    // People pick themselves by name, so two can't share one.
+    uniqueIndex("travellers_name_index")
+      .on(table.tripId, sql`lower(${table.name})`)
+      .where(sql`${table.removedAt} is null`),
+  ],
+);
 
 // One row per email the Worker accepted for a trip. The raw message lives in R2 under
 // `rawKey`; the header fields are read on arrival, the rest by the extraction job.
@@ -58,6 +81,8 @@ export const inboundEmails = pgTable(
     tripId: uuid()
       .notNull()
       .references(() => trips.id, { onDelete: "cascade" }),
+    // Whose address it was sent to. That isn't proof of who sent it. Null for the trip's address.
+    travellerId: uuid().references(() => travellers.id, { onDelete: "set null" }),
     rawKey: text().notNull().unique(),
     rawSize: integer().notNull(),
     // SMTP envelope: who actually delivered it, and the trip address it was sent to.
@@ -109,6 +134,8 @@ export const tripUploads = pgTable(
     tripId: uuid()
       .notNull()
       .references(() => trips.id, { onDelete: "cascade" }),
+    // Who the uploader said they are: a label, not a login. Null before travellers existed.
+    travellerId: uuid().references(() => travellers.id, { onDelete: "set null" }),
     // SHA-256 of a secret only the uploading browser holds. Without it an upload can't be seen.
     secretHash: text().notNull(),
     kind: text({ enum: uploadKindValues }).notNull(),

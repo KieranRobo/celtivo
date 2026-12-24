@@ -5,6 +5,7 @@ import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useTravellers } from "@/features/travellers/components/traveller-provider";
 import { useHoldPage } from "@/features/trip-live/components/live-trip";
 import { useCheckTrip } from "@/features/trip-live/use-trip-status";
 
@@ -16,8 +17,13 @@ import { ReviewForm, toReviewDraft, type ReviewDraft } from "./review-form";
 /** Adds plans from screenshots or pasted text, and lists this browser's uploads still to check. */
 export function AddSomething({ slug }: { slug: string }) {
   const checkTrip = useCheckTrip(slug);
-  // Reading costs money whether or not it's confirmed, so bring the trip's AI cost up to date.
-  const { uploads, send, discard, forget } = useUploads(slug, { onRead: checkTrip });
+  const { withTraveller, update } = useTravellers();
+  const { uploads, send, discard, forget } = useUploads(slug, {
+    // Reading costs money whether or not it's confirmed, so bring the trip's AI cost up to date.
+    onRead: checkTrip,
+    // They were taken off the list. The unsent upload holds the page, so drop them here to ask again.
+    onUnknownTraveller: (id) => update((all) => all.filter((one) => one.id !== id)),
+  });
   const [isOpen, setIsOpen] = useState(false);
   /** The upload the dialog shows, or null to add a new one. */
   const [shownId, setShownId] = useState<string | null>(null);
@@ -49,7 +55,11 @@ export function AddSomething({ slug }: { slug: string }) {
   return (
     <div data-live="add" className="mt-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button size="lg" className="w-full sm:w-auto" onClick={() => open(null)}>
+        <Button
+          size="lg"
+          className="w-full sm:w-auto"
+          onClick={() => withTraveller(() => open(null))}
+        >
           <PlusIcon size={18} /> Add something
         </Button>
         <p role="status" className="m-0 text-[13px] text-neutral-600">
@@ -105,7 +115,9 @@ export function AddSomething({ slug }: { slug: string }) {
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 sm:px-7">
               {!shown ? (
-                <ComposeForm onSend={(draft) => setShownId(send(draft))} />
+                <ComposeForm
+                  onSend={(draft) => withTraveller((you) => setShownId(send(draft, you.id)))}
+                />
               ) : isReview ? (
                 <ReviewForm
                   key={shown.id}
@@ -134,9 +146,11 @@ export function AddSomething({ slug }: { slug: string }) {
                       ? () => {
                           const { draft } = shown;
                           if (!draft) return;
-                          setShownId(send(draft));
-                          // Failing to tidy up the old one only leaves it listed.
-                          discard(shown).catch(() => {});
+                          withTraveller((you) => {
+                            setShownId(send(draft, you.id));
+                            // Failing to tidy up the old one only leaves it listed.
+                            discard(shown).catch(() => {});
+                          });
                         }
                       : undefined
                   }
