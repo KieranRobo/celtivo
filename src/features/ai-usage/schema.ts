@@ -1,5 +1,5 @@
-/** What a Claude call was for. The page step (phase 3a) will add its own. */
-export const aiCallPurposeValues = ["read_email"] as const;
+/** What a Claude call was for. */
+export const aiCallPurposeValues = ["read_email", "compose_page"] as const;
 export type AiCallPurpose = (typeof aiCallPurposeValues)[number];
 
 /** What a trip has spent on Claude so far. */

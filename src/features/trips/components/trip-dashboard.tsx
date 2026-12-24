@@ -4,6 +4,8 @@ import { InboundEmailList } from "@/features/inbound/components/inbound-email-li
 import type { InboundEmail } from "@/features/inbound/schema";
 import { TripTimeline } from "@/features/trip-items/components/trip-timeline";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import { ComposedPage } from "@/features/trip-page/components/composed-page";
+import type { TripPageView } from "@/features/trip-page/view";
 import { cn } from "@/lib/utils";
 
 import { GROUP_SIZES, type Trip } from "../schema";
@@ -20,11 +22,14 @@ const createdDate = new Intl.DateTimeFormat("en-GB", {
 export function TripDashboard({
   trip,
   items,
+  page = null,
   emails,
   aiSpend,
 }: {
   trip: Trip;
   items: SharedTripItem[];
+  /** How the items are arranged. Null shows the plain timeline. */
+  page?: TripPageView | null;
   emails: InboundEmail[];
   aiSpend: AiSpend;
 }) {
@@ -47,7 +52,7 @@ export function TripDashboard({
 
         <dl className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 sm:grid-cols-3">
           {details.map((detail) => (
-            <div key={detail.label} className="bg-neutral-100 px-4 py-3.5">
+            <div key={detail.label} className="min-w-0 bg-neutral-100 px-4 py-3.5">
               <dt className="mb-1 text-xs text-neutral-600">{detail.label}</dt>
               <dd
                 className={cn(
@@ -61,7 +66,7 @@ export function TripDashboard({
           ))}
         </dl>
 
-        <TripTimeline items={items} />
+        {page ? <ComposedPage page={page} /> : <TripTimeline items={items} />}
         <InboundEmailList emails={emails} />
         <AiCostLine spend={aiSpend} />
       </section>

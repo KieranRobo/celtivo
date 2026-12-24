@@ -13,7 +13,8 @@ import type { AiCallPurpose, AiSpend } from "./schema";
  */
 export async function logAiCall(call: {
   tripId: string;
-  emailId: string;
+  /** Only for calls that read an email. */
+  emailId?: string;
   purpose: AiCallPurpose;
   usage: AiUsage;
 }) {
