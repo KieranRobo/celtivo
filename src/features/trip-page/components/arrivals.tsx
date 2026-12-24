@@ -1,12 +1,8 @@
 import { AirplaneLandingIcon, AirplaneTakeoffIcon } from "@phosphor-icons/react/ssr";
 
 import { Tag } from "@/components/ui/tag";
-import {
-  dayOf,
-  ItemDetails,
-  joined,
-  shortDay,
-} from "@/features/trip-items/components/trip-timeline";
+import { ItemDetails } from "@/features/trip-items/components/item-details";
+import { dayOf, joined, shortDay } from "@/features/trip-items/format";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 
 import { splitDirections, type Journey } from "../flights";
@@ -110,7 +106,7 @@ function Extras({ item, withDetails = true }: { item: SharedTripItem; withDetail
   return (
     <>
       {item.duplicateNote && <p className="m-0 text-accent-800">{item.duplicateNote}</p>}
-      {withDetails && <ItemDetails summary={item.summary} details={item.details} />}
+      {withDetails && <ItemDetails item={item} />}
     </>
   );
 }

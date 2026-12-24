@@ -4,9 +4,9 @@ import { AiCostLine } from "@/features/ai-usage/components/ai-cost-line";
 import type { AiSpend } from "@/features/ai-usage/schema";
 import { InboundEmailList } from "@/features/inbound/components/inbound-email-list";
 import type { InboundEmail } from "@/features/inbound/schema";
-import { TripTimeline } from "@/features/trip-items/components/trip-timeline";
+import { TripBoard } from "@/features/trip-board/components/trip-board";
+import { TripDay } from "@/features/trip-board/components/trip-day";
 import type { SharedTripItem } from "@/features/trip-items/schema";
-import { ComposedPage } from "@/features/trip-page/components/composed-page";
 import type { TripPageView } from "@/features/trip-page/view";
 import { cn } from "@/lib/utils";
 
@@ -25,14 +25,17 @@ export function TripDashboard({
   trip,
   items,
   page = null,
+  now,
   emails,
   aiSpend,
   addSomething,
 }: {
   trip: Trip;
   items: SharedTripItem[];
-  /** How the items are arranged. Null shows the plain timeline. */
+  /** What Claude noticed about the items. Null when it hasn't looked, or is switched off. */
   page?: TripPageView | null;
+  /** The time of the request, in milliseconds: the board leads with what's on now. */
+  now: number;
   emails: InboundEmail[];
   aiSpend: AiSpend;
   /** The upload button. A slot, because it needs the browser and the API. */
@@ -46,76 +49,95 @@ export function TripDashboard({
   ];
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-      <section className="px-[clamp(28px,4vw,56px)] pt-11 pb-12">
-        <p className="m-0 mb-2.5 text-xs text-neutral-600 tabular-nums">
-          Created {createdDate.format(new Date(trip.createdAt))}
-        </p>
-        <h1 className="m-0 mb-8 text-[32px] leading-[1.14] tracking-[-0.018em] break-words text-neutral-900">
-          {trip.name}
-        </h1>
-
-        <dl className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 sm:grid-cols-3">
-          {details.map((detail) => (
-            <div key={detail.label} className="min-w-0 bg-neutral-100 px-4 py-3.5">
-              <dt className="mb-1 text-xs text-neutral-600">{detail.label}</dt>
-              <dd
-                className={cn(
-                  "m-0 text-[15px] break-words",
-                  detail.value ? "text-neutral-900" : "text-neutral-500",
-                )}
-              >
-                {detail.value || "Not set yet"}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
+    <div className="font-board">
+      <header className="flex flex-wrap items-center gap-2 px-2 pt-3.5 pb-3 sm:px-3 sm:pt-5">
+        <div className="mr-auto min-w-0 flex-[1_1_100px]">
+          <h1 className="m-0 text-[20px] leading-[1.2] font-bold tracking-normal break-words">
+            {trip.name}
+          </h1>
+          <p className="m-0 text-[14px] leading-[1.35]">
+            <TripDay items={items} now={now} />
+          </p>
+        </div>
+        <a
+          href="#share"
+          className="inline-flex min-h-11 items-center rounded-full bg-ink-raised px-4 text-[16px] font-bold text-neutral-100 no-underline hover:text-neutral-100 hover:opacity-90 focus-visible:outline-neutral-100"
+        >
+          Share
+        </a>
         {addSomething}
-        {page ? <ComposedPage page={page} /> : <TripTimeline items={items} />}
-        <InboundEmailList emails={emails} />
-        <AiCostLine spend={aiSpend} />
-      </section>
+      </header>
 
-      <aside className="bg-section bg-[radial-gradient(600px_300px_at_90%_-10%,var(--color-section-glow),transparent_66%)] px-[clamp(24px,3vw,40px)] pt-11 pb-12">
-        <h2 className="mb-3 block font-sans text-[11px] font-normal tracking-[0.1em] text-accent-300 uppercase">
-          Share the trip
-        </h2>
-        <p className="m-0 mb-5 text-[13px] leading-5 text-[color-mix(in_srgb,var(--color-neutral-100)_74%,transparent)]">
-          Drop this link in the group chat so everyone lands on this page.
-        </p>
-        <CopyLink url={trip.url} />
+      <TripBoard items={items} page={page} now={now} />
 
-        <h2 className="mt-9 mb-3 block font-sans text-[11px] font-normal tracking-[0.1em] text-accent-300 uppercase">
-          Forward your bookings
-        </h2>
-        <p className="m-0 mb-5 text-[13px] leading-5 text-[color-mix(in_srgb,var(--color-neutral-100)_74%,transparent)]">
-          Flights, stays, tickets: forward the confirmation email to this address and it lands on
-          the trip.
-        </p>
-        <CopyLink
-          url={trip.inboundAddress}
-          label="Copy address"
-          copiedMessage="Forwarding address copied"
-        />
-      </aside>
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 font-sans lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+        <section
+          aria-label="About this trip"
+          className="rounded-[30px] bg-neutral-100 px-[clamp(20px,3vw,40px)] pt-7 pb-8 text-neutral-900"
+        >
+          <p className="m-0 mb-3 text-xs text-neutral-700 tabular-nums">
+            Created {createdDate.format(new Date(trip.createdAt))}
+          </p>
+          <dl className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 sm:grid-cols-3">
+            {details.map((detail) => (
+              <div key={detail.label} className="min-w-0 bg-neutral-100 px-4 py-3.5">
+                <dt className="mb-1 text-xs text-neutral-600">{detail.label}</dt>
+                <dd
+                  className={cn(
+                    "m-0 text-[15px] break-words",
+                    detail.value ? "text-neutral-900" : "text-neutral-500",
+                  )}
+                >
+                  {detail.value || "Not set yet"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <InboundEmailList emails={emails} />
+          <AiCostLine spend={aiSpend} />
+        </section>
+
+        <aside
+          id="share"
+          className="rounded-[30px] bg-section bg-[radial-gradient(600px_300px_at_90%_-10%,var(--color-section-glow),transparent_66%)] px-[clamp(24px,3vw,40px)] py-8"
+        >
+          <h2 className="mb-3 block font-sans text-[11px] font-normal tracking-[0.1em] text-accent-300 uppercase">
+            Share the trip
+          </h2>
+          <p className="m-0 mb-5 text-[13px] leading-5 text-[color-mix(in_srgb,var(--color-neutral-100)_74%,transparent)]">
+            Drop this link in the group chat so everyone lands on this page.
+          </p>
+          <CopyLink url={trip.url} />
+
+          <h2 className="mt-9 mb-3 block font-sans text-[11px] font-normal tracking-[0.1em] text-accent-300 uppercase">
+            Forward your bookings
+          </h2>
+          <p className="m-0 mb-5 text-[13px] leading-5 text-[color-mix(in_srgb,var(--color-neutral-100)_74%,transparent)]">
+            Flights, stays, tickets: forward the confirmation email to this address and it lands on
+            the trip.
+          </p>
+          <CopyLink
+            url={trip.inboundAddress}
+            label="Copy address"
+            copiedMessage="Forwarding address copied"
+          />
+        </aside>
+      </div>
     </div>
   );
 }
 
 export function TripDashboardSkeleton() {
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading trip"
-      className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]"
-    >
-      <div className="px-[clamp(28px,4vw,56px)] pt-11 pb-12">
-        <div className="mb-3.5 h-3 w-28 animate-pulse rounded-sm bg-neutral-200" />
-        <div className="mb-8 h-9 w-2/3 animate-pulse rounded-md bg-neutral-200" />
-        <div className="h-[70px] animate-pulse rounded-control bg-neutral-200" />
+    <div aria-busy="true" aria-label="Loading trip">
+      <div className="flex h-[78px] items-center px-3">
+        <div className="h-6 w-44 animate-pulse rounded-md bg-ink-raised" />
       </div>
-      <div className="min-h-[200px] bg-section" />
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className="h-[380px] animate-pulse rounded-[30px] bg-ink-raised lg:h-[540px]" />
+        <div className="h-[170px] animate-pulse rounded-[30px] bg-ink-raised lg:h-auto" />
+      </div>
     </div>
   );
 }

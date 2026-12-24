@@ -142,9 +142,10 @@ the result before it reaches the trip. Design:
 3. `R2_ENDPOINT=https://<account-id>.eu.r2.cloudflarestorage.com` (the EU endpoint, because the
    bucket is in the EU jurisdiction; the account ID is on the R2 overview page).
 
-**The trip page** is arranged by Claude about 30 seconds after a trip's items change, then saved, so opening it
-makes no call (`src/features/trip-page/`). It only needs `ANTHROPIC_API_KEY`. `TRIP_PAGE=off` turns this off and
-shows the plain timeline. Each trip's plan and last error are in `trip_pages`. Design:
+**The trip page** is a board led by what's on now and next, worked out in code (`src/features/trip-board/`).
+Claude adds notes, clashes and checklists about 30 seconds after a trip's items change. They are saved, so opening
+the page makes no call (`src/features/trip-page/`). This only needs `ANTHROPIC_API_KEY`. `TRIP_PAGE=off` turns the
+notes off. Each trip's plan and last error are in `trip_pages`. Design:
 [trip-page.md](./docs/product/trip-page.md#composing-the-page).
 
 Optional: `EXTRACTION_MODEL` (default `claude-haiku-5-5`), `EXTRACTION_DAILY_AI_CAP` (default
@@ -200,6 +201,8 @@ The look comes from **Celtivo Landing Light** in Claude Design, built on the
   accent base, 700–900 for text.
 - `bg-section` (deep indigo) is for large "presence" fills only.
 - Headings stay at weight 500; hierarchy is size and space.
+- **The trip page is the exception.** Its board uses the `ink` and `trip-*` tokens, one strong colour per category,
+  with Bricolage Grotesque (`font-board`) at weight 800. The more a thing matters now, the bigger it is.
 - Freestanding dividers use `rule-fade`; page width is `container-page` (1240px).
 
 ## Product and roadmap

@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque } from "next/font/google";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { cache, Suspense } from "react";
 
 import { Logo } from "@/components/brand/logo";
@@ -9,6 +11,11 @@ import { getTripPage, listSharedItems } from "@/features/trip-page/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
 import { AddSomething } from "@/features/uploads/components/add-something";
+
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
+
+// The board's dark ground, `ink` in globals.css.
+export const viewport: Viewport = { themeColor: "#1c0f3a" };
 
 // One query per request, shared by the metadata and the page.
 const getTrip = cache(findTripBySlug);
@@ -21,16 +28,18 @@ export async function generateMetadata({ params }: PageProps<"/trip/[slug]">): P
 
 export default function TripPage({ params }: PageProps<"/trip/[slug]">) {
   return (
-    <main className="min-h-screen bg-neutral-200 px-4 py-10 sm:px-7 sm:py-16">
-      <div className="mx-auto max-w-[1240px] overflow-hidden rounded-lg border border-neutral-300 bg-neutral-100 shadow-card-lg">
-        <header className="flex items-center border-b border-neutral-300 px-6 py-3.5">
-          <Logo size="sm" />
-        </header>
+    <main
+      className={`${bricolage.variable} min-h-screen bg-ink px-2 pb-6 text-neutral-100 sm:px-5 sm:pb-8`}
+    >
+      <div className="mx-auto max-w-[1400px]">
         <Suspense fallback={<TripDashboardSkeleton />}>
           {params.then(({ slug }) => (
             <Trip slug={slug} />
           ))}
         </Suspense>
+        <footer className="flex justify-center pt-8">
+          <Logo size="sm" className="text-neutral-100 hover:text-neutral-100" />
+        </footer>
       </div>
     </main>
   );
@@ -45,14 +54,22 @@ async function Trip({ slug }: { slug: string }) {
     getAiSpend(trip.id),
   ]);
   const page = await getTripPage(trip.id, shared);
+  const now = await requestTime();
   return (
     <TripDashboard
       trip={trip}
       items={shared.items}
       page={page}
+      now={now}
       emails={emails}
       aiSpend={aiSpend}
       addSomething={<AddSomething slug={trip.slug} />}
     />
   );
+}
+
+/** The board leads with what's on now, so it can never be prerendered. */
+async function requestTime(): Promise<number> {
+  await connection();
+  return Date.now();
 }

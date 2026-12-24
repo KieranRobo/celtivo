@@ -42,18 +42,22 @@ export function AddSomething({ slug }: { slug: string }) {
         : "Add something";
 
   return (
-    <div className="mt-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button size="lg" className="w-full sm:w-auto" onClick={() => open(null)}>
-          <PlusIcon size={18} /> Add something
-        </Button>
-        <p role="status" className="m-0 text-[13px] text-neutral-600">
-          {added ?? "A screenshot, a photo of a ticket or a message."}
-        </p>
-      </div>
+    // No box of its own: the button sits in the trip's header, and the rest wraps onto a line below.
+    <div className="contents">
+      <button
+        type="button"
+        aria-label="Add something"
+        onClick={() => open(null)}
+        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-0 bg-trip-other px-4 text-[16px] font-bold text-ink hover:opacity-90 focus-visible:outline-neutral-100"
+      >
+        <PlusIcon size={18} weight="bold" /> Add
+      </button>
+      <p role="status" className={added ? "order-last m-0 basis-full text-[15px]" : "sr-only"}>
+        {added}
+      </p>
 
       {uploads.length > 0 && (
-        <section aria-label="Your uploads" className="mt-4">
+        <section aria-label="Your uploads" className="order-last basis-full">
           <ul className="m-0 list-none overflow-hidden rounded-control border border-accent-400 bg-accent-100 p-0">
             {uploads.map((upload) => (
               <li
@@ -73,7 +77,7 @@ export function AddSomething({ slug }: { slug: string }) {
               </li>
             ))}
           </ul>
-          <p className="m-0 mt-1.5 text-xs text-neutral-600">Only you can see these.</p>
+          <p className="m-0 mt-1.5 text-xs text-ink-line">Only you can see these.</p>
         </section>
       )}
 

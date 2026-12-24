@@ -12,7 +12,7 @@ export type SavedPlan = { plan: Plan; itemHashes: ItemHashes };
 
 /** A block with its items' current facts, ready to show. */
 export type BlockView =
-  | { type: "alert"; text: string }
+  | { type: "alert"; text: string; itemIds: string[] }
   | { type: "arrivals"; items: SharedTripItem[] }
   | { type: "stay"; item: SharedTripItem; note: string | null }
   | { type: "timeline"; title: string; items: SharedTripItem[] }
@@ -90,7 +90,7 @@ export function buildView(
   const blocks = plan.blocks.map((block): BlockView => {
     switch (block.type) {
       case "alert":
-        return { type: "alert", text: hide(block.text) };
+        return { type: "alert", text: hide(block.text), itemIds: block.itemIds };
       case "arrivals":
         return { type: "arrivals", items: pick(block.itemIds) };
       case "timeline":

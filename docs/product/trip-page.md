@@ -5,6 +5,26 @@ _Proposed 2026-12-23. Built for emails: extraction, storage, duplicate matching 
 (`src/features/uploads/`), and for the composed page (`src/features/trip-page/`). Not built: editing items
 on the trip. It has not been tried on real bookings or a real phone._
 
+## The board
+
+_Built 2026-12-24 in `src/features/trip-board/`. It replaces the page layout described under
+[Composing the page](#composing-the-page); the plan step itself is unchanged._
+
+![Mid-trip on a desktop](./images/trip-board-mid-trip-desktop.jpg)
+
+The page answers "what's on now, and what's next?", and the sooner something is, the bigger it is.
+
+- **Code decides the order, from the clock,** not Claude. The page moves on by itself while it's open.
+- **The lead** is the timed thing that began most recently and isn't over. With nothing on, it's the next one, with
+  "Free until 18:30". Then come the next two, each later day, and what's done, folded away.
+- **Stays and anything of 12 hours or more run in the background,** as cards with the time left. Checking in, checking
+  out, picking up and returning are moments of their own.
+- **Missing end times are guessed** so things can finish: 2 hours for food and activities, 3 for flights, 1 for the
+  rest. A guess is never shown. Something with a date but no time is never called "on now".
+- **One colour per category,** always with an icon, so colour is never the only signal.
+- **From Claude's plan it uses** the headline, alerts, checklists, notes and arrivals block. It ignores the block
+  order, timeline titles and `detailLabels`. An alert goes once everything in it is over.
+
 ## Summary
 
 - **Any kind of trip item is stored**, not only flights. A ferry, a ski lesson or a babysitter needs
@@ -342,7 +362,7 @@ Built in `src/features/trip-page/check.ts` and `view.ts`.
 3. Add items the plan left out to an "Also on this trip" timeline, so nothing goes missing. This is worked
    out when the page is opened, so an item added a moment ago shows there until the next plan.
 4. If the call fails, or no usable block is left, keep the last good plan and try again after 1, 5 and 30
-   minutes, then every 6 hours. With no plan yet, show the plain timeline.
+   minutes, then every 6 hours. With no plan yet, the board shows without notes.
 
 These checks can't tell whether a note is true. See [what this doesn't prove](#what-this-doesnt-prove).
 
@@ -362,7 +382,7 @@ These checks can't tell whether a note is true. See [what this doesn't prove](#w
   new item hides only the headline.
 - At most 30 runs per trip in 24 hours, counting failures, apart from the cap of 50 calls that emails and
   uploads share. Over the limit, the last plan stays.
-- `TRIP_PAGE=off` stops the step and shows every trip as the plain timeline.
+- `TRIP_PAGE=off` stops the step. Every trip still shows the board, without Claude's words.
 
 `trip_pages` has one row per trip: `plan` (JSONB), a hash of the items it was built from and one per item,
 `generated_at`, model, token counts, the next refresh, recent run times, retry and lock times, and the last

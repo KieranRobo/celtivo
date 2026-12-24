@@ -11,7 +11,7 @@ import type { Hide } from "./check";
 import type { Plan } from "./schema";
 import { buildView, type ItemHashes, type TripPageView } from "./view";
 
-/** Off means no Claude calls for pages, and every trip shows its plain timeline. */
+/** Off means no Claude calls for pages, so the board shows without notes. */
 export const isPageStepOn = () => process.env.TRIP_PAGE !== "off";
 
 /** Changes must settle for this long before a new plan, so a burst of emails makes one. */
@@ -67,7 +67,7 @@ export async function listSharedItems(
   };
 }
 
-/** The composed page, or null when the plain timeline should show instead. Never calls Claude. */
+/** What Claude wrote for the page, or null when the board shows without it. Never calls Claude. */
 export async function getTripPage(
   tripId: string,
   { items, hide }: { items: SharedTripItem[]; hide: Hide },

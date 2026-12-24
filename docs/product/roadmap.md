@@ -184,7 +184,9 @@ pending booking within a minute on production, and duplicates and unknown sender
   every call logged. It finds changes by comparing hashes, so uploads needed no wiring.
 - ✅ Plan checks, the "Also on this trip" catch-all and the plain-timeline fallback.
 - ✅ Missing return flights, found by code. ⬜ "6 of 9 added", once members exist.
-- ✅ `TRIP_PAGE=off` shows the plain timeline instead.
+- ✅ `TRIP_PAGE=off` stops Claude's notes.
+- ✅ [The board](./trip-page.md#the-board): led by what's on now and next, in a colour per category. It replaces the
+  plain timeline and Claude's block order. ⬜ Drop the unused parts of the plan from the prompt.
 - ⬜ Check the notes on real trips. Some were wrong on made-up ones (see
   [the results](./trip-page.md#the-composed-page-built)).
 - Done when: forwarding a new email updates the page within two minutes, opening it makes no AI call,
