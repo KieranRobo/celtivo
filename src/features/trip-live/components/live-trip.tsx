@@ -104,18 +104,25 @@ export function useHoldPage(isHeld: boolean): { isWaiting: boolean } {
   return { isWaiting };
 }
 
-/** "Reading 1 email…", while there's something to wait for. */
+/** "Reading 1 email…", while there's something to wait for. Floats, so that nothing moves for it. */
 export function WorkLine() {
-  const { status } = useContext(LiveContext);
-  const reading = status?.reading ?? 0;
+  const reading = useContext(LiveContext).status?.reading ?? 0;
   return (
-    <span className="text-accent-700">
-      <span role="status">
-        {reading > 0 && `Reading ${reading} ${reading === 1 ? "email" : "emails"}…`}
-      </span>
-      {/* Not read out: the result is, when it comes. */}
-      {reading === 0 && status?.isArranging && "Arranging the page…"}
-    </span>
+    // Always there, or screen readers would miss the words arriving.
+    <p
+      role="status"
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-30 m-0 flex justify-center"
+    >
+      {reading > 0 && (
+        <span className="flex items-center gap-2.5 rounded-full border-2 border-ink bg-neutral-100 px-4 py-2 text-[15px] font-bold text-ink">
+          <span
+            aria-hidden
+            className="size-2.5 rounded-full bg-trip-stay motion-safe:animate-pulse"
+          />
+          {`Reading ${reading} ${reading === 1 ? "email" : "emails"}…`}
+        </span>
+      )}
+    </p>
   );
 }
 

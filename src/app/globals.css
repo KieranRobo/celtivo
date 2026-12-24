@@ -52,6 +52,18 @@
   --color-section-glow: #353b80;
   --color-section-ghost: #4c5397;
 
+  /* The trip board only: a dark ground, and one bright colour per kind of plan. `ink` is the text on
+     every bright one except flight and stay, which take neutral-100. */
+  --color-ink: #1c0f3a;
+  --color-ink-raised: #3b2a66;
+  --color-ink-line: #a48fe0;
+  --color-trip-flight: #2457ff;
+  --color-trip-stay: #6d35f5;
+  --color-trip-transport: #00c48f;
+  --color-trip-food: #ff7a1a;
+  --color-trip-activity: #ff5fa2;
+  --color-trip-other: #ffd21f;
+
   /* Not in the design; tuned to the ramps' lightness for error text. */
   --color-danger-600: #b3405a;
   --color-danger-200: #fbe3e8;
@@ -161,6 +173,12 @@
   ::selection {
     background: color-mix(in srgb, var(--color-accent-400) 45%, transparent);
   }
+}
+
+/* The trip board's typeface, headings included. The trip page loads it. */
+@utility font-board {
+  --font-heading: var(--font-bricolage), system-ui, sans-serif;
+  font-family: var(--font-heading);
 }
 
 /* Freestanding rules fade out over 40px at each end — a Nocturne signature. */

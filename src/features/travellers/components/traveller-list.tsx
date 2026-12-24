@@ -24,6 +24,11 @@ export function TravellerList() {
           className="m-0 text-[11px] font-normal tracking-[0.1em] text-accent-700 uppercase"
         >
           Who&apos;s going
+          {travellers.length > 0 && (
+            <span className="ml-2.5 tracking-normal text-neutral-700 normal-case">
+              {travellers.length === 1 ? "1 person" : `${travellers.length} people`}
+            </span>
+          )}
         </h2>
         <Button
           variant="ghost"

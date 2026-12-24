@@ -167,8 +167,10 @@ separate project.
 | 2026-12-24 | Emails and uploads share one daily AI cap                      | One limit on what a trip can cost, however bookings arrive                       |
 | 2026-12-24 | The page step finds changes by comparing hashes of the items   | Emails, uploads and later edits all count without each having to say so          |
 | 2026-12-24 | Hide the notes when an item changes, until the next plan       | A wrong note is worse than none; the facts are always current                    |
-| 2026-12-24 | `TRIP_PAGE=off` shows the plain timeline                       | A way back that needs no deploy or database change                               |
+| 2026-12-24 | `TRIP_PAGE=off` shows the page without Claude's words          | A way back that needs no deploy or database change                               |
 | 2026-12-24 | Tell Claude today's date only from a week before the trip      | It wrote countdowns that would go stale; daily updates only start then           |
+| 2026-12-24 | The trip page leads with what's on now, then what's next       | Mid-trip that is the question people open it with                                |
+| 2026-12-24 | Code orders the page by the clock; Claude only adds words      | It has to be right to the minute, and work with the AI off                       |
 | 2026-12-24 | Travellers are names without accounts, picked per browser      | No sign-up to join; a label only, so it never unlocks anything private           |
 | 2026-12-24 | Anyone with the link can edit the traveller list               | Without accounts an organiser-only rule couldn't be enforced                     |
 | 2026-12-24 | A forwarding address per traveller; the trip's still works     | Attributes email from any inbox with nothing to register                         |

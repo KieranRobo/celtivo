@@ -1,25 +1,20 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-
 import { useTravellers } from "./traveller-provider";
 
-/** Says who this browser is taken to be, with a way to change it. */
+/** Says who this browser is taken to be. Tapping it changes that. */
 export function YouLine() {
   const { you, ask } = useTravellers();
-  // Holds its height, so nothing jumps once the browser has looked up who it is.
+  // Unknown until the browser has looked it up. Holds its height, so nothing jumps when it has.
+  if (you === undefined) return <span aria-hidden className="min-h-6" />;
   return (
-    <div className="flex min-h-9 min-w-0 items-center gap-2 text-[13px] text-neutral-700">
-      {you && (
-        <span className="min-w-0 truncate">
-          You&apos;re <strong className="font-medium text-neutral-900">{you.name}</strong>
-        </span>
-      )}
-      {you !== undefined && (
-        <Button variant="ghost" className="min-h-9 shrink-0 text-[13px]" onClick={ask}>
-          {you ? "Not you?" : "Who are you?"}
-        </Button>
-      )}
-    </div>
+    <button
+      type="button"
+      title={you ? "Not you?" : undefined}
+      onClick={ask}
+      className="min-h-6 max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-bold text-inherit underline underline-offset-3 focus-visible:outline-current"
+    >
+      {you ? `You're ${you.name}` : "Who are you?"}
+    </button>
   );
 }

@@ -30,7 +30,7 @@ const AT_ONCE = 3;
 /** Starts the step unless it's turned off. Returns a function that stops it. */
 export function startPageStep(options: { compose?: ComposePage; scanMs?: number } = {}) {
   if (!isPageStepOn()) {
-    console.info("Page step off (TRIP_PAGE=off): trips show the plain timeline.");
+    console.info("Page step off (TRIP_PAGE=off): trips show the board without notes.");
     return () => {};
   }
   if (!process.env.ANTHROPIC_API_KEY && !options.compose) {

@@ -1,7 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { cache, Suspense } from "react";
 
+import { boardFont } from "@/components/brand/board-font";
 import { Logo } from "@/components/brand/logo";
 import { getAiSpend } from "@/features/ai-usage/repository";
 import { listInboundEmails } from "@/features/inbound/repository";
@@ -12,6 +14,9 @@ import { getTripPage, listSharedItems } from "@/features/trip-page/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
 import { AddSomething } from "@/features/uploads/components/add-something";
+
+// The board's dark ground, `ink` in globals.css.
+export const viewport: Viewport = { themeColor: "#1c0f3a" };
 
 // Once per request, shared by the metadata and the page. The status comes before anything else is read:
 // if the trip changes in between, the page looks out of date and is refreshed, rather than staying wrong.
@@ -29,16 +34,18 @@ export async function generateMetadata({ params }: PageProps<"/trip/[slug]">): P
 
 export default function TripPage({ params }: PageProps<"/trip/[slug]">) {
   return (
-    <main className="min-h-screen bg-neutral-200 px-4 py-10 sm:px-7 sm:py-16">
-      <div className="mx-auto max-w-[1240px] overflow-hidden rounded-lg border border-neutral-300 bg-neutral-100 shadow-card-lg">
-        <header className="flex items-center border-b border-neutral-300 px-6 py-3.5">
-          <Logo size="sm" />
-        </header>
+    <main
+      className={`${boardFont.variable} min-h-screen bg-ink px-2 pb-6 text-neutral-100 sm:px-5 sm:pb-8`}
+    >
+      <div className="mx-auto max-w-[1400px]">
         <Suspense fallback={<TripDashboardSkeleton />}>
           {params.then(({ slug }) => (
             <Trip slug={slug} />
           ))}
         </Suspense>
+        <footer className="flex justify-center pt-8">
+          <Logo size="sm" className="text-neutral-100 hover:text-neutral-100" />
+        </footer>
       </div>
     </main>
   );
@@ -55,6 +62,7 @@ async function Trip({ slug }: { slug: string }) {
     getAiSpend(trip.id),
   ]);
   const page = await getTripPage(trip.id, shared);
+  const now = await requestTime();
   return (
     <LiveTrip slug={trip.slug} rendered={status}>
       <TripDashboard
@@ -62,10 +70,17 @@ async function Trip({ slug }: { slug: string }) {
         travellers={travellers}
         items={shared.items}
         page={page}
+        now={now}
         emails={emails}
         aiSpend={aiSpend}
         addSomething={<AddSomething slug={trip.slug} />}
       />
     </LiveTrip>
   );
+}
+
+/** The board leads with what's on now, so it can never be prerendered. */
+async function requestTime(): Promise<number> {
+  await connection();
+  return Date.now();
 }

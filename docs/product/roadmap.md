@@ -84,7 +84,7 @@ in practice? Are PDFs needed in v1?
   add themselves, or choose "Just looking"; uploading needs a name.
 - ✅ Anyone can add, rename and remove travellers. A removed one keeps their row, so what they added keeps
   their name, and adding the same name again brings them back.
-- ✅ Each upload and forwarded email records its traveller, shown as "Added by Sam" on the timeline.
+- ✅ Each upload and forwarded email records its traveller, shown as "Added by Sam" on the board.
 - ✅ Each traveller has their own forwarding address
   ([design](./email-ingestion.md#whose-email-it-is)).
 - A picked name is a label, not a login. It must never unlock anything private: unconfirmed uploads still
@@ -202,7 +202,9 @@ pending booking within a minute on production, and duplicates and unknown sender
   every call logged. It finds changes by comparing hashes, so uploads needed no wiring.
 - ✅ Plan checks, the "Also on this trip" catch-all and the plain-timeline fallback.
 - ✅ Missing return flights, found by code. ⬜ "6 of 9 added", once members exist.
-- ✅ `TRIP_PAGE=off` shows the plain timeline instead.
+- ✅ `TRIP_PAGE=off` stops Claude's notes.
+- ✅ [The board](./trip-page.md#the-board): led by what's on now and next, in a colour per category. It replaces the
+  plain timeline and Claude's block order. ⬜ Drop the unused parts of the plan from the prompt.
 - ✅ An open page updates itself, by polling (see
   [trip-page.md](./trip-page.md#keeping-an-open-page-up-to-date)). ⬜ Not tried in Safari.
 - ⬜ Check the notes on real trips. Some were wrong on made-up ones (see

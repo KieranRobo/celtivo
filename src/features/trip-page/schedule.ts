@@ -42,7 +42,7 @@ export function isNearTrip(items: SharedTripItem[], now: Date): boolean {
   return dates !== null && today >= addDays(dates.start, -DAYS_BEFORE) && today <= dates.end;
 }
 
-function tripDates(items: SharedTripItem[]): { start: string; end: string } | null {
+export function tripDates(items: SharedTripItem[]): { start: string; end: string } | null {
   // "Other" holds things like a year's travel insurance, which would stretch the trip.
   const travel = items.filter((item) => item.category !== "other");
   const dates = (travel.some(isDated) ? travel : items).flatMap(datesOf).sort();
@@ -59,7 +59,7 @@ function datesOf(item: SharedTripItem): string[] {
   ].flatMap((local) => (local ? local.slice(0, 10) : []));
 }
 
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   const at = new Date(`${date}T00:00:00Z`);
   at.setUTCDate(at.getUTCDate() + days);
   return at.toISOString().slice(0, 10);

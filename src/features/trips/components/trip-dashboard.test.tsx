@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,6 +72,7 @@ const dashboard = (props: Props = {}) => (
       items={[]}
       emails={[]}
       aiSpend={aiSpend}
+      now={Date.parse("2027-01-10T12:00:00Z")}
       {...props}
     />
   </QueryClientProvider>
@@ -87,6 +88,7 @@ describe("TripDashboard", () => {
     expect(screen.getByText("Created 29 Oct 2026")).toBeInTheDocument();
     expect(screen.getByText("Chamonix, France")).toBeInTheDocument();
     expect(screen.getByText("2 people")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "You're Kieran" })).toBeInTheDocument();
     // No rough dates were given.
     expect(screen.getByText("Not set yet")).toBeInTheDocument();
   });
@@ -136,27 +138,24 @@ describe("TripDashboard", () => {
     };
     render(dashboard({ items: [flight] }));
 
-    const timeline = screen.getByRole("region", { name: "Timeline" });
-    expect(timeline).toHaveTextContent("Sat, 6 Feb 2027");
-    expect(timeline).toHaveTextContent("LHR 22:15 → Airport not given (Sun 7 Feb)");
-    expect(timeline).toHaveTextContent("Flight number not given · British Airways");
-    expect(timeline).toHaveTextContent("ROBERTSON/KIERAN MR");
-    expect(timeline).toHaveTextContent("Check this");
+    const lead = screen.getByRole("region", { name: "Up next" });
+    expect(lead).toHaveTextContent("British Airways flight");
+    expect(lead).toHaveTextContent("Sat 6 Feb, 22:15, lands Sun 7 Feb");
+    expect(lead).toHaveTextContent("Flight number not given · British Airways · Kieran Robertson");
+    expect(lead).toHaveTextContent("Check this");
   });
 
   it("shows any other item, and marks only those with something to check", () => {
     const dinner = { ...ferry, id: "i2", title: "Dinner", startsLocal: null, endsLocal: null };
     render(dashboard({ items: [dinner, ferry] }));
 
-    const timeline = screen.getByRole("region", { name: "Timeline" });
-    const [dated, undated] = within(timeline).getAllByRole("listitem");
-    expect(dated).toHaveTextContent("09:00 · Ferry to Tangier");
-    expect(dated).toHaveTextContent("Ferry · FRS");
-    expect(dated).toHaveTextContent("Until 09:00 (Casablanca time)");
-    expect(dated).toHaveTextContent("Bring: Passport");
-    expect(dated).toHaveTextContent("Added by Kieran");
-    expect(undated).toHaveTextContent("Dinner");
-    expect(screen.getByRole("heading", { name: "No date yet" })).toBeInTheDocument();
+    const lead = screen.getByRole("region", { name: "Up next" });
+    expect(lead).toHaveTextContent("Ferry to Tangier");
+    expect(lead).toHaveTextContent("Sat 12 Jun, 09:00 to 09:00 (Casablanca time)");
+    expect(lead).toHaveTextContent("Tarifa port · Aoife Byrne");
+    expect(lead).toHaveTextContent("Bring: Passport");
+    expect(lead).toHaveTextContent("Added by Kieran");
+    expect(screen.getByRole("region", { name: "No date yet" })).toHaveTextContent("Dinner");
     expect(screen.queryByText("Check this")).not.toBeInTheDocument();
   });
 

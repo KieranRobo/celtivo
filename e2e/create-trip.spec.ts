@@ -21,7 +21,7 @@ test("name a trip on the landing page, create it and land on its dashboard", asy
   await expect(page.getByText(`https://celtivo.com/trip/${slug}`)).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
   // The organiser said who they are, so isn't asked.
-  await expect(page.getByRole("button", { name: "Not you?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "You're Kieran" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText(/^ski-trip-2027-kieran-[a-z0-9]{8}@celtivo\.space$/)).toBeVisible();
 });
@@ -43,7 +43,7 @@ test("a friend opens the link, says who they are and is remembered", async ({ pa
   await expect(dialog).toBeHidden();
 
   // Someone the organiser forgot.
-  await page.getByRole("button", { name: "Not you?" }).click();
+  await page.getByRole("button", { name: "You're Sam" }).click();
   await dialog.getByLabel(/Not on the list/).fill("Aoife");
   await dialog.getByRole("button", { name: "That's me" }).click();
   await expect(page.getByText("You're Aoife")).toBeVisible();
