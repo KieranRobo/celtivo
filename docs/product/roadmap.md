@@ -39,7 +39,8 @@ The order that puts something usable in front of a real group soonest, one pull 
 3. **2d, screenshots and pasted text.** 🟨 Built, not deployed. ⬜ Not done: trying it on a real phone.
 4. **1a, travellers.** 🟨 Built, not deployed. Names without accounts, so a real group can see who added
    what.
-5. **3a, the composed page.** 🟨 Built, not deployed, along with open pages updating themselves. ⬜ Not done: tuning it with what real trips have collected.
+5. **3a, the board.** 🟨 Built, not deployed, along with open pages updating themselves. ⬜ Not done: checking it
+   against real trips.
 
 Accounts and sender checks (phase 1b, the rest of 2b) can wait while only people we know use it, and
 must be done before anyone else does.
@@ -195,22 +196,21 @@ pending booking within a minute on production, and duplicates and unknown sender
 
 **Goal:** the thing people actually use — on a phone first.
 
-**3a — The composed page** 🟨 (needs 2c, not accounts; design in [trip-page.md](./trip-page.md))
+**3a — The board** 🟨 (needs 2c, not accounts; design in [trip-page.md](./trip-page.md))
 
-- ✅ The blocks as React components: alert, arrivals, stay, timeline, card, checklist.
-- ✅ `trip_pages` and the page-plan step: 30-second wait, daily refresh near the trip, per-trip daily cap,
-  every call logged. It finds changes by comparing hashes, so uploads needed no wiring.
-- ✅ Plan checks, the "Also on this trip" catch-all and the plain-timeline fallback.
-- ✅ Missing return flights, found by code. ⬜ "6 of 9 added", once members exist.
-- ✅ `TRIP_PAGE=off` stops Claude's notes.
-- ✅ [The board](./trip-page.md#the-board): led by what's on now and next, in a colour per category. It replaces the
-  plain timeline and Claude's block order. ⬜ Drop the unused parts of the plan from the prompt.
+- ✅ [The board](./trip-page.md#the-board): led by what's on now and next, in a colour per category, all worked out in
+  code.
+- ✅ Arrivals, and missing return flights, found by code. ⬜ "6 of 9 added", once members exist.
+- ✅ Claude's page plan (layout, clash alerts, checklists, notes) was built, then
+  [removed](./trip-page.md#the-page-plan-tried-and-removed).
+- ⬜ Drop the unused `trip_pages` table, once the version without the plan is live and won't be rolled back. It needs
+  a migration, and SQL in `scripts/rollback/` to recreate it.
 - ✅ An open page updates itself, by polling (see
   [trip-page.md](./trip-page.md#keeping-an-open-page-up-to-date)). ⬜ Not tried in Safari.
-- ⬜ Check the notes on real trips. Some were wrong on made-up ones (see
-  [the results](./trip-page.md#the-composed-page-built)).
-- Done when: forwarding a new email updates the page within two minutes, opening it makes no AI call,
-  and it still works with the AI switched off. All true locally on made-up trips; not yet on production.
+- ⬜ After about five real trips, list the clashes the board didn't make obvious, and decide whether
+  [clash alerts come back](./trip-page.md#the-page-plan-tried-and-removed).
+- Done when: forwarding a new email updates the page within two minutes, and opening it makes no AI call.
+  Both true locally on made-up trips; not yet on production.
 
 **3b — The group features** (needs phase 1 accounts)
 

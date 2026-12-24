@@ -11,7 +11,6 @@ import { listTravellers } from "@/features/travellers/repository";
 import { listSharedItems } from "@/features/trip-items/repository";
 import { LiveTrip } from "@/features/trip-live/components/live-trip";
 import { getTripStatus } from "@/features/trip-live/repository";
-import { getTripPage } from "@/features/trip-page/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
 import { AddSomething } from "@/features/uploads/components/add-something";
@@ -56,21 +55,19 @@ async function Trip({ slug }: { slug: string }) {
   const found = await getTrip(slug);
   if (!found) notFound();
   const { trip, status } = found;
-  const [travellers, shared, emails, aiSpend] = await Promise.all([
+  const [travellers, items, emails, aiSpend] = await Promise.all([
     listTravellers(trip),
     listSharedItems(trip.id),
     listInboundEmails(trip.id),
     getAiSpend(trip.id),
   ]);
-  const page = await getTripPage(trip.id, shared);
   const now = await requestTime();
   return (
     <LiveTrip slug={trip.slug} rendered={status}>
       <TripDashboard
         trip={trip}
         travellers={travellers}
-        items={shared.items}
-        page={page}
+        items={items}
         now={now}
         emails={emails}
         aiSpend={aiSpend}

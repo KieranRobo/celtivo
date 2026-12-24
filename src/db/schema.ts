@@ -22,8 +22,6 @@ import {
   tripItemStatusValues,
   type Detail,
 } from "../features/trip-items/schema";
-import type { Plan } from "../features/trip-page/schema";
-import type { ItemHashes } from "../features/trip-page/view";
 import {
   uploadFailureValues,
   uploadKindValues,
@@ -271,19 +269,18 @@ export const flightSegments = pgTable(
   (table) => [index().on(table.itemId)],
 );
 
-// How each trip's page is arranged (features/trip-page/). Holds item ids, order and notes, never
-// facts: those are read from trip_items when the page is opened. Doubles as the page step's queue,
-// like inbound_emails. A trip gets its row once it has items.
+// Unused since the AI page plan was removed (docs/product/trip-page.md). The table stays until the version
+// that reads it is no longer running anywhere, so that a deploy or a rollback can't break; then drop it.
 export const tripPages = pgTable("trip_pages", {
   tripId: uuid()
     .primaryKey()
     .references(() => trips.id, { onDelete: "cascade" }),
 
   // The last good plan, and what the items said when it was made. Null until the first one.
-  plan: jsonb().$type<Plan>(),
+  plan: jsonb(),
   itemsHash: text(),
   // By item id, to tell which notes may no longer be true.
-  itemHashes: jsonb().$type<ItemHashes>(),
+  itemHashes: jsonb(),
   generatedAt: timestamptz(),
   model: text(),
   inputTokens: integer(),

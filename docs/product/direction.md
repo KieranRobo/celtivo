@@ -20,8 +20,8 @@ the details onto a shared **trip board**:
 - the documents people need to hand during the trip
 
 Trips are full of things no fixed list predicts: a ferry, a ski lesson, a babysitter. The board takes
-any of them. Facts are stored in the database; AI arranges the page from ready-made components and
-points out what connects them. Design: [trip-page.md](./trip-page.md).
+any of them. AI reads the bookings, the facts are stored in the database, and our code
+decides what the page leads with. Design: [trip-page.md](./trip-page.md).
 
 ### Why this first
 
@@ -68,8 +68,8 @@ hasn't, who arrives when, nudges for the gaps — and later, who owes whom.
   default.
 - **Inbound email is untrusted data.** The AI only extracts; it never acts on instructions written
   inside an email.
-- **Facts come from the database, never from AI prose.** AI chooses what to show and writes short
-  notes; times, addresses and flight numbers are always rendered from stored data.
+- **Facts come from the database, never from AI prose.** AI reads bookings into items; the page
+  shows only what is stored, and has no AI-written notes.
 - **Money is stored as integer minor units** (cents/pence), never floats.
 - **Domain logic stays out of the UI.** Shared infrastructure lives in `src/server/`,
   feature logic in `src/features/<name>/server/` (guarded with `server-only`), exposed through
@@ -177,3 +177,7 @@ separate project.
 | 2026-12-24 | The list of names replaces the group size question             | The two could disagree, and "6 of 9 added" needs names                           |
 | 2026-12-24 | Open trip pages poll for changes; nothing is pushed            | One cheap query, no open connections to manage, and it survives restarts         |
 | 2026-12-24 | Hold page updates while an upload is unfinished                | A refresh can become a full reload, which would lose what's typed                |
+| 2026-12-24 | Arrivals come from code, with two or more flight bookings      | Always there, and one booking is already shown in full on the board              |
+| 2026-12-24 | Remove Claude's page plan: alerts, checklists, notes           | The clock orders the page; one clash missed in 6 of 20 plans, some notes wrong   |
+| 2026-12-24 | Clash alerts return only if real trips show the need           | Two of five trips with a missed clash, then 19 of 20 found with no wrong facts   |
+| 2026-12-24 | Keep the unused `trip_pages` table for one release             | Dropping it in the same deploy would break the old version and rollback          |
