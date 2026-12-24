@@ -36,7 +36,7 @@ The order that puts something usable in front of a real group soonest, one pull 
 2. **2c, storage and a plain timeline.** 🟨 Built, not deployed. Deploying drops the flights stored so far
    and keeps trips and emails (see [trip-page.md](./trip-page.md#moving-from-the-old-tables)). Once
    deployed, a real trip can use it.
-3. **2d, screenshots and pasted text.**
+3. **2d, screenshots and pasted text.** 🟨 Built, not deployed. ⬜ Not done: trying it on a real phone.
 4. **3a, the composed page.** Tune it with what real trips have collected by then.
 
 Accounts and sender checks (phase 1, the rest of 2b) can wait while only people we know use it, and
@@ -150,16 +150,19 @@ Split into four slices. 2a doesn't need phase 1's accounts, so it can be built f
 - Done when: a hotel, a car, a restaurant, a package and something unusual, all from real emails, show
   correctly on the dashboard, and no booking reference or door code appears in shared text.
 
-**2d — Screenshots and pasted text** ⬜ (see
+**2d — Screenshots and pasted text** 🟨 (see
 [trip-page.md](./trip-page.md#reading-screenshots-and-pasted-text))
 
-- "Add something" on the trip page: up to 10 images, or pasted text. Same extraction as email.
-- `trip_uploads`, a private R2 bucket with a write token, images deleted once confirmed or discarded
-  (7 days at most), 20 uploads per trip per day.
-- A confirm-and-edit step before an upload reaches the trip.
+- ✅ "Add something" on the trip page: up to 10 images, or pasted text. Same extraction as email.
+- ✅ The images and text are read during the upload request and never stored. `trip_uploads` holds only what
+  was read, until it's confirmed or discarded (7 days at most). 20 uploads per trip per day.
+- ✅ "Is this right?": every field editable before an upload reaches the trip, visible only to the browser
+  that uploaded it. Likely duplicates are offered, never merged.
+- ✅ Upload calls count towards the daily AI cap and the AI cost on the trip page.
+- ⬜ Try it on a real iPhone and Android phone, on the deployed site.
 - Later: images and PDFs attached to forwarded emails.
 - Done when: from a phone, a real app screenshot, a chat and a photographed ticket each become correct
-  items after confirming, and the images are gone from R2.
+  items after confirming.
 
 **Out of scope:** the board UI beyond a basic list for testing.
 

@@ -1,18 +1,17 @@
-import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
-import { db } from "@/db";
-import { flightSegments, tripItemPeople, tripItems, trips } from "@/db/schema";
+import { db, type Transaction } from "@/db";
+import { flightSegments, tripItemPeople, tripItems } from "@/db/schema";
+import { lockTrip } from "@/features/ai-usage/repository";
 import type { TripItem } from "@/features/extraction/items/schema";
 
-import { alreadyOnTrip, duplicateNote, type Matchable } from "./duplicates";
-import type { FlightLeg, SharedTripItem } from "./schema";
+import { alreadyOnTrip, duplicateNote, likelyMatches, type Matchable } from "./duplicates";
+import type { FlightLeg, SharedTripItem, TripItemMatch } from "./schema";
 import type { Secrets } from "./secrets";
-
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Saves what an email yielded in place of anything it yielded before, leaving out items the
- * trip already has from other emails.
+ * trip already has from elsewhere. Items added from an upload are never touched.
  */
 export async function replaceEmailItems(
   tx: Transaction,
@@ -20,23 +19,56 @@ export async function replaceEmailItems(
   items: TripItem[],
 ): Promise<{ added: number; matched: number }> {
   // One email at a time per trip, or two copies of a confirmation could both find no match.
-  await tx.execute(sql`select 1 from ${trips} where ${trips.id} = ${tripId} for no key update`);
+  await lockTrip(tx, tripId);
+  const onTrip = await itemsOnTrip(tx, tripId);
   await tx.delete(tripItems).where(eq(tripItems.sourceEmailId, emailId));
+
+  // Someone may have uploaded a match for this email's item and said it was a different one. Reading
+  // the email again must not take that upload for its item, which would then vanish.
+  const own = onTrip.filter((item) => item.sourceEmailId === emailId);
+  const uploaded = onTrip.filter((item) => item.sourceUploadId !== null);
+  const keptApart = new Set([...alreadyOnTrip(uploaded, own)].map((index) => uploaded[index].id));
 
   const matched = alreadyOnTrip(
     items.map(matchable),
-    await itemsFromOtherEmails(tx, tripId, emailId),
+    onTrip.filter((item) => item.sourceEmailId !== emailId && !keptApart.has(item.id)),
   );
   const added = items.filter((_, index) => !matched.has(index));
-  for (const item of added) await insertItem(tx, tripId, emailId, item);
+  for (const item of added) await insertItem(tx, tripId, { sourceEmailId: emailId }, item);
   return { added: added.length, matched: matched.size };
 }
 
-async function itemsFromOtherEmails(
+/** Adds what an uploader confirmed. They've checked it, so nothing is left to flag. */
+export async function addUploadItems(
   tx: Transaction,
+  { tripId, uploadId }: { tripId: string; uploadId: string },
+  items: TripItem[],
+) {
+  for (const item of items) {
+    const source = { sourceUploadId: uploadId, status: "confirmed" as const };
+    await insertItem(tx, tripId, source, { ...item, issues: [] });
+  }
+}
+
+/**
+ * For each item read from an upload, those on the trip it may repeat. Only what the timeline shows
+ * anyway: never the other item's reference or private details.
+ */
+export async function matchesOnTrip(
+  tx: Transaction | typeof db,
   tripId: string,
-  emailId: string,
-): Promise<Matchable[]> {
+  items: TripItem[],
+): Promise<TripItemMatch[][]> {
+  const onTrip = await itemsOnTrip(tx, tripId);
+  return items.map((item) =>
+    likelyMatches(matchable(item), onTrip).map((index) => {
+      const { id, title, starts } = onTrip[index];
+      return { id, title, startsLocal: starts.at(0) ?? null };
+    }),
+  );
+}
+
+async function itemsOnTrip(tx: Transaction | typeof db, tripId: string) {
   const rows = await tx
     .select({
       id: tripItems.id,
@@ -44,19 +76,18 @@ async function itemsFromOtherEmails(
       reference: tripItems.reference,
       title: tripItems.title,
       startsLocal: tripItems.startsLocal,
+      sourceEmailId: tripItems.sourceEmailId,
+      sourceUploadId: tripItems.sourceUploadId,
     })
     .from(tripItems)
-    .where(
-      and(
-        eq(tripItems.tripId, tripId),
-        or(isNull(tripItems.sourceEmailId), ne(tripItems.sourceEmailId, emailId)),
-      ),
-    );
+    .where(eq(tripItems.tripId, tripId))
+    .orderBy(asc(tripItems.createdAt), asc(tripItems.id));
   const legs = await tx
     .select({ itemId: flightSegments.itemId, startsLocal: flightSegments.departureLocal })
     .from(flightSegments)
     .innerJoin(tripItems, eq(tripItems.id, flightSegments.itemId))
-    .where(eq(tripItems.tripId, tripId));
+    .where(eq(tripItems.tripId, tripId))
+    .orderBy(asc(flightSegments.position));
   return rows.map((row) => ({
     ...row,
     starts: startsOf(
@@ -87,12 +118,19 @@ function startsOf(startsLocal: string | null, legs: (string | null)[]): string[]
 
 const flightTitle = (provider: string | null) => (provider ? `${provider} flight` : "Flight");
 
-async function insertItem(tx: Transaction, tripId: string, emailId: string, item: TripItem) {
+type NewItem = typeof tripItems.$inferInsert;
+
+async function insertItem(
+  tx: Transaction,
+  tripId: string,
+  source: Pick<NewItem, "sourceEmailId" | "sourceUploadId" | "status">,
+  item: TripItem,
+) {
   const [{ id }] = await tx
     .insert(tripItems)
     .values({
       tripId,
-      sourceEmailId: emailId,
+      ...source,
       category: item.category,
       provider: item.provider,
       reference: item.reference,
@@ -206,7 +244,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
 
   return items.map(({ row, legs, starts }) => {
     const note = items
-      .filter(({ row: other }) => other.id !== row.id && !sameEmail(row, other))
+      .filter(({ row: other }) => other.id !== row.id && !sameSource(row, other))
       .map((other) => duplicateNote({ ...row, starts }, { ...other.row, starts: other.starts }))
       .find((found) => found !== null);
     return {
@@ -233,9 +271,10 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
   });
 }
 
-type Sourced = { sourceEmailId: string | null };
-const sameEmail = (a: Sourced, b: Sourced) =>
-  a.sourceEmailId !== null && a.sourceEmailId === b.sourceEmailId;
+type Sourced = { sourceEmailId: string | null; sourceUploadId: string | null };
+const sameSource = (a: Sourced, b: Sourced) =>
+  (a.sourceEmailId !== null && a.sourceEmailId === b.sourceEmailId) ||
+  (a.sourceUploadId !== null && a.sourceUploadId === b.sourceUploadId);
 
 function toLeg(segment: typeof flightSegments.$inferSelect): FlightLeg {
   return {

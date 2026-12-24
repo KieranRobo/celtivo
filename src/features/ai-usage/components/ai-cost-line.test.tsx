@@ -8,14 +8,16 @@ const text = (spend: Parameters<typeof AiCostLine>[0]["spend"]) =>
 
 describe("AiCostLine", () => {
   it("says what the trip has cost", () => {
-    expect(text({ dollars: 0.0042, emailsRead: 1, unpricedModels: [] })).toBe(
-      "AI cost so far: $0.0042 (1 email read)",
+    expect(text({ dollars: 0.0042, emailsRead: 1, uploadsRead: 0, unpricedModels: [] })).toBe(
+      "AI cost so far: $0.0042 (1 email and 0 uploads read)",
     );
   });
 
   it("says so when a model has no known price", () => {
-    expect(text({ dollars: 0.0042, emailsRead: 5, unpricedModels: ["claude-new-1"] })).toBe(
-      "AI cost so far: at least $0.0042 (5 emails read). Incomplete: no known price for claude-new-1",
+    expect(
+      text({ dollars: 0.0042, emailsRead: 5, uploadsRead: 1, unpricedModels: ["claude-new-1"] }),
+    ).toBe(
+      "AI cost so far: at least $0.0042 (5 emails and 1 upload read). Incomplete: no known price for claude-new-1",
     );
   });
 });

@@ -161,3 +161,7 @@ separate project.
 | 2026-12-23 | Same reference on different dates is added and flagged         | A return sent separately or a changed booking would otherwise vanish             |
 | 2026-12-23 | Store booking prices now, as a private field                   | Expense splitting needs them, and raw emails are deleted after 30 days           |
 | 2026-12-23 | Log every Claude call; show the trip's total to everyone       | Real costs are visible while testing; the line is easy to remove later           |
+| 2026-12-24 | Never store uploaded images or pasted text                     | Read in memory, then gone: no bucket to secure or empty; replaces the R2 plan    |
+| 2026-12-24 | Only the uploading browser can check an upload, by a secret    | No accounts yet, and the check screen shows references and door codes            |
+| 2026-12-24 | Likely duplicates of an upload are offered, never merged       | References in images are often misread, so only the uploader can tell            |
+| 2026-12-24 | Emails and uploads share one daily AI cap                      | One limit on what a trip can cost, however bookings arrive                       |

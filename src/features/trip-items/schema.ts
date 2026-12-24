@@ -6,11 +6,14 @@ export const generalItemCategories = ["stay", "transport", "food", "activity", "
 export const tripItemCategories = ["flight", ...generalItemCategories] as const;
 export type TripItemCategory = (typeof tripItemCategories)[number];
 
-/** Items start as "pending_review" until someone in the group can confirm them (phase 3). */
+/**
+ * Items from an email are "pending_review" until someone in the group can confirm them (phase 3).
+ * Those from an upload were confirmed by the uploader.
+ */
 export const tripItemStatusValues = ["pending_review", "confirmed", "cancelled"] as const;
 export type TripItemStatus = (typeof tripItemStatusValues)[number];
 
-/** How an item was read from its email. */
+/** How an item was read. */
 export const extractionPathValues = ["schema_org", "ai"] as const;
 export type ExtractionPath = (typeof extractionPathValues)[number];
 
@@ -65,3 +68,6 @@ export type SharedTripItem = {
   /** Set when it may be a duplicate: says why, in words the group can read. */
   duplicateNote: string | null;
 };
+
+/** An item already on the trip that an uploaded one may repeat, as it's offered to the uploader. */
+export type TripItemMatch = { id: string; title: string; startsLocal: string | null };

@@ -109,6 +109,13 @@ export function extractionFormat() {
   return { type: "json_schema" as const, schema };
 }
 
+/** An item as the uploader's edits come back: Claude's own shape, so it gets the same checks. */
+export const reviewItemSchema = z.discriminatedUnion("category", [
+  flight.extend({ category: z.literal("flight") }),
+  item,
+]);
+export type ReviewItem = z.infer<typeof reviewItemSchema>;
+
 export type RawExtraction = z.infer<typeof extractionSchema>;
 export type RawItem = RawExtraction["items"][number];
 type RawLeg = RawExtraction["flights"][number]["segments"][number];

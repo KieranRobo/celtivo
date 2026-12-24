@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { AiCostLine } from "@/features/ai-usage/components/ai-cost-line";
 import type { AiSpend } from "@/features/ai-usage/schema";
 import { InboundEmailList } from "@/features/inbound/components/inbound-email-list";
@@ -16,17 +18,20 @@ const createdDate = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** The trip's home: what the organiser told us, and what's been forwarded to it. */
+/** The trip's home: what the organiser told us, and what's been added to it. */
 export function TripDashboard({
   trip,
   items,
   emails,
   aiSpend,
+  addSomething,
 }: {
   trip: Trip;
   items: SharedTripItem[];
   emails: InboundEmail[];
   aiSpend: AiSpend;
+  /** The upload button. A slot, because it needs the browser and the API. */
+  addSomething?: ReactNode;
 }) {
   const groupSize = GROUP_SIZES.find((size) => size.value === trip.groupSize)?.label;
   const details = [
@@ -61,6 +66,7 @@ export function TripDashboard({
           ))}
         </dl>
 
+        {addSomething}
         <TripTimeline items={items} />
         <InboundEmailList emails={emails} />
         <AiCostLine spend={aiSpend} />
