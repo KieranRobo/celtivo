@@ -1,8 +1,9 @@
 # The AI-composed trip page — design
 
 _Proposed 2026-12-23. Built for emails: extraction, storage, duplicate matching and a plain timeline
-(`src/features/extraction/items/`, `src/features/trip-items/`). Not built: screenshots and pasted text in
-the app, editing, and the composed page. It has not been tried on real bookings._
+(`src/features/extraction/items/`, `src/features/trip-items/`). Built for screenshots and pasted text too
+(`src/features/uploads/`). Not built: editing items on the trip, and the composed page. It has not been
+tried on real bookings or a real phone._
 
 ## Summary
 
@@ -61,7 +62,7 @@ open-ended remainder.
 | `reference`, `private_details`        | Booking reference; door codes, wifi passwords and PINs. Never sent to the page step |
 | `provider`, `status`, `issues`        | As now, plus what our validation found wrong                                        |
 | `price_minor`, `price_currency`       | What the booking cost, in pence or cents. Private: for expense splitting later      |
-| `source_email_id`, `source_upload_id` | Where the item came from: one or the other. The second comes with uploads           |
+| `source_email_id`, `source_upload_id` | Where the item came from: one or the other                                          |
 | `extraction_path`                     | As now                                                                              |
 
 - **Flights** keep `flight_segments`, because legs, airports and two time zones per leg need real
@@ -97,12 +98,17 @@ has two stays under one reference, so the second would be thrown away. Instead:
 3. With no reference, the same category and start is flagged as a possible duplicate, never merged
    automatically. This will be common with screenshots. It's worked out when the page is shown, so the
    flag goes when the other item does.
-4. References read from an image are compared with look-alikes treated as equal (O and 0, I and 1). A
-   match is offered to the uploader, not merged silently.
+4. An uploaded item is compared with everything on the trip, with look-alikes in the reference treated as
+   equal (O and 0, I and 1). Without two references to compare it goes by the start, and without two dates
+   by the title. The uploader sees the other item's title and date, never its reference, and says whether
+   it's the same. If it is, theirs is left out. This is checked again when they confirm.
+5. Reading an email again never touches items from an upload. An email that arrives after an upload of the
+   same booking, with exactly the same reference, adds nothing, as in rule 2. If the references only look
+   alike, it's added and both are flagged.
 
 ### What reading costs
 
-Each Claude call is a row in `ai_calls`: trip, email, purpose, model, tokens, and the cost at that day's
+Each Claude call is a row in `ai_calls`: trip, email or upload, purpose, model, tokens, and the cost at that day's
 price (`features/extraction/cost.ts`). It's written as soon as the answer arrives, before it's checked, so
 retries, re-reads and unusable answers all count. The trip page shows the total to everyone for now, in
 `features/ai-usage/components/ai-cost-line.tsx`. A model with no known price has no cost, and the line
@@ -185,7 +191,7 @@ pasted text. For a chat message, pasted text is cheaper and can't be misread.
 It uses the same schema, checks and page step as email. The prompt differs slightly (see the
 [appendix](#extraction-prompt)), and three things work differently.
 
-**The uploader confirms before anything is saved.** They are still there, so a quick "is this right?"
+**The uploader confirms before anything reaches the trip.** They are still there, so a quick "is this right?"
 costs little and catches misreadings that look perfectly valid. Haiku returns an `uncertain` list, and
 the screen shows it:
 
@@ -209,21 +215,42 @@ dates. That is how "Sunday 8.30pm" or "Tomorrow" becomes a real date, listed as 
 currently store `rough_dates` as free text; until there are real dates, send that text.
 
 **Images are more private than emails.** A chat shows other people's messages. The prompt takes only
-the plans, and nothing personal came through in testing. Images are deleted when the uploader confirms
-or discards, and after 7 days at the latest.
+the plans, and nothing personal came through in testing. We never store them: see
+[below](#how-an-upload-is-read).
 
-Practical details:
+### How an upload is read
 
-- A `trip_uploads` table holds the files' R2 keys or the pasted text, plus the same status, retry and
-  token columns as `inbound_emails`. The existing job reads both. Images go in their own private R2
-  bucket, for which the app needs a write token (today's is read-only).
-- Shrink images in the browser to 2,576 px on the long edge, the most Haiku uses, and save them as
-  JPEG. That also strips location data. Don't shrink further to save money: the gain is about 0.04¢.
-- Accept JPEG, PNG and WebP. Check on a real iPhone that HEIC photos arrive converted.
-- Until accounts exist, anyone with the trip link can upload. Allow 20 uploads per trip per day. The
-  10-image limit also keeps a request under 100,000 tokens, where Haiku's price rises fivefold.
-- Images and PDFs attached to forwarded emails, which we ignore today, can use the same path next. PDFs
-  are untested.
+Built in `src/features/uploads/`. **The images and text are never stored**: not in a bucket, on disk, in
+the database or in the logs.
+
+1. The browser shrinks each image to 2,576 px on the long edge, the most Haiku uses, and redraws it as a
+   JPEG. That leaves out the location and all other metadata, and the file name isn't sent. Shrinking
+   further would save only about 0.04¢.
+2. It sends them to `POST /api/trips/<slug>/uploads`. The server holds them in memory and checks the count
+   (10), size (5 MB an image, 25 MB in all, 20,000 characters of text) and type, which it takes from the
+   first bytes.
+3. Claude reads them during that request, with 75 seconds to finish; Cloudflare gives up after about 100.
+   Then they're gone.
+4. What was read waits in `trip_uploads` for the uploader to add or discard. Both clear it, and so do 7
+   days. The row stays, without its result, to count towards the daily limit.
+
+- **The page keeps the original, the server doesn't.** "Try again" works while the page is open. After it
+  closes, a failed upload has to be added again.
+- **Closing the page mid-read is fine** once the upload has been sent: the result is there on return. A read
+  cut off by a restart is marked failed 90 seconds after it began.
+- **Only the browser that uploaded can see or confirm a result.** It makes up a random 256-bit secret, keeps
+  it in local storage and sends it as a header. We store a hash. Clearing the browser's data loses access.
+- **Limits:** 20 uploads per trip in 24 hours, counting failed ones, and the daily cap of 50 Claude calls
+  shared with emails. Each upload sets its calls aside before it starts, with the trip locked, so uploads
+  arriving together can't pass either limit. A read that was cut off counts in full, though its cost isn't
+  known, so the page's AI cost leaves it out.
+- **Logs name the kind of error only.** Error messages can quote what was read. For the same reason this
+  uses route handlers: `next dev` logs the arguments of Server Actions.
+- **Request size:** Next limits Server Actions to 1 MB but not route handlers, which keep uploads in memory.
+  Adding a `proxy.ts` would cut request bodies off at 10 MB (`proxyClientMaxBodySize`).
+- **Anthropic still receives the images and text,** and keeps them for as long as its API terms say.
+- Images and PDFs attached to forwarded emails, which we ignore today, could use the same extraction next.
+  PDFs are untested.
 
 ## Composing the page
 
@@ -414,6 +441,22 @@ Run on 2026-12-23 after adding the price to the schema and prompt, three runs pe
 - **The nine emails, and one with flight markup, were also sent through the app** on an empty database.
   All were read and shown, and no reference, private value or price was in the page's HTML.
 
+### Uploads through the app
+
+Run on 2026-12-24 in Chromium, at desktop and phone widths: the 11 screenshot uploads and 3 pasted texts,
+through the real page and the live API.
+
+- **All 28 uploads ended as they should.** The six of the advert, the unrelated screen and the small talk
+  found nothing; the rest were read, checked and added.
+- **"Tomorrow" became the day after the upload,** in December, for a trip in June. Claude pointed out the
+  clash on the check screen, and the uploader can fix the date.
+- **The AI cost shown matched the logged calls:** $0.0171 and $0.0167 for 14 uploads each.
+- **Nothing was left behind** after a success, a failure or a discard. Marked text and image bytes weren't in
+  the database files, the logs, the temporary folder or the app's folder.
+- **A photo with GPS data arrived without it,** upright and at 2,576 px.
+- **The made-up checks still pass as before:** 299 of 306. Six misses are the look-alike reference and one is
+  a gate code missed in a chat screenshot.
+
 ### Cost and speed
 
 From the prototype runs, at $0.10 / $0.50 per million input / output tokens, with no caching:
@@ -441,7 +484,8 @@ so the page should show the new item straight away in a plain card while the pla
 - **The page plan on the live API.** It and the other prototype runs above went through the Claude Code
   CLI, which checks the schema after the fact. The extraction schema passed there and was then refused
   by the API, so send the page plan's schema to the API before building on it.
-- **Uploads.** Those are design only.
+- **Uploads from a real phone.** The flow was tested in desktop Chromium at desktop and phone widths, not in
+  Safari, and not through Cloudflare. That HEIC photos arrive converted on an iPhone is unconfirmed.
 - **Taste.** The checks show plans are valid, not that people like the page. That needs a real group.
 
 ## Privacy

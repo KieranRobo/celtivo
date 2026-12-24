@@ -1,0 +1,208 @@
+"use client";
+
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
+import { Dialog } from "radix-ui";
+import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+
+import { messageFor } from "../messages";
+import { useUploads, type PageUpload } from "../use-uploads";
+import { ComposeForm } from "./compose-form";
+import { ReviewForm, toReviewDraft, type ReviewDraft } from "./review-form";
+
+/** Adds plans from screenshots or pasted text, and lists this browser's uploads still to check. */
+export function AddSomething({ slug }: { slug: string }) {
+  const router = useRouter();
+  // Reading costs money whether or not it's confirmed, so bring the trip's AI cost up to date.
+  const { uploads, send, discard, forget } = useUploads(slug, { onRead: () => router.refresh() });
+  const [isOpen, setIsOpen] = useState(false);
+  /** The upload the dialog shows, or null to add a new one. */
+  const [shownId, setShownId] = useState<string | null>(null);
+  const [reviews, setReviews] = useState<Record<string, ReviewDraft>>({});
+  const [added, setAdded] = useState<string | null>(null);
+
+  const shown = uploads.find((upload) => upload.id === shownId);
+  const open = (id: string | null) => {
+    setShownId(id);
+    setAdded(null);
+    setIsOpen(true);
+  };
+
+  const review = shown?.state.type === "saved" && shown.state.upload;
+  const isReview = review && review.status === "ready";
+  const message = shown && messageFor(shown);
+  const title = isReview
+    ? "Is this right?"
+    : message
+      ? message.title
+      : shown
+        ? "Reading it…"
+        : "Add something";
+
+  return (
+    <div className="mt-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button size="lg" className="w-full sm:w-auto" onClick={() => open(null)}>
+          <PlusIcon size={18} /> Add something
+        </Button>
+        <p role="status" className="m-0 text-[13px] text-neutral-600">
+          {added ?? "A screenshot, a photo of a ticket or a message."}
+        </p>
+      </div>
+
+      {uploads.length > 0 && (
+        <section aria-label="Your uploads" className="mt-4">
+          <ul className="m-0 list-none overflow-hidden rounded-control border border-accent-400 bg-accent-100 p-0">
+            {uploads.map((upload) => (
+              <li
+                key={upload.id}
+                className="flex items-center justify-between gap-3 border-b border-accent-300 px-4 py-2.5 last:border-b-0"
+              >
+                <span className="min-w-0 text-[14px] text-neutral-900">{summaryOf(upload)}</span>
+                <Button
+                  variant="secondary"
+                  className="min-h-11 shrink-0 px-4"
+                  onClick={() => open(upload.id)}
+                >
+                  {upload.state.type === "saved" && upload.state.upload.status === "ready"
+                    ? "Check it"
+                    : "Open"}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 mt-1.5 text-xs text-neutral-600">Only you can see these.</p>
+        </section>
+      )}
+
+      <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-[color-mix(in_srgb,var(--color-neutral-900)_55%,transparent)]" />
+          <Dialog.Content
+            aria-describedby={undefined}
+            // A stray tap beside a long form shouldn't close it.
+            onInteractOutside={(event) => event.preventDefault()}
+            className="fixed inset-0 z-50 flex flex-col bg-neutral-100 sm:inset-x-4 sm:inset-y-auto sm:top-1/2 sm:mx-auto sm:max-h-[92dvh] sm:max-w-[1040px] sm:-translate-y-1/2 sm:rounded-lg sm:shadow-card-lg"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-neutral-300 py-2 pr-2 pl-5 sm:pl-7">
+              <Dialog.Title className="m-0 text-[19px] text-neutral-900">{title}</Dialog.Title>
+              <Dialog.Close asChild>
+                <Button variant="ghost" aria-label="Close" className="size-11">
+                  <XIcon size={18} />
+                </Button>
+              </Dialog.Close>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 sm:px-7">
+              {!shown ? (
+                <ComposeForm onSend={(draft) => setShownId(send(draft))} />
+              ) : isReview ? (
+                <ReviewForm
+                  key={shown.id}
+                  slug={slug}
+                  upload={review}
+                  original={shown.draft}
+                  draft={reviews[shown.id] ?? toReviewDraft(review)}
+                  onChange={(draft) => setReviews((all) => ({ ...all, [shown.id]: draft }))}
+                  onAdded={(count) => {
+                    setIsOpen(false);
+                    setAdded(`Added ${count} ${count === 1 ? "item" : "items"} to the trip.`);
+                    forget(shown.id);
+                    router.refresh();
+                  }}
+                  onDiscard={async () => {
+                    await discard(shown);
+                    setIsOpen(false);
+                  }}
+                />
+              ) : message ? (
+                <Outcome
+                  key={shown.id}
+                  body={message.body}
+                  onRetry={
+                    message.canRetry && shown.draft
+                      ? () => {
+                          const { draft } = shown;
+                          if (!draft) return;
+                          setShownId(send(draft));
+                          // Failing to tidy up the old one only leaves it listed.
+                          discard(shown).catch(() => {});
+                        }
+                      : undefined
+                  }
+                  onStartAgain={() => {
+                    setShownId(null);
+                    discard(shown).catch(() => {});
+                  }}
+                />
+              ) : (
+                <Working key={shown.id} />
+              )}
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </div>
+  );
+}
+
+function summaryOf(upload: PageUpload): string {
+  const { state } = upload;
+  if (state.type === "working") return "Reading your upload…";
+  if (state.type === "saved" && state.upload.status === "ready") {
+    const count = state.upload.entries.length;
+    return `${count} ${count === 1 ? "item" : "items"} waiting for you to check`;
+  }
+  return messageFor(upload)?.title ?? "";
+}
+
+function Outcome({
+  body,
+  onRetry,
+  onStartAgain,
+}: {
+  body: string;
+  onRetry?: () => void;
+  onStartAgain: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-5 pt-2 pb-7">
+      <p role="alert" className="m-0 max-w-[56ch] text-[15px] text-neutral-800">
+        {body}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        {onRetry && (
+          <Button size="lg" onClick={onRetry}>
+            Try again
+          </Button>
+        )}
+        <Button size="lg" variant={onRetry ? "secondary" : "primary"} onClick={onStartAgain}>
+          {onRetry ? "Add something else" : "Start again"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const STILL_WORKING_MS = 12_000;
+
+function Working() {
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), STILL_WORKING_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="flex flex-col gap-4 pt-2 pb-7">
+      <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
+        <div className="h-full w-full animate-pulse bg-accent-500" />
+      </div>
+      <p role="status" className="m-0 max-w-[56ch] text-[15px] text-neutral-800">
+        {isSlow
+          ? "Still working. This can take a minute or so. Once it's sent you can close this page: the result will be here when you come back on this device."
+          : "This usually takes a few seconds."}
+      </p>
+    </div>
+  );
+}

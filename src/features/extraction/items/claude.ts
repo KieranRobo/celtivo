@@ -17,17 +17,22 @@ export type ReadItems = (
 export function claudeItemReader(
   client = new Anthropic(),
   model = process.env.EXTRACTION_MODEL || DEFAULT_MODEL,
+  /** Stops a call that's still running, retries included. */
+  signal?: AbortSignal,
 ): ReadItems {
   const format = extractionFormat();
 
   return async (source, trip, onCall) => {
-    const response = await client.messages.create({
-      model,
-      max_tokens: 16_000,
-      output_config: { effort: "medium", format },
-      system: systemPrompt(source.type),
-      messages: [{ role: "user", content: userContent(source, trip) }],
-    });
+    const response = await client.messages.create(
+      {
+        model,
+        max_tokens: 16_000,
+        output_config: { effort: "medium", format },
+        system: systemPrompt(source.type),
+        messages: [{ role: "user", content: userContent(source, trip) }],
+      },
+      { signal },
+    );
     const usage: AiUsage = {
       model,
       inputTokens: response.usage.input_tokens,

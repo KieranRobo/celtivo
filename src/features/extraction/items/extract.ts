@@ -1,6 +1,6 @@
 import { tripItemCategories } from "@/features/trip-items/schema";
 
-import type { AiUsage, OnAiCall } from "../ai";
+import { MAX_CALLS_PER_READ, type AiUsage, type OnAiCall } from "../ai";
 import type { ReadItems } from "./claude";
 import { applyFlightMarkup } from "./markup";
 import type { ExtractionSource, TripContext } from "./prompt";
@@ -21,16 +21,22 @@ export type ItemExtraction = {
 /**
  * Reads any kind of trip item from an email, images or pasted text, without touching the
  * database. `onCall` hears about each Claude call as it happens, even when this then throws.
+ * With `maxCalls` at 1 a missing part isn't tried again, only reported.
  */
 export async function extractItems(
   source: ExtractionSource,
-  { read, trip, onCall }: { read: ReadItems; trip?: TripContext; onCall?: OnAiCall },
+  {
+    read,
+    trip,
+    onCall,
+    maxCalls = MAX_CALLS_PER_READ,
+  }: { read: ReadItems; trip?: TripContext; onCall?: OnAiCall; maxCalls?: number },
 ): Promise<ItemExtraction> {
   let { output, usage } = await read(source, trip, onCall);
   let missing = missingParts(output);
   let calls = 1;
 
-  if (missing.length > 0) {
+  if (missing.length > 0 && maxCalls > 1) {
     const retry = await read(source, trip, onCall);
     calls++;
     usage = {

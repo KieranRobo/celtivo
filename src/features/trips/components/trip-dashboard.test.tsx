@@ -32,7 +32,7 @@ const emails: InboundEmail[] = [
   },
 ];
 
-const aiSpend = { dollars: 0.0042, emailsRead: 5, unpricedModels: [] };
+const aiSpend = { dollars: 0.0042, emailsRead: 5, uploadsRead: 1, unpricedModels: [] };
 
 const ferry: SharedTripItem = {
   id: "i1",
@@ -135,7 +135,9 @@ describe("TripDashboard", () => {
 
   it("shows what the trip has cost in AI calls", () => {
     render(<TripDashboard trip={trip} items={[]} emails={[]} aiSpend={aiSpend} />);
-    expect(screen.getByText("AI cost so far: $0.0042 (5 emails read)")).toBeInTheDocument();
+    expect(
+      screen.getByText("AI cost so far: $0.0042 (5 emails and 1 upload read)"),
+    ).toBeInTheDocument();
   });
 
   it("lists forwarded emails, or says there are none", () => {

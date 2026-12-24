@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 
 import { db, pool } from "@/db";
 import { inboundEmails, trips } from "@/db/schema";
-import { countRecentAiCalls, logAiCall } from "@/features/ai-usage/repository";
+import { aiCallsLeft, logAiCall } from "@/features/ai-usage/repository";
 import { NOTIFY_CHANNEL } from "@/features/inbound/schema";
 import {
   isR2Configured,
@@ -14,7 +14,7 @@ import {
 } from "@/features/inbound/storage";
 import { replaceEmailItems } from "@/features/trip-items/repository";
 
-import { PermanentExtractionError } from "./ai";
+import { MAX_CALLS_PER_READ, PermanentExtractionError } from "./ai";
 import { parseEmail } from "./email";
 import { claudeItemReader, type ReadItems } from "./items/claude";
 import { extractItems } from "./items/extract";
@@ -28,7 +28,6 @@ const POLL_MS = 60_000;
 const LOCK_MINUTES = 5;
 /** Minutes to wait before each retry; one more failure after the last marks it failed. */
 const RETRY_DELAYS_MINUTES = [1, 5, 30];
-const DEFAULT_DAILY_AI_CAP = 50;
 
 type Claimed = { id: string; trip_id: string; raw_key: string; attempts: number };
 
@@ -137,7 +136,8 @@ async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItem
       type: "email" as const,
       email: await parseEmail(await store.read(email.raw_key)),
     };
-    if (!(await underDailyCap(email.trip_id))) throw new AiDeferred();
+    const callsLeft = await db.transaction((tx) => aiCallsLeft(tx, email.trip_id, email.id));
+    if (callsLeft === 0) throw new AiDeferred();
 
     // The destination settles the time zone when an email never names its town.
     const trip = await db.query.trips.findFirst({
@@ -148,6 +148,7 @@ async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItem
       read,
       trip: { destination: trip?.destination ?? undefined },
       onCall: (usage) => logAiCall({ ...context, purpose: "read_email", usage }),
+      maxCalls: Math.min(callsLeft, MAX_CALLS_PER_READ),
     });
 
     const { added, matched } = await db.transaction(async (tx) => {
@@ -220,13 +221,4 @@ async function reschedule(
       retryAt: sql`now() + make_interval(mins => ${minutes})`,
     })
     .where(eq(inboundEmails.id, id));
-}
-
-/**
- * At most EXTRACTION_DAILY_AI_CAP Claude calls per trip in any 24 hours, counting retries,
- * re-reads and failures. Checked once per email, so an email's own second try can go one over.
- */
-async function underDailyCap(tripId: string): Promise<boolean> {
-  const cap = Number(process.env.EXTRACTION_DAILY_AI_CAP) || DEFAULT_DAILY_AI_CAP;
-  return (await countRecentAiCalls(tripId, "read_email")) < cap;
 }
