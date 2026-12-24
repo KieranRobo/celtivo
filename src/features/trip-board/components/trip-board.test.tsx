@@ -44,6 +44,20 @@ describe("TripBoard", () => {
     expect(screen.getByText("1 done")).toBeInTheDocument();
   });
 
+  it("marks every card for live updates, and says who added it", () => {
+    const items = [hotel, kayak, { ...lunch, addedBy: "Sam" }];
+    const { container } = render(<TripBoard items={items} page={null} now={now} />);
+    const marks = [...container.querySelectorAll<HTMLElement>("[data-live]")];
+    expect(marks.map(({ dataset }) => dataset.live)).toEqual([
+      "item-lunch",
+      "item-kayak",
+      "item-hotel", // Checking out, after the kayak tour.
+      "item-hotel", // On now.
+      "item-hotel", // Checking in, done.
+    ]);
+    expect(marks[0]).toHaveTextContent("Added by Sam");
+  });
+
   it("moves on as time passes", () => {
     vi.useFakeTimers({ now });
     render(<TripBoard items={[kayak, lunch]} page={null} now={now} />);

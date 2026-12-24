@@ -26,7 +26,10 @@ const POLL_MS = 3_000;
 const LOOKS = 3;
 
 /** This browser's uploads to a trip. Images and text stay in memory here until they're dealt with. */
-export function useUploads(slug: string, { onRead }: { onRead: () => void }) {
+export function useUploads(
+  slug: string,
+  { onRead, onUnknownTraveller }: { onRead: () => void; onUnknownTraveller: (id: string) => void },
+) {
   const queryClient = useQueryClient();
   const queryKey = ["uploads", slug];
   const { data: saved = [] } = useQuery({
@@ -62,16 +65,16 @@ export function useUploads(slug: string, { onRead }: { onRead: () => void }) {
     queryClient.setQueryData<PendingUpload[]>(queryKey, (current) => change(current ?? []));
 
   /** Starts an upload and returns its id at once; `uploads` says how it goes. */
-  function send(draft: UploadDraft): string {
+  function send(draft: UploadDraft, travellerId: string): string {
     const id = newUploadId();
     setSent((all) => [{ id, draft }, ...all]);
-    void deliver(id, draft);
+    void deliver(id, travellerId, draft);
     return id;
   }
 
-  async function deliver(id: string, draft: UploadDraft) {
+  async function deliver(id: string, travellerId: string, draft: UploadDraft) {
     try {
-      const found = await api.sendUpload(slug, id, draft);
+      const found = await api.sendUpload(slug, id, travellerId, draft);
       await queryClient.cancelQueries({ queryKey });
       setSaved((all) => [...found, ...all.filter((upload) => upload.id !== id)]);
       onRead();
@@ -84,6 +87,7 @@ export function useUploads(slug: string, { onRead }: { onRead: () => void }) {
             ? undefined
             : "connection";
       setSent((all) => all.map((one) => (one.id === id ? { ...one, refused } : one)));
+      if (refused === "no-traveller") onUnknownTraveller(travellerId);
     }
   }
 

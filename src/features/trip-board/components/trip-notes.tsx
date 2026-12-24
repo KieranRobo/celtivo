@@ -28,6 +28,7 @@ export function TripAlerts({
         <section
           key={index}
           aria-label="Worth sorting out"
+          data-live="alert"
           className="flex gap-3 rounded-3xl bg-trip-other px-[22px] py-4 text-ink"
         >
           <WarningCircleIcon size={26} weight="bold" className="shrink-0" aria-hidden />

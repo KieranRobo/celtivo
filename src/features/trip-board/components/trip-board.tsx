@@ -13,6 +13,7 @@ import {
 import { ItemDetails } from "@/features/trip-items/components/item-details";
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
 import type { SharedTripItem, TripItemCategory } from "@/features/trip-items/schema";
+import { itemKey } from "@/features/trip-live/keep-place";
 import type { TripPageView } from "@/features/trip-page/view";
 import { cn } from "@/lib/utils";
 
@@ -72,8 +73,8 @@ export function TripBoard({
           Nothing booked yet
         </h2>
         <p className="m-0 mt-4 max-w-[52ch] text-[17px] font-medium">
-          Forward a confirmation for a flight, a stay or anything else, or add a screenshot, and it
-          shows up here.
+          Add a screenshot, or forward a confirmation for a flight, a stay or anything else to your
+          own address below. It shows up here.
         </p>
       </section>
     );
@@ -143,6 +144,7 @@ function Lead({ entry, today, now, note, board }: Shown & { board: Board }) {
   return (
     <section
       aria-label={isLeadOn ? "On now" : "Up next"}
+      data-live={itemKey(entry.item.id)}
       className={cn(
         "relative flex min-h-[380px] flex-col gap-4 overflow-hidden rounded-[30px] px-[22px] pt-6 pb-6 lg:min-h-[540px] lg:px-10 lg:pt-8 lg:pb-9",
         colour,
@@ -187,6 +189,7 @@ function Next({ entry, today, now, note, label }: Shown & { label: string }) {
   return (
     <section
       aria-label={label}
+      data-live={itemKey(entry.item.id)}
       className={cn(
         "flex flex-col justify-between gap-2.5 rounded-[30px] px-[22px] pt-5 pb-[22px] lg:px-[30px] lg:py-7",
         KINDS[entry.item.category].colour,
@@ -214,6 +217,7 @@ function Then({ entry, today, note }: Shown) {
   return (
     <section
       aria-label="Then"
+      data-live={itemKey(entry.item.id)}
       className="flex items-start gap-3.5 rounded-[30px] bg-ink-raised px-[22px] py-4"
     >
       <Disc category={entry.item.category} />
@@ -232,6 +236,7 @@ function Then({ entry, today, note }: Shown) {
 function Ongoing({ entry, today, now, note, isWide }: Shown & { isWide: boolean }) {
   return (
     <li
+      data-live={itemKey(entry.item.id)}
       className={cn(
         "flex flex-wrap content-start items-start gap-3 rounded-3xl bg-neutral-100 px-4 py-3.5 text-ink",
         isWide && "col-span-2",
@@ -267,7 +272,11 @@ function Day({ title, date, entries }: { title: string; date?: string; entries: 
       </h2>
       <ul className="m-0 list-none p-0">
         {entries.map(({ entry, note }) => (
-          <li key={entry.key} className="flex items-start gap-3 py-2">
+          <li
+            key={entry.key}
+            data-live={itemKey(entry.item.id)}
+            className="flex items-start gap-3 py-2"
+          >
             <Disc category={entry.item.category} />
             <div className="min-w-0 flex-1 text-[14px] leading-[1.35] [overflow-wrap:anywhere]">
               <h3 className="m-0 text-[17px] leading-[1.2] font-bold tracking-normal">
@@ -308,11 +317,13 @@ function Done({ entries }: { entries: BoardEntry[] }) {
         {entries.map((entry) => (
           <li
             key={entry.key}
+            data-live={itemKey(entry.item.id)}
             className="py-1.5 text-[15px] leading-[1.35] [overflow-wrap:anywhere]"
           >
             <span className="font-bold">{entry.title}</span>
             <br />
             {joined([shortDay.format(dayOf(entry.date!)), timesOf(entry), placeOf(entry)])}
+            <ItemDetails item={entry.item} />
           </li>
         ))}
       </ul>

@@ -65,7 +65,8 @@ already shipped — add a new one.
 
 ## Inbound email
 
-Members forward bookings to their trip's address, `<name-slug>-<token>@celtivo.space`.
+Travellers forward bookings to their own address for the trip,
+`<trip>-<traveller>-<token>@celtivo.space`.
 Cloudflare Email Routing's catch-all on `celtivo.space` hands every message to the Email
 Worker in `workers/inbound-email/`, which saves the raw message to the `celtivo-inbound` R2
 bucket (EU jurisdiction) and then calls `POST /api/inbound/email`. The design and its
@@ -77,7 +78,7 @@ reasoning are in [email-ingestion.md](./docs/product/email-ingestion.md).
 pnpm inbound:send path/to/booking.eml ski-trip-2027-7hd2kq9x@celtivo.space
 ```
 
-The trip address is on the trip dashboard. The raw message is written to `.inbound/`
+Your address is on the trip dashboard, once you've said who you are. The raw message is written to `.inbound/`
 (gitignored) instead of R2.
 
 **Deploying the Worker** (once, then again whenever `workers/inbound-email/` changes):
@@ -148,6 +149,10 @@ the page makes no call (`src/features/trip-page/`). This only needs `ANTHROPIC_A
 notes off. Each trip's plan and last error are in `trip_pages`. Design:
 [trip-page.md](./docs/product/trip-page.md#composing-the-page).
 
+**An open trip page** updates itself by polling `GET /api/trips/<slug>/status` (`src/features/trip-live/`).
+Anything new shown on the page must be added to the query there. Design:
+[trip-page.md](./docs/product/trip-page.md#keeping-an-open-page-up-to-date).
+
 Optional: `EXTRACTION_MODEL` (default `claude-haiku-5-5`), `EXTRACTION_DAILY_AI_CAP` (default
 50 Claude calls per trip per day, for emails and uploads together; pages have
 their own limit of 30), `TRIP_PAGE=off`, `EXTRACTION_JOB=off` (stops both reading emails and arranging pages). Each email's outcome and error are on its
@@ -213,6 +218,7 @@ start with [direction.md](./docs/product/direction.md) and
 
 ## Not built yet
 
-- Auth — anyone can create a trip, and trips aren't tied to a user yet. Until then, the
-  extraction job reads mail from any sender who has the trip's address.
+- Auth — anyone can create a trip, and anyone with its link can pick any traveller's name or edit the
+  list. Until then, the
+  extraction job reads mail from any sender who has a trip or traveller address.
 - `/sign-in` and `/support` (currently fall through to the 404 page).

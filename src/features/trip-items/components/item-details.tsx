@@ -4,13 +4,18 @@ import type { SharedTripItem } from "../schema";
 
 /** Everything else about an item, behind a tap. Takes its colour from what it's on. */
 export function ItemDetails({
-  item: { summary, details },
+  item: { summary, details, addedBy },
   children,
 }: {
-  item: Pick<SharedTripItem, "summary" | "details">;
+  item: Pick<SharedTripItem, "summary" | "details" | "addedBy">;
   children?: ReactNode;
 }) {
-  if (!summary && details.length === 0 && !children) return null;
+  // Whoever uploaded or forwarded it, which needn't be who it's for.
+  const added = addedBy && `Added by ${addedBy}`;
+  if (!summary && details.length === 0 && !children) {
+    // Not worth a tap on its own.
+    return added && <p className="m-0 mt-1 text-[14px] leading-[1.45]">{added}</p>;
+  }
   return (
     <details className="mt-1 text-[14px] leading-[1.45] break-words">
       <summary className="w-fit cursor-pointer py-1 underline underline-offset-3 focus-visible:outline-current">
@@ -28,6 +33,7 @@ export function ItemDetails({
         </dl>
       )}
       {children}
+      {added && <p className="m-0 mt-1.5">{added}</p>}
     </details>
   );
 }

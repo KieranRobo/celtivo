@@ -37,9 +37,11 @@ The order that puts something usable in front of a real group soonest, one pull 
    and keeps trips and emails (see [trip-page.md](./trip-page.md#moving-from-the-old-tables)). Once
    deployed, a real trip can use it.
 3. **2d, screenshots and pasted text.** 🟨 Built, not deployed. ⬜ Not done: trying it on a real phone.
-4. **3a, the composed page.** 🟨 Built, not deployed. ⬜ Not done: tuning it with what real trips have collected.
+4. **1a, travellers.** 🟨 Built, not deployed. Names without accounts, so a real group can see who added
+   what.
+5. **3a, the composed page.** 🟨 Built, not deployed, along with open pages updating themselves. ⬜ Not done: tuning it with what real trips have collected.
 
-Accounts and sender checks (phase 1, the rest of 2b) can wait while only people we know use it, and
+Accounts and sender checks (phase 1b, the rest of 2b) can wait while only people we know use it, and
 must be done before anyone else does.
 
 ---
@@ -75,14 +77,30 @@ in practice? Are PDFs needed in v1?
 
 **Goal:** trips and members exist for real, and people can sign in.
 
+**1a — Travellers, without accounts** 🟨 built, not deployed
+
+- ✅ Creating a trip asks for your name and who else is going. This replaces "How many of you?".
+- ✅ Opening the trip asks "Who are you?" and remembers the answer in that browser, per trip. People can
+  add themselves, or choose "Just looking"; uploading needs a name.
+- ✅ Anyone can add, rename and remove travellers. A removed one keeps their row, so what they added keeps
+  their name, and adding the same name again brings them back.
+- ✅ Each upload and forwarded email records its traveller, shown as "Added by Sam" on the board.
+- ✅ Each traveller has their own forwarding address
+  ([design](./email-ingestion.md#whose-email-it-is)).
+- A picked name is a label, not a login. It must never unlock anything private: unconfirmed uploads still
+  belong to the browser that made them.
+- "Added by" isn't "who it's for". Matching the names on bookings to travellers is still phase 3b.
+
+**1b — Accounts** ⬜
+
 **Scope**
 
 - Postgres on Dokploy; Drizzle ORM, migrations, a local dev database (docker compose).
 - `src/server/db` (client, `server-only`), env var handling, Dokploy env setup.
-- Tables: users, user_emails, trips, members (see the data model sketch in email-ingestion.md).
+- Tables: users, user_emails, and a link from `travellers` to a user (see the data model sketch in email-ingestion.md).
 - Sign-in by **email one-time code** (works in mobile webviews later; no passwords).
-- Replace the `/api/trips` stub with real trip creation; the invite link
-  (`/join/<slug>`) lets someone join with just a name.
+- ~~Real trip creation; joining with just a name~~ — done in 1a, on the trip page itself. The create
+  screen still previews a `/join/<slug>` link that doesn't exist.
 - ~~Trip page shell at `/trip/<slug>`~~ — done; slugs carry a random suffix (decision log).
 - Build `/sign-in` (currently 404s).
 
@@ -92,8 +110,8 @@ in practice? Are PDFs needed in v1?
 on the deployed site.
 
 **Open questions:** auth library (Better Auth / Auth.js / a small hand-rolled email-code flow)?
-Which provider sends transactional email (codes, nudges)? Can a guest who joined by name later
-claim their member record with an email?
+Which provider sends transactional email (codes, nudges)? How does a traveller who joined by name
+later claim that name with an email?
 
 ---
 
@@ -187,6 +205,8 @@ pending booking within a minute on production, and duplicates and unknown sender
 - ✅ `TRIP_PAGE=off` stops Claude's notes.
 - ✅ [The board](./trip-page.md#the-board): led by what's on now and next, in a colour per category. It replaces the
   plain timeline and Claude's block order. ⬜ Drop the unused parts of the plan from the prompt.
+- ✅ An open page updates itself, by polling (see
+  [trip-page.md](./trip-page.md#keeping-an-open-page-up-to-date)). ⬜ Not tried in Safari.
 - ⬜ Check the notes on real trips. Some were wrong on made-up ones (see
   [the results](./trip-page.md#the-composed-page-built)).
 - Done when: forwarding a new email updates the page within two minutes, opening it makes no AI call,

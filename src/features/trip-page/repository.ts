@@ -26,7 +26,8 @@ const RETRY_DELAYS_MINUTES = [1, 5, 30, 360];
  * What each item says to the group, as a hash: every column the page shows or Claude reads. Private
  * columns aren't in it, so filling in a price doesn't rebuild the page. Computed in Postgres so
  * that one query can check every trip, however its items were saved. A column added to the page
- * belongs here too.
+ * belongs here too, except who added an item: Claude never reads that, so renaming a traveller
+ * needn't rebuild the page.
  */
 const itemHashes = sql`
   select i.trip_id, i.id, md5(jsonb_build_array(

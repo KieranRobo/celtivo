@@ -1,7 +1,7 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { inboundEmails, trips } from "@/db/schema";
+import { inboundEmails, travellers, trips } from "@/db/schema";
 import { listTripSecrets } from "@/features/trip-items/repository";
 import { hideLikelyReferences, hider } from "@/features/trip-items/secrets";
 
@@ -20,17 +20,14 @@ export async function storeInboundEmail(
   notice: InboundNotice,
   headers: EmailHeaders,
 ): Promise<StoreOutcome> {
-  const trip = await db.query.trips.findFirst({
-    columns: { id: true },
-    where: eq(trips.inboundToken, token),
-  });
-  if (!trip) return "unknown-trip";
+  const recipient = await findRecipient(token);
+  if (!recipient) return "unknown-trip";
 
   const stored = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(inboundEmails)
       .values({
-        tripId: trip.id,
+        ...recipient,
         rawKey: notice.key,
         rawSize: notice.rawSize,
         envelopeFrom: notice.from,
@@ -57,29 +54,49 @@ export async function storeInboundEmail(
   return sameKey ? "stored" : "duplicate";
 }
 
+/**
+ * Whose address a token belongs to: a traveller's, or the trip's own, which names nobody. Someone
+ * taken off the trip can't be written through any more, so that mail bounces.
+ */
+async function findRecipient(token: string) {
+  const traveller = await db.query.travellers.findFirst({
+    columns: { id: true, tripId: true },
+    where: and(eq(travellers.inboundToken, token), isNull(travellers.removedAt)),
+  });
+  if (traveller) return { tripId: traveller.tripId, travellerId: traveller.id };
+  const trip = await db.query.trips.findFirst({
+    columns: { id: true },
+    where: eq(trips.inboundToken, token),
+  });
+  return trip && { tripId: trip.id, travellerId: null };
+}
+
 /** The trip's emails, newest first. */
 export async function listInboundEmails(tripId: string): Promise<InboundEmail[]> {
   const hide = hider(await listTripSecrets(tripId));
-  const rows = await db.query.inboundEmails.findMany({
-    columns: {
-      id: true,
-      subject: true,
-      headerFrom: true,
-      headerFromName: true,
-      envelopeFrom: true,
-      receivedAt: true,
-      status: true,
-      missingParts: true,
-    },
-    where: eq(inboundEmails.tripId, tripId),
-    orderBy: desc(inboundEmails.receivedAt),
-    limit: 50,
-  });
+  const rows = await db
+    .select({
+      id: inboundEmails.id,
+      subject: inboundEmails.subject,
+      headerFrom: inboundEmails.headerFrom,
+      headerFromName: inboundEmails.headerFromName,
+      envelopeFrom: inboundEmails.envelopeFrom,
+      receivedAt: inboundEmails.receivedAt,
+      status: inboundEmails.status,
+      missingParts: inboundEmails.missingParts,
+      addedBy: travellers.name,
+    })
+    .from(inboundEmails)
+    .leftJoin(travellers, eq(travellers.id, inboundEmails.travellerId))
+    .where(eq(inboundEmails.tripId, tripId))
+    .orderBy(desc(inboundEmails.receivedAt))
+    .limit(50);
   return rows.map((row) => ({
     id: row.id,
     subject: row.subject ? hideLikelyReferences(hide(row.subject)) : undefined,
     fromName: row.headerFromName ?? undefined,
     fromAddress: row.headerFrom ?? row.envelopeFrom,
+    addedBy: row.addedBy,
     receivedAt: row.receivedAt.toISOString(),
     status: row.status,
     isIncomplete: row.missingParts.length > 0,

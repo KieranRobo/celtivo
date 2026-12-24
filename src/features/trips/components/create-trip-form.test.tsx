@@ -37,14 +37,18 @@ describe("CreateTripForm", () => {
     expect(screen.getByText("celtivo.com/join/ski-trip-2027")).toBeInTheDocument();
   });
 
-  it("asks for a name before creating", async () => {
+  it("asks for the trip's name and yours before creating", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     renderForm();
 
     await userEvent.click(screen.getByRole("button", { name: /^Create/ }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Give the trip a name");
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.map((alert) => alert.textContent)).toEqual([
+      "Give the trip a name",
+      "Enter a name",
+    ]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -54,7 +58,7 @@ describe("CreateTripForm", () => {
         id: "1",
         slug: "lisbon-k3x9q",
         name: "Lisbon",
-        groupSize: "5-8",
+        yourId: "t1",
         createdAt: "2026-10-29T12:00:00.000Z",
         url: "https://celtivo.com/trip/lisbon-k3x9q",
         inviteUrl: "https://celtivo.com/join/lisbon-k3x9q",
@@ -64,13 +68,35 @@ describe("CreateTripForm", () => {
     renderForm();
 
     await userEvent.type(screen.getByLabelText("Trip name"), "Lisbon");
-    await userEvent.click(screen.getByRole("radio", { name: "5–8" }));
+    await userEvent.type(screen.getByLabelText("Your name"), "Kieran");
+    // One added with Enter, a pasted pair, and one left in the box.
+    const others = screen.getByLabelText(/^Who else is going/);
+    await userEvent.type(others, "Sam{Enter}");
+    await userEvent.type(others, "Aoife, Jack{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Remove Jack" }));
+    await userEvent.type(others, "Priya");
     await userEvent.click(screen.getByRole("button", { name: "Create Lisbon" }));
 
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/trip/lisbon-k3x9q"));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
       name: "Lisbon",
-      groupSize: "5-8",
+      you: "Kieran",
+      others: ["Sam", "Aoife", "Priya"],
     });
+    expect(localStorage.getItem("celtivo-traveller:lisbon-k3x9q")).toBe("t1");
+  });
+
+  it("won't take the same name twice", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderForm();
+
+    await userEvent.type(screen.getByLabelText("Trip name"), "Lisbon");
+    await userEvent.type(screen.getByLabelText("Your name"), "Sam");
+    await userEvent.type(screen.getByLabelText(/^Who else is going/), "sam");
+    await userEvent.click(screen.getByRole("button", { name: "Create Lisbon" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("sam is there twice");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -1,35 +1,41 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque } from "next/font/google";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
 
+import { boardFont } from "@/components/brand/board-font";
 import { Logo } from "@/components/brand/logo";
 import { getAiSpend } from "@/features/ai-usage/repository";
 import { listInboundEmails } from "@/features/inbound/repository";
+import { listTravellers } from "@/features/travellers/repository";
+import { LiveTrip } from "@/features/trip-live/components/live-trip";
+import { getTripStatus } from "@/features/trip-live/repository";
 import { getTripPage, listSharedItems } from "@/features/trip-page/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
 import { AddSomething } from "@/features/uploads/components/add-something";
 
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
-
 // The board's dark ground, `ink` in globals.css.
 export const viewport: Viewport = { themeColor: "#1c0f3a" };
 
-// One query per request, shared by the metadata and the page.
-const getTrip = cache(findTripBySlug);
+// Once per request, shared by the metadata and the page. The status comes before anything else is read:
+// if the trip changes in between, the page looks out of date and is refreshed, rather than staying wrong.
+const getTrip = cache(async (slug: string) => {
+  const status = await getTripStatus(slug);
+  const trip = status && (await findTripBySlug(slug));
+  return trip && { trip, status };
+});
 
 export async function generateMetadata({ params }: PageProps<"/trip/[slug]">): Promise<Metadata> {
-  const trip = await getTrip((await params).slug);
+  const found = await getTrip((await params).slug);
   // Trip boards are private to the group: keep them out of search.
-  return { title: trip?.name, robots: { index: false, follow: false } };
+  return { title: found?.trip.name, robots: { index: false, follow: false } };
 }
 
 export default function TripPage({ params }: PageProps<"/trip/[slug]">) {
   return (
     <main
-      className={`${bricolage.variable} min-h-screen bg-ink px-2 pb-6 text-neutral-100 sm:px-5 sm:pb-8`}
+      className={`${boardFont.variable} min-h-screen bg-ink px-2 pb-6 text-neutral-100 sm:px-5 sm:pb-8`}
     >
       <div className="mx-auto max-w-[1400px]">
         <Suspense fallback={<TripDashboardSkeleton />}>
@@ -46,9 +52,11 @@ export default function TripPage({ params }: PageProps<"/trip/[slug]">) {
 }
 
 async function Trip({ slug }: { slug: string }) {
-  const trip = await getTrip(slug);
-  if (!trip) notFound();
-  const [shared, emails, aiSpend] = await Promise.all([
+  const found = await getTrip(slug);
+  if (!found) notFound();
+  const { trip, status } = found;
+  const [travellers, shared, emails, aiSpend] = await Promise.all([
+    listTravellers(trip),
     listSharedItems(trip.id),
     listInboundEmails(trip.id),
     getAiSpend(trip.id),
@@ -56,15 +64,18 @@ async function Trip({ slug }: { slug: string }) {
   const page = await getTripPage(trip.id, shared);
   const now = await requestTime();
   return (
-    <TripDashboard
-      trip={trip}
-      items={shared.items}
-      page={page}
-      now={now}
-      emails={emails}
-      aiSpend={aiSpend}
-      addSomething={<AddSomething slug={trip.slug} />}
-    />
+    <LiveTrip slug={trip.slug} rendered={status}>
+      <TripDashboard
+        trip={trip}
+        travellers={travellers}
+        items={shared.items}
+        page={page}
+        now={now}
+        emails={emails}
+        aiSpend={aiSpend}
+        addSomething={<AddSomething slug={trip.slug} />}
+      />
+    </LiveTrip>
   );
 }
 
