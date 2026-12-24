@@ -1,6 +1,6 @@
-import type { FlightLeg, SharedTripItem } from "@/features/trip-items/schema";
+import type { FlightLeg, SharedTripItem } from "./schema";
 
-// Made-up items for this folder's tests.
+// Made-up items for tests.
 
 export const item = (id: string, changes: Partial<SharedTripItem> = {}): SharedTripItem => ({
   id,

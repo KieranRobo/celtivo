@@ -14,7 +14,7 @@ import type { TripItem } from "@/features/extraction/items/schema";
 
 import { alreadyOnTrip, duplicateNote, likelyMatches, type Matchable } from "./duplicates";
 import type { FlightLeg, SharedTripItem, TripItemMatch } from "./schema";
-import type { Secrets } from "./secrets";
+import { hider, type Hide, type Secrets } from "./secrets";
 
 /**
  * Saves what an email yielded in place of anything it yielded before, leaving out items the
@@ -310,6 +310,28 @@ function toLeg(segment: typeof flightSegments.$inferSelect): FlightLeg {
       timeZone: segment.arrivalTimeZone,
       at: segment.arrivalAt?.toISOString() ?? null,
     },
+  };
+}
+
+/** The trip's items with its private values hidden, wherever another booking repeats them. */
+export async function listSharedItems(
+  tripId: string,
+): Promise<{ items: SharedTripItem[]; hide: Hide }> {
+  const [items, secrets] = await Promise.all([listTripItems(tripId), listTripSecrets(tripId)]);
+  const hide = hider(secrets);
+  const text = (value: string | null) => value && hide(value);
+  return {
+    hide,
+    items: items.map((item) => ({
+      ...item,
+      kind: hide(item.kind),
+      title: hide(item.title),
+      summary: text(item.summary),
+      provider: text(item.provider),
+      location: text(item.location),
+      duplicateNote: text(item.duplicateNote),
+      details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
+    })),
   };
 }
 

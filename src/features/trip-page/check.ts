@@ -1,10 +1,7 @@
 import type { SharedTripItem } from "@/features/trip-items/schema";
-import { hideMoney } from "@/features/trip-items/secrets";
+import { hideMoney, type Hide } from "@/features/trip-items/secrets";
 
 import type { Block, Plan, RawPlan } from "./schema";
-
-/** Hides the trip's private values in a text (see trip-items/secrets.ts). */
-export type Hide = (text: string) => string;
 
 export type CheckedPlan = {
   plan: Plan;

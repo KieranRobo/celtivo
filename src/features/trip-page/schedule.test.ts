@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isNearTrip, nextRefresh } from "./schedule";
-import { flight, item, leg, stay } from "./test-items";
+import { flight, item, leg, stay } from "@/features/trip-items/test-items";
 
 const hotel = stay("s", { startsLocal: "2027-06-11T15:00", endsLocal: "2027-06-14T11:00" });
 const next = (now: string, items = [hotel]) => nextRefresh(items, new Date(now))?.toISOString();

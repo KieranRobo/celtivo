@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Block } from "./schema";
-import { flight, item, leg, stay } from "./test-items";
+import { flight, item, leg, stay } from "@/features/trip-items/test-items";
 import { buildView } from "./view";
 
 const hotel = stay("s", { title: "Hotel Sol" });

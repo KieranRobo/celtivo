@@ -7,6 +7,9 @@ export type Secrets = {
   prices?: (Price | null)[];
 };
 
+/** Hides the trip's private values in a text. */
+export type Hide = (text: string) => string;
+
 const HIDDEN = "[hidden]";
 
 /**
@@ -14,7 +17,7 @@ const HIDDEN = "[hidden]";
  * forbids putting them in shared text, but Haiku still slips now and then, and some senders put
  * the reference in the subject line.
  */
-export function hider({ references, privateValues, prices = [] }: Secrets) {
+export function hider({ references, privateValues, prices = [] }: Secrets): Hide {
   const anyCase = new Set<string>();
   const exactCase = new Set<string>();
 

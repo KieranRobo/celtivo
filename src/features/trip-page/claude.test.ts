@@ -6,7 +6,7 @@ import { hider } from "@/features/trip-items/secrets";
 
 import { claudePageComposer } from "./claude";
 import type { PlanInput } from "./prompt";
-import { flight, item, leg, stay } from "./test-items";
+import { flight, item, leg, stay } from "@/features/trip-items/test-items";
 
 const hotel = stay("uuid-s", {
   title: "Hotel Sol",

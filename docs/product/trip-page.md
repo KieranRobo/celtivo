@@ -29,8 +29,10 @@ The page answers "what's on now, and what's next?", and the sooner something is,
   personal yet: on a travel day it can lead with someone else's flight, until names on bookings are matched to
   travellers (phase 3b).
 - **"Reading 1 email…" floats at the bottom of the screen,** so it's seen from anywhere and nothing moves for it.
-- **From Claude's plan it uses** the headline, alerts, checklists, notes and arrivals block. It ignores the block
-  order, timeline titles and `detailLabels`. An alert goes once everything in it is over.
+- **Arrivals come from code:** who lands and who heads home, in order. They show with two or more flight bookings,
+  because the board already shows everything in a single one, and go once every flight is over.
+- **From Claude's plan it uses** the headline, alerts, checklists and notes. It ignores the block order, arrivals
+  block, timeline titles and `detailLabels`. An alert goes once everything in it is over.
 
 ## Summary
 

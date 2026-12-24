@@ -2,39 +2,51 @@ import { AirplaneLandingIcon, AirplaneTakeoffIcon } from "@phosphor-icons/react/
 
 import { Tag } from "@/components/ui/tag";
 import { ItemDetails } from "@/features/trip-items/components/item-details";
+import { splitDirections, type Journey } from "@/features/trip-items/flights";
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
+import { displayName } from "@/features/trip-items/people";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 import { itemKey } from "@/features/trip-live/keep-place";
 
-import { splitDirections, type Journey } from "../flights";
-import { displayName } from "../people";
-
-/** Who lands when, then who leaves when, each at the time that matters to the group. */
+/**
+ * Who lands when, then who leaves when, each at the time that matters to the group. Only with two or
+ * more flight bookings, since the board already shows everything in one, and until all are over.
+ */
 export function Arrivals({
-  flights,
-  allItems,
+  items,
+  overIds,
 }: {
-  flights: SharedTripItem[];
-  /** The rest of the trip, which shows which way each flight is going. */
-  allItems: SharedTripItem[];
+  /** The whole trip: the rest of it shows which way each flight is going. */
+  items: SharedTripItem[];
+  /** Items with nothing left to come. */
+  overIds: Set<string>;
 }) {
-  const { arriving, leaving } = splitDirections(flights, allItems);
+  const flights = items.filter((item) => item.category === "flight");
+  if (flights.length < 2 || flights.every(({ id }) => overIds.has(id))) return null;
+
+  const { arriving, leaving } = splitDirections(flights, items);
   const unread = flights.filter((flight) => flight.legs.length === 0);
   return (
-    <div className="flex flex-col gap-5">
-      {arriving.length > 0 && <Group title="Landing" journeys={arriving} />}
-      {leaving.length > 0 && <Group title="Heading home" journeys={leaving} isLeaving />}
-      {unread.length > 0 && (
-        <ul className={LIST}>
-          {unread.map((flight) => (
-            <li key={flight.id} data-live={itemKey(flight.id)} className={ROW}>
-              <Heading item={flight} when="Time not given" />
-              <Extras item={flight} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <section
+      aria-label="Arrivals"
+      className="min-w-0 rounded-3xl bg-neutral-100 p-5 text-neutral-900"
+    >
+      <h2 className="m-0 mb-3 text-[22px] font-extrabold text-ink">Arrivals</h2>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:auto-cols-fr lg:grid-flow-col">
+        {arriving.length > 0 && <Group title="Landing" journeys={arriving} />}
+        {leaving.length > 0 && <Group title="Heading home" journeys={leaving} isLeaving />}
+        {unread.length > 0 && (
+          <ul className={LIST}>
+            {unread.map((flight) => (
+              <li key={flight.id} data-live={itemKey(flight.id)} className={ROW}>
+                <Heading item={flight} when="Time not given" />
+                <Extras item={flight} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
 

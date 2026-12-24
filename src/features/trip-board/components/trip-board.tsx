@@ -29,6 +29,7 @@ import {
   untilStart,
   whenOf,
 } from "../words";
+import { Arrivals } from "./arrivals";
 import { Note } from "./note";
 import { TripAlerts, TripNotes } from "./trip-notes";
 
@@ -130,7 +131,9 @@ export function TripBoard({
         </div>
       )}
 
-      <TripNotes items={items} page={page} />
+      <Arrivals items={items} overIds={overIds} />
+
+      <TripNotes page={page} />
 
       {done.length > 0 && <Done entries={done} />}
     </div>

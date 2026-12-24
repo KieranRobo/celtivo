@@ -3,12 +3,12 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { trips } from "@/db/schema";
 import { logAiCall } from "@/features/ai-usage/repository";
+import { listSharedItems } from "@/features/trip-items/repository";
 
 import { claudePageComposer, type ComposePage } from "./claude";
 import {
   claimPage,
   isPageStepOn,
-  listSharedItems,
   noteChangedTrips,
   notePagesOverLimit,
   readItemHashes,

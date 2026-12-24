@@ -1,8 +1,8 @@
 import { SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
 
+import { findGaps } from "@/features/trip-items/flights";
 import type { SharedTripItem } from "@/features/trip-items/schema";
-import { Arrivals } from "@/features/trip-page/components/arrivals";
-import { findGaps, type TripPageView } from "@/features/trip-page/view";
+import type { TripPageView } from "@/features/trip-page/view";
 
 import { Note } from "./note";
 
@@ -61,12 +61,11 @@ export function TripAlerts({
   );
 }
 
-/** The rest of what Claude had to say, and who lands and leaves when. */
-export function TripNotes({ items, page }: Props) {
+/** The rest of what Claude had to say. */
+export function TripNotes({ page }: Pick<Props, "page">) {
   if (!page) return null;
   const { headline, blocks } = page;
   const checklists = blocks.filter((block) => block.type === "checklist");
-  const arrivals = blocks.filter((block) => block.type === "arrivals");
   const isWritten = blocks.some(
     (block) =>
       block.type === "alert" || block.type === "checklist" || ("note" in block && block.note),
@@ -88,18 +87,8 @@ export function TripNotes({ items, page }: Props) {
         </div>
       )}
 
-      {(arrivals.length > 0 || checklists.length > 0) && (
+      {checklists.length > 0 && (
         <div className="mt-2 grid items-start gap-2 lg:grid-cols-2">
-          {arrivals.map((block, index) => (
-            <section
-              key={index}
-              aria-label="Arrivals"
-              className="min-w-0 rounded-3xl bg-neutral-100 p-5 text-neutral-900"
-            >
-              <h2 className="m-0 mb-3 text-[22px] font-extrabold text-ink">Arrivals</h2>
-              <Arrivals flights={block.items} allItems={items} />
-            </section>
-          ))}
           {checklists.map((block, index) => (
             <section
               key={index}

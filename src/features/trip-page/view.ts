@@ -1,7 +1,8 @@
+import { findGaps } from "@/features/trip-items/flights";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import type { Hide } from "@/features/trip-items/secrets";
 
-import { FALLBACK_TITLES, itemsShown, type Hide } from "./check";
-import { missingReturns } from "./flights";
+import { FALLBACK_TITLES, itemsShown } from "./check";
 import type { Block, Plan } from "./schema";
 
 /** A hash of what each item says, by item id (see repository.ts). */
@@ -114,9 +115,4 @@ export function buildView(
     blocks.push({ type: "timeline", title: "Also on this trip", items: leftOver });
   }
   return { headline: say(plan.headline), gaps: findGaps(items), blocks, items };
-}
-
-/** What's missing, worked out by code: left to Claude, it was mentioned in 1 plan of 10. */
-export function findGaps(items: SharedTripItem[]): string[] {
-  return missingReturns(items).map((name) => `${name} has no return flight yet`);
 }

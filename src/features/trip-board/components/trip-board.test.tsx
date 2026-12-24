@@ -1,7 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { flight, item, leg, stay } from "@/features/trip-page/test-items";
+import { flight, item, leg, stay } from "@/features/trip-items/test-items";
 import type { BlockView, TripPageView } from "@/features/trip-page/view";
 
 import { TripBoard } from "./trip-board";
@@ -23,7 +23,21 @@ const hotel = stay("hotel", {
   startsLocal: "2027-06-11T15:00",
   endsLocal: "2027-06-14T11:00",
 });
+const sam = flight(
+  "sam",
+  ["SMITH/SAM MR"],
+  [
+    leg("LGW 2027-06-11T07:10", "AGP 2027-06-11T11:00"),
+    leg("AGP 2027-06-14T18:30", "LGW 2027-06-14T20:25", "U28602"),
+  ],
+);
+const jack = flight(
+  "jack",
+  ["BYRNE/JACK MR"],
+  [leg("DUB 2027-06-11T15:55", "AGP 2027-06-11T20:15", "FR7052")],
+);
 const now = Date.parse("2027-06-12T14:20:00+02:00");
+const dayBefore = now - 2 * 86_400_000;
 
 const page = (blocks: BlockView[], headline: string | null = null): TripPageView => ({
   headline,
@@ -93,29 +107,32 @@ describe("TripBoard", () => {
     expect(screen.queryByRole("region", { name: "Worth sorting out" })).not.toBeInTheDocument();
   });
 
-  it("finds a missing return flight without Claude, and shows who lands when with it", () => {
-    const jack = flight(
-      "f",
-      ["BYRNE/JACK MR"],
-      [leg("DUB 2027-06-11T15:55", "AGP 2027-06-11T20:15", "FR7052")],
-    );
-    const dayBefore = now - 2 * 86_400_000;
-    const { rerender } = render(<TripBoard items={[jack]} page={null} now={dayBefore} />);
+  it("finds a missing return flight without Claude", () => {
+    render(<TripBoard items={[jack]} page={null} now={dayBefore} />);
     expect(screen.getByRole("region", { name: "Still missing" })).toHaveTextContent("Jack Byrne");
     expect(screen.queryByText("Notes are written by AI")).not.toBeInTheDocument();
+  });
 
-    rerender(
-      <TripBoard
-        items={[jack]}
-        page={page([{ type: "arrivals", items: [jack] }])}
-        now={dayBefore}
-      />,
-    );
-    const [landing] = within(screen.getByRole("region", { name: "Arrivals" })).getAllByRole(
-      "listitem",
-    );
-    expect(landing).toHaveTextContent("Fri 11 Jun, 20:15 Jack Byrne");
-    expect(landing).toHaveTextContent("AGP from DUB · FR7052");
+  it("shows who lands and leaves when, without Claude", () => {
+    render(<TripBoard items={[sam, jack]} page={null} now={dayBefore} />);
+    const arrivals = within(screen.getByRole("region", { name: "Arrivals" }));
+    const [samLands, jackLands, samLeaves] = arrivals.getAllByRole("listitem");
+    expect(samLands).toHaveTextContent("Fri 11 Jun, 11:00 Sam Smith");
+    expect(jackLands).toHaveTextContent("Fri 11 Jun, 20:15 Jack Byrne");
+    expect(jackLands).toHaveTextContent("AGP from DUB · FR7052");
+    expect(samLeaves).toHaveTextContent("Mon 14 Jun, 18:30 Sam Smith");
+  });
+
+  it("leaves arrivals out for a single booking, and once every flight is over", () => {
+    const { rerender } = render(<TripBoard items={[sam, hotel]} page={null} now={dayBefore} />);
+    expect(screen.queryByRole("region", { name: "Arrivals" })).not.toBeInTheDocument();
+
+    const flights = [sam, jack];
+    // Jack has landed, but Sam still has a flight home.
+    rerender(<TripBoard key="during" items={flights} page={null} now={now} />);
+    expect(screen.getByRole("region", { name: "Arrivals" })).toBeInTheDocument();
+    rerender(<TripBoard key="after" items={flights} page={null} now={now + 7 * 86_400_000} />);
+    expect(screen.queryByRole("region", { name: "Arrivals" })).not.toBeInTheDocument();
   });
 
   it("says when nothing is booked, and when it's all over", () => {

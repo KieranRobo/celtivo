@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flight, item, leg, stay } from "@/features/trip-page/test-items";
+import { flight, item, leg, stay } from "@/features/trip-items/test-items";
 
 import { buildBoard } from "./board";
 import {

@@ -3,11 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { tripPages } from "@/db/schema";
 import type { AiUsage } from "@/features/extraction/ai";
-import { listTripItems, listTripSecrets } from "@/features/trip-items/repository";
 import type { SharedTripItem } from "@/features/trip-items/schema";
-import { hider } from "@/features/trip-items/secrets";
+import type { Hide } from "@/features/trip-items/secrets";
 
-import type { Hide } from "./check";
 import type { Plan } from "./schema";
 import { buildView, type ItemHashes, type TripPageView } from "./view";
 
@@ -45,28 +43,6 @@ const itemHashes = sql`
 
 /** One hash for a trip's items. The ids are in it: the plan points at them. */
 const wholeHash = sql`md5(string_agg(id::text || hash, ',' order by id))`;
-
-/** The trip's items with its private values hidden, wherever another booking repeats them. */
-export async function listSharedItems(
-  tripId: string,
-): Promise<{ items: SharedTripItem[]; hide: Hide }> {
-  const [items, secrets] = await Promise.all([listTripItems(tripId), listTripSecrets(tripId)]);
-  const hide = hider(secrets);
-  const text = (value: string | null) => value && hide(value);
-  return {
-    hide,
-    items: items.map((item) => ({
-      ...item,
-      kind: hide(item.kind),
-      title: hide(item.title),
-      summary: text(item.summary),
-      provider: text(item.provider),
-      location: text(item.location),
-      duplicateNote: text(item.duplicateNote),
-      details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
-    })),
-  };
-}
 
 /** What Claude wrote for the page, or null when the board shows without it. Never calls Claude. */
 export async function getTripPage(

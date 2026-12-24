@@ -4,7 +4,7 @@ import { hider } from "@/features/trip-items/secrets";
 
 import { checkPlan } from "./check";
 import type { Block } from "./schema";
-import { flight, item, leg, stay } from "./test-items";
+import { flight, item, leg, stay } from "@/features/trip-items/test-items";
 
 const items = [
   flight("f", ["Sam"], [leg("LGW 2027-06-11T07:10", "AGP 2027-06-11T11:00")]),

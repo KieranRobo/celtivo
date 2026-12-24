@@ -1,11 +1,11 @@
+import { localDate, tripTimeZone } from "@/features/trip-items/dates";
+import { findGaps } from "@/features/trip-items/flights";
+import { displayName } from "@/features/trip-items/people";
 import type { SharedTripItem } from "@/features/trip-items/schema";
-import { hideMoney, isPriceDetail } from "@/features/trip-items/secrets";
+import { hideMoney, isPriceDetail, type Hide } from "@/features/trip-items/secrets";
 
-import type { Hide } from "./check";
-import { displayName } from "./people";
 import type { Block, Plan, RawPlan } from "./schema";
-import { isNearTrip, localDate, tripTimeZone } from "./schedule";
-import { findGaps } from "./view";
+import { isNearTrip } from "./schedule";
 
 export const SYSTEM_PROMPT = `You lay out the shared page for a group's trip. You choose which ready-made blocks to show, in what order, and write short notes. The page fills in every time, date, address and flight number from the database, so your text never needs them.
 
