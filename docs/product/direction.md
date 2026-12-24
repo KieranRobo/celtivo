@@ -10,8 +10,8 @@ the group stops scrolling WhatsApp for "what time do you land?".
 
 ## The first feature: forward it to the trip
 
-Each trip gets a private inbound address, e.g. `ski-trip-2027-7hd2kq9x@celtivo.space`. Members
-forward any booking email — flights, stays, trains, events, PDF e-tickets — and Celtivo extracts
+Each traveller gets a private inbound address for the trip, e.g.
+`ski-trip-2027-sam-7hd2kq9x@celtivo.space`. They forward any booking email — flights, stays, trains, events, PDF e-tickets — and Celtivo extracts
 the details onto a shared **trip board**:
 
 - the itinerary, in order, in local times
@@ -165,3 +165,7 @@ separate project.
 | 2026-12-24 | Only the uploading browser can check an upload, by a secret    | No accounts yet, and the check screen shows references and door codes            |
 | 2026-12-24 | Likely duplicates of an upload are offered, never merged       | References in images are often misread, so only the uploader can tell            |
 | 2026-12-24 | Emails and uploads share one daily AI cap                      | One limit on what a trip can cost, however bookings arrive                       |
+| 2026-12-24 | Travellers are names without accounts, picked per browser      | No sign-up to join; a label only, so it never unlocks anything private           |
+| 2026-12-24 | Anyone with the link can edit the traveller list               | Without accounts an organiser-only rule couldn't be enforced                     |
+| 2026-12-24 | A forwarding address per traveller; the trip's still works     | Attributes email from any inbox with nothing to register                         |
+| 2026-12-24 | The list of names replaces the group size question             | The two could disagree, and "6 of 9 added" needs names                           |

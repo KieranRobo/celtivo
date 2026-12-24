@@ -1,0 +1,95 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useState, type ReactNode } from "react";
+
+import { saveTravellerId, useSavedTravellerId } from "../identity";
+import { nameKey, type Traveller } from "../schema";
+import { WhoAreYou } from "./who-are-you";
+
+type TravellerContext = {
+  slug: string;
+  travellers: Traveller[];
+  /** Who this browser is; null when it hasn't said, undefined until the page has loaded. */
+  you: Traveller | null | undefined;
+  /** Opens "Who are you?", even if they've said already. */
+  ask: () => void;
+  /** Runs something that needs a name, asking for one first if need be. */
+  withTraveller: (run: (you: Traveller) => void) => void;
+  /** Shows a saved change to the list at once, and brings the rest of the page up to date. */
+  update: (change: (travellers: Traveller[]) => Traveller[]) => void;
+};
+
+const Context = createContext<TravellerContext | null>(null);
+
+export function useTravellers(): TravellerContext {
+  const context = useContext(Context);
+  if (!context) throw new Error("useTravellers needs a TravellerProvider above it");
+  return context;
+}
+
+type Asking = { then?: (you: Traveller) => void };
+
+/** Knows who's on the trip and which of them this browser is, and asks when it doesn't. */
+export function TravellerProvider({
+  slug,
+  travellers: fromServer,
+  children,
+}: {
+  slug: string;
+  travellers: Traveller[];
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const savedId = useSavedTravellerId(slug);
+
+  // The server's list wins whenever the page refreshes; until then, show changes made here.
+  const [seen, setSeen] = useState(fromServer);
+  const [travellers, setTravellers] = useState(fromServer);
+  if (seen !== fromServer) {
+    setSeen(fromServer);
+    setTravellers(fromServer);
+  }
+
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [isJustLooking, setIsJustLooking] = useState(false);
+
+  // Someone taken off the list since their last visit is asked again.
+  const you =
+    savedId === undefined ? undefined : (travellers.find(({ id }) => id === savedId) ?? null);
+
+  const update: TravellerContext["update"] = (change) => {
+    setTravellers((all) =>
+      change(all).toSorted((a, b) => nameKey(a.name).localeCompare(nameKey(b.name))),
+    );
+    router.refresh();
+  };
+
+  return (
+    <Context
+      value={{
+        slug,
+        travellers,
+        you,
+        ask: () => setAsking({}),
+        withTraveller: (run) => (you ? run(you) : setAsking({ then: run })),
+        update,
+      }}
+    >
+      {children}
+      <WhoAreYou
+        isOpen={asking !== null || (you === null && !isJustLooking)}
+        closeLabel={asking ? "Not now" : "Just looking"}
+        onClose={() => {
+          setAsking(null);
+          setIsJustLooking(true);
+        }}
+        onPick={(traveller) => {
+          saveTravellerId(slug, traveller.id);
+          setAsking(null);
+          asking?.then?.(traveller);
+        }}
+      />
+    </Context>
+  );
+}

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { reviewItemSchema } from "@/features/extraction/items/schema";
 import { asUploader, refuse, reply } from "@/features/uploads/http";
-import { isUploadId, readUpTo } from "@/features/uploads/input";
+import { isUuid, readUpTo } from "@/features/uploads/input";
 import { confirmUpload } from "@/features/uploads/repository";
 
 const MAX_BYTES = 256 * 1024;
@@ -23,7 +23,7 @@ export async function POST(
 ) {
   const { slug, id } = await params;
   return asUploader(request, slug, async (uploader) => {
-    if (!isUploadId(id)) return refuse("not-found");
+    if (!isUuid(id)) return refuse("not-found");
     const body = await readUpTo(request, MAX_BYTES);
     if (!body) return refuse("too-large");
     const parsed = confirmSchema.safeParse(parseJson(new TextDecoder().decode(body)));

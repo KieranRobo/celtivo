@@ -5,6 +5,7 @@ import { parseUpload, readUpTo, uploadTime } from "./input";
 import { MAX_IMAGE_BYTES, MAX_IMAGES, MAX_TEXT_CHARS, MAX_UPLOAD_BYTES } from "./schema";
 
 const ID = "3f0c1f6e-5a55-4d53-9a53-0a3f7a2f9b10";
+const TRAVELLER = "8a1d7c52-0b6e-4f0e-9c3b-5d2e6f7a8b90";
 const NOW = new Date("2027-05-02T21:00:00Z");
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1];
 const PNG = [0x89, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13];
@@ -17,7 +18,7 @@ const file = (bytes: number[], type = "image/jpeg", size = bytes.length) => {
 };
 const parse = (fields: Record<string, string | File[]>) => {
   const form = new FormData();
-  for (const [name, value] of Object.entries({ id: ID, ...fields })) {
+  for (const [name, value] of Object.entries({ id: ID, travellerId: TRAVELLER, ...fields })) {
     for (const one of typeof value === "string" ? [value] : value) form.append(name, one);
   }
   return parseUpload(new Request("http://x/", { method: "POST", body: form }), NOW);
@@ -52,6 +53,7 @@ describe("parseUpload", () => {
 
   it("takes text on its own", async () => {
     expect(await parse({ text: " Dinner at 8 " })).toMatchObject({
+      travellerId: TRAVELLER,
       source: { type: "text", text: "Dinner at 8" },
     });
     expect(await parse({ text: "x".repeat(MAX_TEXT_CHARS + 1) })).toBe("too-large");
@@ -59,6 +61,7 @@ describe("parseUpload", () => {
     expect(await parse({ text: "Dinner", images: [file(JPEG)] })).toBe("invalid");
     expect(await parse({})).toBe("invalid");
     expect(await parse({ text: "Dinner", id: "1" })).toBe("invalid");
+    expect(await parse({ text: "Dinner", travellerId: "" })).toBe("no-traveller");
   });
 
   it("refuses a body that isn't a form", async () => {

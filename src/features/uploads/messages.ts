@@ -74,6 +74,11 @@ const REFUSALS: Record<UploadRefusal | "connection", Message> = {
     body: "Use JPEG, PNG or WebP images.",
     canRetry: false,
   },
+  "no-traveller": {
+    title: "Say who you are first",
+    body: "The name you picked isn't on the trip any more. Pick one from the list, then try again.",
+    canRetry: true,
+  },
   invalid: {
     title: "Something was wrong with that upload",
     body: "Add it again from the start.",

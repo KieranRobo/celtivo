@@ -11,13 +11,13 @@ for scoping, not a final spec — confirm or revise them in the phase that build
 ## Pipeline
 
 ```
-member forwards → <name-slug>-<token>@celtivo.space
+member forwards → <trip>-<traveller>-<token>@celtivo.space
   → Cloudflare Email Routing (catch-all on celtivo.space) → Email Worker
       1. save the raw message to R2          the email is safe from here on
       2. POST /api/inbound/email with the R2 key, envelope and raw header block
       3. app answers 404 (no such trip) → setReject, delete the object
          app unreachable → leave an unacked/ marker; a cron sweep retries every 15 min
-  → POST /api/inbound/email        verify the shared secret, find the trip by token, parse
+  → POST /api/inbound/email        verify the shared secret, find whose token it is, parse
                                     the headers, dedupe, insert inbound_emails and NOTIFY
                                     in one transaction, return 200
   → extraction job (in the app)    woken by NOTIFY (and a 1-minute poll); claims the row
@@ -34,10 +34,11 @@ member forwards → <name-slug>-<token>@celtivo.space
   mail, so celtivo.com's mail provider is never touched. A subdomain of celtivo.com doesn't
   work: Email Routing on a subdomain has to be set up through the apex domain's Email Routing,
   which takes over celtivo.com's MX records, and catch-all rules are apex-only anyway.
-- **Address format:** `<name-slug>-<token>@celtivo.space`, e.g.
-  `ski-trip-2027-7hd2kq9x@celtivo.space`. Only the token (after the last `-`) is looked up; the
+- **Address format:** `<trip>-<traveller>-<token>@celtivo.space`, e.g.
+  `ski-trip-2027-sam-7hd2kq9x@celtivo.space`. Only the token (after the last `-`) is looked up; the
   name part is there to reassure the sender and is ignored, so renaming a trip doesn't break its
-  address. The token is its own rotatable column on `trips`, not the URL slug (which is shared
+  address. Names are cut to keep the part before the `@` within 64 characters.
+  The token is its own rotatable column, not the URL slug (which is shared
   in invite links).
 - **Why the Worker writes to R2 first:** an Email Worker can't return a temporary failure
   (`setReject` is a permanent bounce, and an uncaught throw is undocumented), so if it only
@@ -100,6 +101,18 @@ a content hash for dedupe (forwarded copies of one booking differ byte-for-byte,
 hash extracted text), reading raw mail back from R2 (needs an R2 API token in the app),
 extraction.
 
+## Whose email it is
+
+Each traveller has their own token (`travellers.inbound_token`), so the address an email was sent to says
+who added it, whichever inbox it came from. The Worker is unaffected: it passes on the recipient.
+
+- It shows whose address was used, not who sent the email. Someone who shares theirs has everything sent
+  to it put down to them. It isn't sender verification.
+- `trips.inbound_token` still works, for people who saved the trip's old address. Its mail is stored with
+  no traveller. The page no longer shows it.
+- Mail to someone taken off the trip bounces, until they're added back.
+- When two people forward the same booking, the item stays with whoever's email added it first.
+
 ## Extract (phase 2b)
 
 Built for flights in 2b, and for any kind of trip item since 2c. Code is in
@@ -137,7 +150,7 @@ cancellations updating a booking (phase 4).
 To be refined in phase 1/2:
 
 - `trips` — name, slug, inbound address token, home currency
-- `members` — trip, display name, optional user account
+- `travellers` — built: trip, name, inbound token, when removed; still to come: optional user account
 - `users` / `user_emails` — verified addresses (these decide who may forward)
 - `inbound_emails` — trip, sender, message-id, content hash, storage key, status, token usage
   (first version in [Receive and store](#receive-and-store-phase-2a))

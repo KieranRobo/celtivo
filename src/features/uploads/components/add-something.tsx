@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import { useTravellers } from "@/features/travellers/components/traveller-provider";
+
 import { messageFor } from "../messages";
 import { useUploads, type PageUpload } from "../use-uploads";
 import { ComposeForm } from "./compose-form";
@@ -16,7 +18,12 @@ import { ReviewForm, toReviewDraft, type ReviewDraft } from "./review-form";
 export function AddSomething({ slug }: { slug: string }) {
   const router = useRouter();
   // Reading costs money whether or not it's confirmed, so bring the trip's AI cost up to date.
-  const { uploads, send, discard, forget } = useUploads(slug, { onRead: () => router.refresh() });
+  const { uploads, send, discard, forget } = useUploads(slug, {
+    onRead: () => router.refresh(),
+    // They were taken off the list; the latest one won't have them, so they'll be asked again.
+    onUnknownTraveller: () => router.refresh(),
+  });
+  const { withTraveller } = useTravellers();
   const [isOpen, setIsOpen] = useState(false);
   /** The upload the dialog shows, or null to add a new one. */
   const [shownId, setShownId] = useState<string | null>(null);
@@ -44,7 +51,11 @@ export function AddSomething({ slug }: { slug: string }) {
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button size="lg" className="w-full sm:w-auto" onClick={() => open(null)}>
+        <Button
+          size="lg"
+          className="w-full sm:w-auto"
+          onClick={() => withTraveller(() => open(null))}
+        >
           <PlusIcon size={18} /> Add something
         </Button>
         <p role="status" className="m-0 text-[13px] text-neutral-600">
@@ -96,7 +107,9 @@ export function AddSomething({ slug }: { slug: string }) {
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 sm:px-7">
               {!shown ? (
-                <ComposeForm onSend={(draft) => setShownId(send(draft))} />
+                <ComposeForm
+                  onSend={(draft) => withTraveller((you) => setShownId(send(draft, you.id)))}
+                />
               ) : isReview ? (
                 <ReviewForm
                   key={shown.id}
@@ -125,9 +138,11 @@ export function AddSomething({ slug }: { slug: string }) {
                       ? () => {
                           const { draft } = shown;
                           if (!draft) return;
-                          setShownId(send(draft));
-                          // Failing to tidy up the old one only leaves it listed.
-                          discard(shown).catch(() => {});
+                          withTraveller((you) => {
+                            setShownId(send(draft, you.id));
+                            // Failing to tidy up the old one only leaves it listed.
+                            discard(shown).catch(() => {});
+                          });
                         }
                       : undefined
                   }

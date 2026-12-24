@@ -65,7 +65,8 @@ already shipped — add a new one.
 
 ## Inbound email
 
-Members forward bookings to their trip's address, `<name-slug>-<token>@celtivo.space`.
+Travellers forward bookings to their own address for the trip,
+`<trip>-<traveller>-<token>@celtivo.space`.
 Cloudflare Email Routing's catch-all on `celtivo.space` hands every message to the Email
 Worker in `workers/inbound-email/`, which saves the raw message to the `celtivo-inbound` R2
 bucket (EU jurisdiction) and then calls `POST /api/inbound/email`. The design and its
@@ -77,7 +78,7 @@ reasoning are in [email-ingestion.md](./docs/product/email-ingestion.md).
 pnpm inbound:send path/to/booking.eml ski-trip-2027-7hd2kq9x@celtivo.space
 ```
 
-The trip address is on the trip dashboard. The raw message is written to `.inbound/`
+Your address is on the trip dashboard, once you've said who you are. The raw message is written to `.inbound/`
 (gitignored) instead of R2.
 
 **Deploying the Worker** (once, then again whenever `workers/inbound-email/` changes):
@@ -204,6 +205,7 @@ start with [direction.md](./docs/product/direction.md) and
 
 ## Not built yet
 
-- Auth — anyone can create a trip, and trips aren't tied to a user yet. Until then, the
-  extraction job reads mail from any sender who has the trip's address.
+- Auth — anyone can create a trip, and anyone with its link can pick any traveller's name or edit the
+  list. Until then, the
+  extraction job reads mail from any sender who has a trip or traveller address.
 - `/sign-in` and `/support` (currently fall through to the 404 page).

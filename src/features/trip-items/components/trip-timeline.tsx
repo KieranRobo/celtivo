@@ -99,6 +99,7 @@ function Entry({ entry: { item, leg, time } }: { entry: TimelineEntry }) {
         {item.location && <p className="m-0">{item.location}</p>}
         {item.duplicateNote && <p className="m-0 text-accent-800">{item.duplicateNote}</p>}
         {item.people.length > 0 && <p className="m-0">{item.people.join(", ")}</p>}
+        {item.addedBy && <p className="m-0 text-xs">Added by {item.addedBy}</p>}
         {(item.summary || item.details.length > 0) && (
           <details className="mt-1">
             <summary className="cursor-pointer text-accent-700">Details</summary>

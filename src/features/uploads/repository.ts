@@ -5,6 +5,7 @@ import { trips, tripUploads } from "@/db/schema";
 import { aiCallsLeft, lockTrip } from "@/features/ai-usage/repository";
 import { MAX_CALLS_PER_READ } from "@/features/extraction/ai";
 import type { ReviewItem } from "@/features/extraction/items/schema";
+import { isOnTrip } from "@/features/travellers/repository";
 import { addUploadItems, matchesOnTrip } from "@/features/trip-items/repository";
 
 import { checkReviewItems, toReviewItem } from "./review";
@@ -55,17 +56,19 @@ export async function uploadLimitReached(tripId: string) {
  */
 export async function startUpload(
   { tripId, secretHash }: Uploader,
-  upload: { id: string; kind: UploadKind; seconds: number },
-): Promise<number | "upload-limit" | "ai-limit" | "invalid"> {
+  upload: { id: string; travellerId: string; kind: UploadKind; seconds: number },
+): Promise<number | "upload-limit" | "ai-limit" | "no-traveller" | "invalid"> {
   return db.transaction(async (tx) => {
     const limits = await checkLimits(tx, tripId);
     if (limits.refused) return limits.refused;
+    if (!(await isOnTrip(tx, tripId, upload.travellerId))) return "no-traveller";
     const callsReserved = Math.min(limits.callsLeft, MAX_CALLS_PER_READ);
     const [row] = await tx
       .insert(tripUploads)
       .values({
         id: upload.id,
         tripId,
+        travellerId: upload.travellerId,
         secretHash,
         kind: upload.kind,
         callsReserved,

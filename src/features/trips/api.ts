@@ -2,9 +2,9 @@
 
 import { useMutation } from "@tanstack/react-query";
 
-import type { CreateTripInput, Trip } from "./schema";
+import type { CreatedTrip, CreateTripInput } from "./schema";
 
-async function createTrip(input: CreateTripInput): Promise<Trip> {
+async function createTrip(input: CreateTripInput): Promise<CreatedTrip> {
   const response = await fetch("/api/trips", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

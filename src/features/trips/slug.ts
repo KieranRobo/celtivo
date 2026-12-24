@@ -4,13 +4,17 @@ const SUFFIX_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
 /** "Ski Trip 2027" → "ski-trip-2027". Falls back to the example's slug. */
 export function slugify(name: string): string {
-  const slug = name
+  return plainSlug(name) || "ski-trip-2027";
+}
+
+/** Like slugify, but empty when no letter or digit survives, as with a name in Cyrillic. */
+export function plainSlug(name: string): string {
+  return name
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  return slug || "ski-trip-2027";
 }
 
 /** `length` random lowercase letters and digits ("k3x9q"). */

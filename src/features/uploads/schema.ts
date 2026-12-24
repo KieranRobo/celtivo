@@ -70,6 +70,8 @@ export type ReviewEntry = {
 /** Why an upload was turned away before anything was read or stored. */
 export type UploadRefusal =
   | "not-found"
+  /** The uploader hasn't said who they are, or has been taken off the trip. */
+  | "no-traveller"
   | "invalid"
   | "bad-type"
   | "too-many"

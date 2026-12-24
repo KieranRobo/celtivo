@@ -44,6 +44,8 @@ export type InboundEmail = {
   subject?: string;
   fromName?: string;
   fromAddress: string;
+  /** The traveller whose address it was sent to; null for the trip's own address. */
+  addedBy: string | null;
   /** ISO timestamp. */
   receivedAt: string;
   status: InboundEmailStatus;

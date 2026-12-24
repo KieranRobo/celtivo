@@ -1,7 +1,14 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 
 import { db, type Transaction } from "@/db";
-import { flightSegments, tripItemPeople, tripItems } from "@/db/schema";
+import {
+  flightSegments,
+  inboundEmails,
+  travellers,
+  tripItemPeople,
+  tripItems,
+  tripUploads,
+} from "@/db/schema";
 import { lockTrip } from "@/features/ai-usage/repository";
 import type { TripItem } from "@/features/extraction/items/schema";
 
@@ -220,7 +227,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.id);
-  const [people, segments] = await Promise.all([
+  const [people, segments, adders] = await Promise.all([
     db
       .select()
       .from(tripItemPeople)
@@ -231,6 +238,16 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       .from(flightSegments)
       .where(inArray(flightSegments.itemId, ids))
       .orderBy(asc(flightSegments.position)),
+    db
+      .select({ itemId: tripItems.id, name: travellers.name })
+      .from(tripItems)
+      .leftJoin(inboundEmails, eq(inboundEmails.id, tripItems.sourceEmailId))
+      .leftJoin(tripUploads, eq(tripUploads.id, tripItems.sourceUploadId))
+      .innerJoin(
+        travellers,
+        sql`${travellers.id} = coalesce(${inboundEmails.travellerId}, ${tripUploads.travellerId})`,
+      )
+      .where(eq(tripItems.tripId, tripId)),
   ]);
 
   const items = rows.map((row) => {
@@ -264,6 +281,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       people: people
         .filter((person) => person.itemId === row.id)
         .map((person) => person.nameAsWritten),
+      addedBy: adders.find((adder) => adder.itemId === row.id)?.name ?? null,
       legs,
       needsCheck: row.issues.length > 0 || note !== undefined,
       duplicateNote: note ?? null,
