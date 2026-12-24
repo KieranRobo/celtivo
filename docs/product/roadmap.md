@@ -37,7 +37,7 @@ The order that puts something usable in front of a real group soonest, one pull 
    and keeps trips and emails (see [trip-page.md](./trip-page.md#moving-from-the-old-tables)). Once
    deployed, a real trip can use it.
 3. **2d, screenshots and pasted text.** 🟨 Built, not deployed. ⬜ Not done: trying it on a real phone.
-4. **3a, the composed page.** 🟨 Built, not deployed. ⬜ Not done: tuning it with what real trips have collected.
+4. **3a, the composed page.** 🟨 Built, not deployed, along with open pages updating themselves. ⬜ Not done: tuning it with what real trips have collected.
 
 Accounts and sender checks (phase 1, the rest of 2b) can wait while only people we know use it, and
 must be done before anyone else does.
@@ -185,6 +185,8 @@ pending booking within a minute on production, and duplicates and unknown sender
 - ✅ Plan checks, the "Also on this trip" catch-all and the plain-timeline fallback.
 - ✅ Missing return flights, found by code. ⬜ "6 of 9 added", once members exist.
 - ✅ `TRIP_PAGE=off` shows the plain timeline instead.
+- ✅ An open page updates itself, by polling (see
+  [trip-page.md](./trip-page.md#keeping-an-open-page-up-to-date)). ⬜ Not tried in Safari.
 - ⬜ Check the notes on real trips. Some were wrong on made-up ones (see
   [the results](./trip-page.md#the-composed-page-built)).
 - Done when: forwarding a new email updates the page within two minutes, opening it makes no AI call,

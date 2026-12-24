@@ -29,11 +29,23 @@ export function ComposedPage({ page }: { page: TripPageView }) {
           {gaps.length > 0 && <Gaps gaps={gaps} />}
         </div>
       )}
-      {blocks.map((block, index) => (
-        <BlockSection key={index} block={block} page={page} />
+      {withKeys(blocks).map(({ key, block }) => (
+        <BlockSection key={key} block={block} page={page} />
       ))}
     </div>
   );
+}
+
+/** Keys by content, so a block that only moves stays the same element, with its details open. */
+function withKeys(blocks: BlockView[]): { key: string; block: BlockView }[] {
+  const seen = new Map<string, number>();
+  return blocks.map((block) => {
+    const name = "item" in block ? block.item.id : "title" in block ? block.title : "";
+    const key = `${block.type}-${name}`;
+    const nth = seen.get(key) ?? 0;
+    seen.set(key, nth + 1);
+    return { key: `${key}-${nth}`, block };
+  });
 }
 
 function BlockSection({ block, page }: { block: BlockView; page: TripPageView }) {
@@ -42,6 +54,7 @@ function BlockSection({ block, page }: { block: BlockView; page: TripPageView })
       return (
         <section
           aria-label="Worth sorting out"
+          data-live="alert"
           className="flex gap-3 rounded-control border border-accent-400 bg-accent-200 px-4 py-3.5"
         >
           <WarningCircleIcon size={20} className="mt-px shrink-0 text-accent-700" aria-hidden />

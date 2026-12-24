@@ -8,7 +8,7 @@ export function AiCostLine({ spend }: { spend: AiSpend }) {
   const { emailsRead, uploadsRead, unpricedModels } = spend;
   const isComplete = unpricedModels.length === 0;
   return (
-    <p className="m-0 mt-10 text-xs text-neutral-600 tabular-nums">
+    <p data-live="ai-cost" className="m-0 mt-10 text-xs text-neutral-600 tabular-nums">
       AI cost so far: {isComplete ? "" : "at least "}
       {formatDollars(spend.dollars)} ({counted(emailsRead, "email")} and{" "}
       {counted(uploadsRead, "upload")} read)

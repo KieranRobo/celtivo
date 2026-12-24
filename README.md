@@ -147,6 +147,10 @@ makes no call (`src/features/trip-page/`). It only needs `ANTHROPIC_API_KEY`. `T
 shows the plain timeline. Each trip's plan and last error are in `trip_pages`. Design:
 [trip-page.md](./docs/product/trip-page.md#composing-the-page).
 
+**An open trip page** updates itself by polling `GET /api/trips/<slug>/status` (`src/features/trip-live/`).
+Anything new shown on the page must be added to the query there. Design:
+[trip-page.md](./docs/product/trip-page.md#keeping-an-open-page-up-to-date).
+
 Optional: `EXTRACTION_MODEL` (default `claude-haiku-5-5`), `EXTRACTION_DAILY_AI_CAP` (default
 50 Claude calls per trip per day, for emails and uploads together; pages have
 their own limit of 30), `TRIP_PAGE=off`, `EXTRACTION_JOB=off` (stops both reading emails and arranging pages). Each email's outcome and error are on its
