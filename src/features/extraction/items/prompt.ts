@@ -1,6 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
 
-import { emailPrompt } from "../ai";
 import type { ParsedEmail } from "../email";
 
 export type ImageMediaType = "image/jpeg" | "image/png" | "image/webp";
@@ -14,6 +13,9 @@ export type ExtractionSource =
 
 /** What we know about the trip, which settles time zones and dates the source leaves out. */
 export type TripContext = { destination?: string; timeZone?: string; dates?: string };
+
+/** Booking emails are 3–20k characters as text; anything far longer is mostly noise. */
+const MAX_EMAIL_CHARS = 100_000;
 
 const UPLOAD_DATES =
   "Use the upload date and trip dates to settle a missing year, or words like tomorrow, and say so in uncertain.";
@@ -67,7 +69,8 @@ export function systemPrompt(type: ExtractionSource["type"]): string {
     "",
     `- Copy times exactly as printed; never convert time zones. ${words.dates}`,
     `- Use null ${words.silent}. Never guess.`,
-    "- Put useful facts with no field of their own in details. Leave out prices, marketing and legal text.",
+    "- Put useful facts with no field of their own in details. Leave out marketing and legal text.",
+    "- What the booking costs goes only in price, never in title, details or summary. When one total covers several entries, give it on the first and leave the rest empty.",
     "- Booking references go only in reference. When one reference covers several entries, such as a package, repeat it on each. Door codes, passwords and PINs go only in privateDetails. The whole group reads title, details and summary, so never repeat those values there. A code for somewhere that has no entry gets an item of its own.",
     ...words.extraRules,
     "- Never include passport numbers, payment card details or dates of birth.",
@@ -121,4 +124,21 @@ function tripPrompt({ destination, timeZone, dates }: TripContext): string {
     dates && `Dates: ${dates}`,
   ].filter(Boolean);
   return lines.length > 0 ? ["<trip>", ...lines, "</trip>"].join("\n") : "";
+}
+
+/** The email as Claude sees it, marked off from anything else in the message. */
+function emailPrompt(email: ParsedEmail): string {
+  const body =
+    email.text.length > MAX_EMAIL_CHARS
+      ? `${email.text.slice(0, MAX_EMAIL_CHARS)}\n[… email truncated]`
+      : email.text;
+  return [
+    "<email>",
+    `Subject: ${email.subject}`,
+    `From: ${email.from}`,
+    `Sent: ${email.sentAt?.toISOString() ?? "unknown"}`,
+    "",
+    body,
+    "</email>",
+  ].join("\n");
 }

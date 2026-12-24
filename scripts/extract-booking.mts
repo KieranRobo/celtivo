@@ -7,10 +7,8 @@
 //
 // Every file is one Claude call (two if part of a booking came back missing), using
 // ANTHROPIC_API_KEY from .env.local; set EXTRACTION_MODEL to compare models. Real bookings hold
-// personal data: keep them in fixtures/emails/, which is gitignored.
-//
-// This runs the general extractor (features/extraction/items). The deployed job still uses the
-// flight pipeline until phase 2c's storage lands.
+// personal data: keep them in fixtures/emails/, which is gitignored. The output includes private
+// fields (references, door codes, prices) that the app never shows to the group.
 
 import { readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";

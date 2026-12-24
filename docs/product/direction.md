@@ -156,3 +156,8 @@ separate project.
 | 2026-12-23 | Screenshots and pasted text are accepted alongside email      | Many plans never arrive by email; same extraction, ~0.15¢ a screenshot           |
 | 2026-12-23 | The uploader confirms what was read from an image             | Look-alike characters in references were misread in every test run               |
 | 2026-12-23 | Extraction schema: 13 nullable fields, sent as our own JSON   | The live API refused 17, and the SDK's Zod helper leaves enums unenforced        |
+| 2026-12-23 | Skip the real-bookings accuracy test for now                  | Get storage and the timeline in front of a trip sooner; still to be done         |
+| 2026-12-23 | Start `trip_items` from an empty database, one new migration  | Nothing stored so far is worth carrying over; the old migrations are removed     |
+| 2026-12-23 | Same reference on different dates is added and flagged        | A return sent separately or a changed booking would otherwise vanish             |
+| 2026-12-23 | Store booking prices now, as a private field                  | Expense splitting needs them, and raw emails are deleted after 30 days           |
+| 2026-12-23 | Log every Claude call; show the trip's total to everyone      | Real costs are visible while testing; the line is easy to remove later           |

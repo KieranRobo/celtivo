@@ -1,9 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { and, count, eq, gt, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { PoolClient } from "pg";
 
 import { db, pool } from "@/db";
-import { inboundEmails } from "@/db/schema";
+import { inboundEmails, trips } from "@/db/schema";
+import { countRecentAiCalls, logAiCall } from "@/features/ai-usage/repository";
 import { NOTIFY_CHANNEL } from "@/features/inbound/schema";
 import {
   isR2Configured,
@@ -11,9 +12,12 @@ import {
   RawEmailMissing,
   type RawEmailStore,
 } from "@/features/inbound/storage";
+import { replaceEmailItems } from "@/features/trip-items/repository";
 
-import { claudeExtractor, PermanentExtractionError, type AiExtract } from "./ai";
-import { AiDeferred, extractBookings } from "./pipeline";
+import { PermanentExtractionError } from "./ai";
+import { parseEmail } from "./email";
+import { claudeItemReader, type ReadItems } from "./items/claude";
+import { extractItems } from "./items/extract";
 
 // The extraction job runs inside the app server (started from src/instrumentation.ts). The
 // inbound_emails table is its queue: POST /api/inbound/email inserts a "received" row and
@@ -28,11 +32,14 @@ const DEFAULT_DAILY_AI_CAP = 50;
 
 type Claimed = { id: string; trip_id: string; raw_key: string; attempts: number };
 
-export type JobOptions = { store?: RawEmailStore; ai?: AiExtract; pollMs?: number };
+export type JobOptions = { store?: RawEmailStore; read?: ReadItems; pollMs?: number };
+
+/** The trip's daily cap is used up, so the email has to wait. */
+class AiDeferred extends Error {}
 
 /** Starts the job unless it's missing configuration. Returns a function that stops it. */
 export function startExtractionJob(options: JobOptions = {}): () => void {
-  if (!process.env.ANTHROPIC_API_KEY && !options.ai) {
+  if (!process.env.ANTHROPIC_API_KEY && !options.read) {
     console.warn("Extraction job not started: ANTHROPIC_API_KEY is not set.");
     return () => {};
   }
@@ -44,7 +51,7 @@ export function startExtractionJob(options: JobOptions = {}): () => void {
   }
 
   const store = options.store ?? rawEmailStore();
-  const ai = options.ai ?? claudeExtractor();
+  const read = options.read ?? claudeItemReader();
   let stopped = false;
   let running = false;
   let again = false;
@@ -60,7 +67,7 @@ export function startExtractionJob(options: JobOptions = {}): () => void {
       do {
         again = false;
         let claimed: Claimed | undefined;
-        while (!stopped && (claimed = await claimNext())) await processEmail(claimed, store, ai);
+        while (!stopped && (claimed = await claimNext())) await processEmail(claimed, store, read);
       } while (again && !stopped);
     } catch (error) {
       console.error("Extraction job error", error);
@@ -123,37 +130,46 @@ async function claimNext(): Promise<Claimed | undefined> {
   return result.rows[0];
 }
 
-async function processEmail(email: Claimed, store: RawEmailStore, ai: AiExtract) {
+async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItems) {
+  const context = { tripId: email.trip_id, emailId: email.id };
   try {
-    const raw = await store.read(email.raw_key);
-    const result = await extractBookings(raw, { ai, allowAi: () => underDailyCap(email.trip_id) });
+    const source = {
+      type: "email" as const,
+      email: await parseEmail(await store.read(email.raw_key)),
+    };
+    if (!(await underDailyCap(email.trip_id))) throw new AiDeferred();
 
-    const outcomes = await db.transaction(async (tx) => {
-      const context = { tripId: email.trip_id, emailId: email.id, path: result.path ?? "ai" };
-      const saved = [];
-      for (const booking of result.bookings) saved.push(await booking.save(tx, context));
+    // The destination settles the time zone when an email never names its town.
+    const trip = await db.query.trips.findFirst({
+      columns: { destination: true },
+      where: eq(trips.id, email.trip_id),
+    });
+    const { items, missing, usage, calls } = await extractItems(source, {
+      read,
+      trip: { destination: trip?.destination ?? undefined },
+      onCall: (usage) => logAiCall({ ...context, purpose: "read_email", usage }),
+    });
+
+    const { added, matched } = await db.transaction(async (tx) => {
+      const saved = await replaceEmailItems(tx, context, items);
       await tx
         .update(inboundEmails)
         .set({
-          status: result.bookings.length > 0 ? "extracted" : "ignored",
+          status: items.length > 0 ? "extracted" : "ignored",
           processedAt: new Date(),
           lockedUntil: null,
           retryAt: null,
           error: null,
-          extractionPath: result.path,
-          model: result.usage?.model,
-          inputTokens: result.usage?.inputTokens,
-          outputTokens: result.usage?.outputTokens,
+          extractionPath: "ai",
+          missingParts: missing,
+          ...usage,
         })
         .where(eq(inboundEmails.id, email.id));
       return saved;
     });
 
-    const usage = result.usage
-      ? ` (${result.usage.model}, ${result.usage.inputTokens} in / ${result.usage.outputTokens} out)`
-      : "";
     console.info(
-      `Email ${email.id}: ${outcomes.length === 0 ? "no bookings" : outcomes.join(", ")} via ${result.path ?? "pre-filter"}${usage}`,
+      `Email ${email.id}: ${added} added, ${matched} already on the trip, ${missing.length} incomplete (${usage.model}, ${calls} call(s), ${usage.inputTokens} in / ${usage.outputTokens} out)`,
     );
   } catch (error) {
     await recordFailure(email, error);
@@ -206,18 +222,11 @@ async function reschedule(
     .where(eq(inboundEmails.id, id));
 }
 
-/** At most EXTRACTION_DAILY_AI_CAP Claude extractions per trip in any 24 hours. */
+/**
+ * At most EXTRACTION_DAILY_AI_CAP Claude calls per trip in any 24 hours, counting retries,
+ * re-reads and failures. Checked once per email, so an email's own second try can go one over.
+ */
 async function underDailyCap(tripId: string): Promise<boolean> {
   const cap = Number(process.env.EXTRACTION_DAILY_AI_CAP) || DEFAULT_DAILY_AI_CAP;
-  const [{ used }] = await db
-    .select({ used: count() })
-    .from(inboundEmails)
-    .where(
-      and(
-        eq(inboundEmails.tripId, tripId),
-        eq(inboundEmails.extractionPath, "ai"),
-        gt(inboundEmails.processedAt, sql`now() - interval '1 day'`),
-      ),
-    );
-  return used < cap;
+  return (await countRecentAiCalls(tripId, "read_email")) < cap;
 }

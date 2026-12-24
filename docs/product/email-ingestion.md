@@ -4,10 +4,9 @@ Technical notes for the forwarding pipeline behind the trip board. These are the
 for scoping, not a final spec — confirm or revise them in the phase that builds each part (see
 [roadmap.md](./roadmap.md)).
 
-> **Changing in phase 2c.** Extraction moves from flights only to any kind of trip item, which changes
-> the extractors, data model, duplicate matching and pre-filter below. The target design and test
-> results are in [trip-page.md](./trip-page.md). This file describes what the deployed app does today;
-> `pnpm extract` already runs the new extractor.
+> How an email is read, what's stored and how duplicates are matched is in
+> [trip-page.md](./trip-page.md). This file covers how mail arrives, the job that reads it, cost and
+> privacy.
 
 ## Pipeline
 
@@ -23,12 +22,12 @@ member forwards → <name-slug>-<token>@celtivo.space
                                     in one transaction, return 200
   → extraction job (in the app)    woken by NOTIFY (and a 1-minute poll); claims the row
                                     1. read the raw message from R2, parse it
-                                    2. pre-filter: could any extractor's kind be in here?
-                                    3. schema.org JSON-LD → bookings (free, exact)
-                                    4. otherwise HTML → text, Claude with structured output
-                                    5. each extractor validates and saves its bookings;
-                                       a known booking reference matches, not duplicates
-  → Postgres (Drizzle)             bookings awaiting review → trip board
+                                    2. HTML → text, Claude with structured output
+                                    3. schema.org flight markup, where present, corrects the
+                                       flights Claude read
+                                    4. validate, then replace the email's items; one already on
+                                       the trip from another email isn't added again
+  → Postgres (Drizzle)             trip_items → timeline on the trip page
 ```
 
 - **A dedicated inbound domain, `celtivo.space`:** its own Cloudflare zone, used only for trip
@@ -103,31 +102,8 @@ extraction.
 
 ## Extract (phase 2b)
 
-Flights only for now; the pipeline is built so other kinds plug in. Code is in
+Built for flights in 2b, and for any kind of trip item since 2c. Code is in
 `src/features/extraction/`.
-
-**Extractors are the unit of modularity.** Each booking kind is one `Extractor`
-(`extraction/types.ts`) listed in `extraction/registry.ts`. An extractor supplies:
-
-- `mightContain(email)` — a cheap keyword check before any AI spend; errs towards yes
-- `fromSchemaOrg(nodes)` — bookings from JSON-LD markup (flights: `FlightReservation`)
-- `aiSchema` + `aiInstructions` — its part of the Claude request; the pipeline builds one
-  structured-output schema from every candidate extractor (a discriminated union on `kind`),
-  so one call extracts all kinds at once
-- `fromAi(output)` — strict validation and normalisation of what Claude returned (IATA codes,
-  real time zones, arrival after departure); bad items are dropped, not saved
-- `save(tx, context)` — writes the shared `bookings` row (+ `booking_travellers`) and the kind's
-  detail table (`flight_segments`)
-
-Adding hotels means a `stay` extractor, a `stays` table and a line in the registry; the
-pipeline, the job and the Claude call don't change.
-
-**Data model:** `bookings` holds what every kind shares (trip, kind, provider, booking
-reference, review status, source email, extraction path); each kind has a detail table.
-Duplicates are matched on `(trip, kind, reference)`: three people forwarding the same
-confirmation make one booking. Flight times are stored as the airport's wall-clock time + IANA
-zone (shown as written) and as an instant (for ordering). schema.org markup gives offsets but
-no zones, so those segments have a null zone.
 
 **The job** (`extraction/job.ts`) starts from `src/instrumentation.ts` when
 `ANTHROPIC_API_KEY` is set (and, in production, the R2 read credentials).
@@ -138,19 +114,22 @@ no zones, so those segments have a null zone.
 - Wake-up: the endpoint sends `NOTIFY inbound_email` in the insert's transaction, so extraction
   starts within moments; a poll every minute catches anything missed during deploys and runs
   due retries.
-- Outcomes: `extracted` (≥1 booking added or matched), `ignored` (nothing we handle), `failed`.
+- Outcomes: `extracted` (≥1 item added or matched), `ignored` (no confirmed plan), `failed`.
   Errors retry after 1, 5 and 30 minutes, then fail; refusals, bad requests and expired raw
-  mail fail at once. The error, extraction path, model and token counts are kept on the row.
-- Cost controls: the pre-filter, schema.org first, a cap of 50 Claude calls per trip per day
-  (`EXTRACTION_DAILY_AI_CAP`; over it, emails wait an hour), text capped at 100k characters.
-  Set a spend limit in the Anthropic Console too.
+  mail fail at once. The row keeps the error, any part seen but not read (`missing_parts`, shown as
+  "Needs a look"), and the model and tokens of the last successful read.
+- Cost controls: a cap of 50 Claude calls per trip per day, counting retries, re-reads and failures
+  (`EXTRACTION_DAILY_AI_CAP`; over it, emails wait an hour), and text capped at 100k characters.
+  Set a spend limit in the Anthropic Console too. Every call is logged in `ai_calls`.
+- Reading again: `pnpm inbound:reread <email-id>` puts a stored email back in the queue, and the new
+  reading replaces its items. It only works while the raw email exists (30 days).
 
 **Model:** `claude-haiku-5-5` by default (`EXTRACTION_MODEL` to change), at effort `medium`.
-Chosen for cost before accuracy has been measured on real emails. `pnpm extract` now runs the general
-extractor that replaces this one: check it there, and switch if times or legs come out wrong.
+Chosen for cost before accuracy has been measured on real emails, which is still to do. `pnpm extract`
+runs the same extractor on files: check it there, and switch if times or legs come out wrong.
 
 **Not yet:** sender verification (needs accounts, phase 1), PDF attachments, reschedules and
-cancellations updating a booking (phase 4), other kinds.
+cancellations updating a booking (phase 4).
 
 ## Data model sketch
 
@@ -161,25 +140,23 @@ To be refined in phase 1/2:
 - `users` / `user_emails` — verified addresses (these decide who may forward)
 - `inbound_emails` — trip, sender, message-id, content hash, storage key, status, token usage
   (first version in [Receive and store](#receive-and-store-phase-2a))
-- `bookings` — trip, kind (flight / stay / train / event / car / other), provider, booking
-  reference (sensitive), status (pending review / confirmed / cancelled), source email, plus a
-  detail table per kind (built: `flight_segments`); still to come: amount (integer minor units
-  - currency), payer member
-- `booking_travellers` — booking ↔ member, with the name as written on the booking (built
-  without the member link, which comes with phase 3)
+- `trip_items` and `flight_segments` — built, see
+  [Storing trip items](./trip-page.md#storing-trip-items); still to come: payer member
+- `trip_item_people` — item ↔ member, with the name as written on the booking (built without the
+  member link, which comes with phase 3)
+- `ai_calls` — built: one row per Claude call, with its tokens and cost
 - `documents` — attachments worth keeping (e-tickets, boarding passes), linked to a booking
 
 ## Extraction
 
-1. **Filter before anything costs money:** each extractor's keyword check (built). Known
-   booking senders and attachments could tighten it later.
+1. **No filter before Claude.** A keyword check can't spot an unusual booking, and reading an email
+   costs about 0.1¢.
 2. **Dedupe:** message-id on arrival (built), booking reference after extraction (built). A
    content hash before extraction would save the second Claude call when three people forward
    the same email; forwarded copies differ byte-for-byte, so it has to hash the extracted text.
-3. **schema.org first:** many airline, hotel and ticketing emails embed `FlightReservation`,
-   `LodgingReservation`, `EventReservation` markup (what Gmail uses for trip cards). Free and
-   exact.
-4. **Claude fallback:** send cleaned text (and PDF attachments when needed) with a Zod-derived
+3. **schema.org for flights:** many airline emails embed `FlightReservation` markup (what Gmail uses
+   for trip cards). It's exact, so it wins over Claude for the flights it describes.
+4. **Claude for everything:** send cleaned text (and PDF attachments when needed) with a Zod-derived
    structured-output schema. The response can be "not a booking".
 5. **Escalate only on failure:** if the result fails validation (no dates, unparseable times),
    retry that one email on a stronger model.
@@ -207,8 +184,7 @@ Estimates at October 2026 prices (re-check before relying on them), assuming ~5k
 | Opus 5.5   | $4 / $20                     | ~$50             | ~$1                   |
 
 The model is chosen on **accuracy** measured in phase 0, not price. The levers that matter more
-than model choice: stripping HTML (raw emails are 30–50k tokens; text is 3–5k), the schema.org
-path, filtering, and dedupe. The Batch API (50% off) doesn't fit, because a forwarded email
+than model choice: stripping HTML (raw emails are 30–50k tokens; text is 3–5k) and dedupe. The Batch API (50% off) doesn't fit, because a forwarded email
 should appear within a minute.
 
 The real cost risk is abuse or a reprocessing bug, not normal use:
@@ -216,7 +192,7 @@ The real cost risk is abuse or a reprocessing bug, not normal use:
 - process only senders who are verified members (others go to an approval queue)
 - cap AI extractions per trip per day (e.g. 50)
 - set spend limits and alerts in the Anthropic Console
-- log token usage per inbound email so cost per trip is visible
+- log every call's tokens and cost, and show the total on the trip page (built)
 
 ## Privacy and security
 

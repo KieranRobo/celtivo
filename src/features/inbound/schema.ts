@@ -21,8 +21,8 @@ export type InboundNotice = z.infer<typeof inboundNoticeSchema>;
  * Where an email is in extraction. The extraction job claims "received" rows (see
  * features/extraction/job.ts):
  * - extracting: claimed by the job; `lockedUntil` lets another run take over if it dies
- * - extracted: at least one booking was saved (or matched one already on the trip)
- * - ignored: not a booking we handle
+ * - extracted: at least one item was saved (or matched one already on the trip)
+ * - ignored: no confirmed plan in it
  * - failed: gave up after repeated errors; `error` says why
  */
 export const inboundEmailStatusValues = [
@@ -40,10 +40,13 @@ export const NOTIFY_CHANNEL = "inbound_email";
 /** An email as the trip dashboard lists it. */
 export type InboundEmail = {
   id: string;
+  /** With anything that is, or looks like, a booking reference hidden. */
   subject?: string;
   fromName?: string;
   fromAddress: string;
   /** ISO timestamp. */
   receivedAt: string;
   status: InboundEmailStatus;
+  /** Part of a booking in it was seen but couldn't be read. */
+  isIncomplete: boolean;
 };

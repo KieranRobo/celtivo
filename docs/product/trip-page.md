@@ -1,9 +1,8 @@
 # The AI-composed trip page — design
 
-_Proposed 2026-12-23. The extraction half is built and runs in `pnpm extract` only
-(`src/features/extraction/items/`); nothing is stored and the page isn't built. Where it differs from
-[email-ingestion.md](./email-ingestion.md), that file describes today's code and this one the
-target._
+_Proposed 2026-12-23. Built for emails: extraction, storage, duplicate matching and a plain timeline
+(`src/features/extraction/items/`, `src/features/trip-items/`). Not built: screenshots and pasted text in
+the app, editing, and the composed page. It has not been tried on real bookings._
 
 ## Summary
 
@@ -48,7 +47,7 @@ A table per booking kind drops anything we didn't predict. A pile of free text c
 itinerary, spot a duplicate or say who has no return flight. So each item has a strict core and an
 open-ended remainder.
 
-`trip_items` is today's `bookings` table, renamed and widened:
+`trip_items` replaces the first version's `bookings` table:
 
 | Column                                | Purpose                                                                             |
 | ------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -61,29 +60,54 @@ open-ended remainder.
 | `details`                             | JSONB list of `{ label, value }`: everything else worth showing                     |
 | `reference`, `private_details`        | Booking reference; door codes, wifi passwords and PINs. Never sent to the page step |
 | `provider`, `status`, `issues`        | As now, plus what our validation found wrong                                        |
-| `source_email_id`, `source_upload_id` | Where the item came from: one or the other                                          |
+| `price_minor`, `price_currency`       | What the booking cost, in pence or cents. Private: for expense splitting later      |
+| `source_email_id`, `source_upload_id` | Where the item came from: one or the other. The second comes with uploads           |
 | `extraction_path`                     | As now                                                                              |
 
 - **Flights** keep `flight_segments`, because legs, airports and two time zones per leg need real
   columns. Nothing else gets its own table until a feature needs one.
-- **People** stay in their own table (`booking_travellers`, renamed `trip_item_people`).
+  Every column can be empty except the leg's position, because an email may not give a flight number,
+  airport or time. The item's own start and end are copied from its first and last leg.
+- **People** have their own table, `trip_item_people`.
 - **`details` is a list of pairs, not a free-form object,** because structured outputs can't return
   keys that aren't in the schema. Code must not depend on a particular label. If a feature needs one,
   promote it to a column.
 
+### Starting from an empty database
+
+Storage was built with one new first migration, `0000_create_tables.sql`, instead of a migration from
+`bookings`: we chose on 2026-12-23 to start afresh, and to keep no trips, flights or emails.
+
+- **Empty the database before deploying.** On one that still has the old tables, the migration fails,
+  nothing in it changes, and the app refuses to start.
+- **Going back to the version before needs an empty database too,** or a backup restored. The old version
+  starts on the new tables but every trip page fails, because it looks for `bookings`.
+- **Old trip links and addresses stop working.** Mail sent to an old address bounces.
+
 ### Duplicates
 
-Today's unique key is `(trip, kind, reference)`. It breaks once `kind` is free text ("car hire" and
-"car rental"), and swapping in `category` isn't enough: a two-hotel package has two stays under one
-reference, and the second would be thrown away. Instead:
+A unique key can't do this. `kind` is free text ("car hire" and "car rental"), and a two-hotel package
+has two stays under one reference, so the second would be thrown away. Instead:
 
 1. Reprocessing an email replaces the items that came from that email, unless someone has edited them.
+   (Editing isn't built, so today it replaces them all.)
 2. An item from another email matches an existing one with the same reference and category. If several
-   match, compare start date and title.
+   match, compare start date and title. A match adds nothing: the first copy stays as it was. If both
+   have dates and none agree, it isn't a match. The item is added, and both are marked "check this", so
+   a return ticket sent separately or a changed booking isn't lost.
 3. With no reference, the same category and start is flagged as a possible duplicate, never merged
-   automatically. This will be common with screenshots.
+   automatically. This will be common with screenshots. It's worked out when the page is shown, so the
+   flag goes when the other item does.
 4. References read from an image are compared with look-alikes treated as equal (O and 0, I and 1). A
    match is offered to the uploader, not merged silently.
+
+### What reading costs
+
+Each Claude call is a row in `ai_calls`: trip, email, purpose, model, tokens, and the cost at that day's
+price (`features/extraction/cost.ts`). It's written as soon as the answer arrives, before it's checked, so
+retries, re-reads and unusable answers all count. The trip page shows the total to everyone for now, in
+`features/ai-usage/components/ai-cost-line.tsx`. A model with no known price has no cost, and the line
+then says the total is incomplete.
 
 ## Reading an email
 
@@ -96,20 +120,22 @@ The schema and prompt are in the [appendix](#appendix-schemas-and-prompts). Five
   generic transport, which lost its legs.
 - **Each direction of a train, ferry or transfer is its own item,** so the return shows on the right
   day. Flights keep both directions in one booking, with a row per leg.
-- **Anything can be null.** Today the flight schema demands a flight number, which pushes the model
-  to make one up when the airline hasn't confirmed it.
-- **Failed checks don't delete data.** Today a booking that fails validation disappears, and the email
-  can be marked `ignored`. Instead we blank the bad field, keep the item and record the issue.
+- **Anything can be null.** Demanding a flight number pushes the model to make one up when the airline
+  hasn't confirmed it.
+- **Failed checks don't delete data.** We blank the bad field, keep the item and record the issue.
 
-Our code also searches the shared text for the reference and private values and hides any it finds.
-The prompt forbids them, but Haiku still slipped twice.
+Our code also searches the shared text for the reference, private values and price, and hides any it
+finds. The prompt forbids them, but Haiku still slips now and then. Email subjects often hold a
+reference, so the email list hides those too, along with anything that looks like one.
 
 **Two hard limits to know about.** Haiku 5.5 accepts at most
 [16 nullable or union fields](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models)
 per request, and the API also refuses a schema whose compiled form is too large, which can only be
 found out by sending it. The first live call failed on this: the prototype had 17 nullable fields, not
 the 14 we had counted. Provider, airline and location are now plain strings, empty when unknown,
-which leaves 13. A strict schema per booking kind would soon stop working, which is another reason to
+which leaves 13. Adding the price hit the second limit: `{ amount, currency }` on each entry was refused,
+and so was a separate list of prices. One string per entry ("312.40 GBP") was accepted, and our code
+parses it. A strict schema per booking kind would soon stop working, which is another reason to
 have one general item. The SDK's `zodOutputFormat` also moves enums into descriptions, so the API
 doesn't enforce them; we send the JSON schema ourselves.
 
@@ -146,6 +172,7 @@ came back from Haiku as (some details trimmed):
     { "label": "Free cancellation until", "value": "8 June 2027 23:59 CEST" }
   ],
   "privateDetails": [{ "label": "Booking PIN", "value": "7714" }],
+  "price": "384.00 EUR",
   "summary": "Hotel Sol Malaga is confirmed for 3 nights, check-in Friday 11 June 2027 and check-out Monday 14 June 2027, for two adults in a twin room with breakfast. Free cancellation applies until 8 June 2027."
 }
 ```
@@ -371,6 +398,23 @@ above, plus three pasted texts (the same chat, a return ferry, and small talk wi
   needs its year worked out. These rules were tuned on the same made-up emails they were checked on,
   so real bookings are the real test.
 
+### With prices, end to end
+
+Run on 2026-12-23 after adding the price to the schema and prompt, three runs per case:
+
+| Source           | Checks passed | Tokens in / out | Cost  | Time   |
+| ---------------- | ------------- | --------------- | ----- | ------ |
+| 9 emails         | 122 of 123    | 4.0k / 1.1k     | 0.09¢ | 1–10 s |
+| 11 image uploads | 138 of 147    | 7.6k / 1.0k     | 0.13¢ | 1–14 s |
+| 3 pasted texts   | 36 of 36      | 3.9k / 1.3k     | 0.10¢ | 1–8 s  |
+
+- **Eight of the ten misses are the look-alike reference,** as before.
+- **The other two are worth watching.** One package run left the shared reference off an entry, and one
+  chat screenshot lost its gate code. Both had been seen in earlier versions, and three runs can't say
+  whether the longer prompt made them more likely.
+- **The nine emails, and one with flight markup, were also sent through the app** on an empty database.
+  All were read and shown, and no reference, private value or price was in the page's HTML.
+
 ### Cost and speed
 
 From the prototype runs, at $0.10 / $0.50 per million input / output tokens, with no caching:
@@ -398,7 +442,7 @@ so the page should show the new item straight away in a plain card while the pla
 - **The page plan on the live API.** It and the other prototype runs above went through the Claude Code
   CLI, which checks the schema after the fact. The extraction schema passed there and was then refused
   by the API, so send the page plan's schema to the API before building on it.
-- **Database, UI, uploads and duplicates.** Those parts are design only.
+- **Uploads.** Those are design only.
 - **Taste.** The checks show plans are valid, not that people like the page. That needs a real group.
 
 ## Privacy
@@ -423,8 +467,7 @@ so the page should show the new item straight away in a plain card while the pla
 
 ## Open questions for review
 
-1. **Should prices be extracted now?** Expense splitting needs them, and raw emails are deleted after
-   30 days, so amounts we skip can't be recovered later. Recommendation: yes, as a private field.
+1. ~~Should prices be extracted now?~~ Yes, as a private field (built).
 2. **Who sees door codes?** Recommendation: everyone who has joined the trip, but behind a tap.
 3. **Is a review step still needed** for emails? Recommendation: show items immediately, marked "check
    this" only when validation found an issue. Uploads always ask the uploader first.
@@ -468,6 +511,7 @@ const extraction = z.object({
         }),
       ),
       details: z.array(pair),
+      price: z.string(), // "312.40 GBP", "" when unknown
     }),
   ),
   items: z.array(
@@ -485,6 +529,7 @@ const extraction = z.object({
       people: z.array(z.string()),
       details: z.array(pair),
       privateDetails: z.array(pair),
+      price: z.string(), // "312.40 GBP", "" when unknown
       summary: z.string(),
     }),
   ),
@@ -512,7 +557,9 @@ three lists empty when the email holds no confirmed plan, such as an offer or a 
 - Copy times exactly as printed; never convert time zones. Use the sent date to settle a missing year,
   and nothing more: a day with no date, such as the Saturday you arrive, is null.
 - Use null when the email doesn't say. Never guess.
-- Put useful facts with no field of their own in details. Leave out prices, marketing and legal text.
+- Put useful facts with no field of their own in details. Leave out marketing and legal text.
+- What the booking costs goes only in price, never in title, details or summary. When one total covers
+  several entries, give it on the first and leave the rest empty.
 - Booking references go only in reference. When one reference covers several entries, such as a
   package, repeat it on each. Door codes, passwords and PINs go only in privateDetails. The whole group
   reads title, details and summary, so never repeat those values there. A code for somewhere that has

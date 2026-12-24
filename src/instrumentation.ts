@@ -8,7 +8,7 @@ export async function register() {
   const { runMigrations } = await import("./db/migrate");
   await runMigrations();
 
-  // Reads forwarded emails into bookings in the background (features/extraction/job.ts).
+  // Reads forwarded emails into trip items in the background (features/extraction/job.ts).
   if (process.env.EXTRACTION_JOB !== "off") {
     const { startExtractionJob } = await import("./features/extraction/job");
     startExtractionJob();

@@ -14,9 +14,11 @@ const STATUS_LABELS: Record<InboundEmailStatus, string> = {
   received: "Reading…",
   extracting: "Reading…",
   extracted: "Added",
-  ignored: "No booking found",
+  ignored: "No plans found",
   failed: "Couldn't read",
 };
+
+const isRead = (status: InboundEmailStatus) => status === "extracted" || status === "ignored";
 
 /** Emails forwarded to the trip, newest first, with what extraction made of each. */
 export function InboundEmailList({ emails }: { emails: InboundEmail[] }) {
@@ -49,8 +51,10 @@ export function InboundEmailList({ emails }: { emails: InboundEmail[] }) {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-3">
-                <Tag tone={email.status === "extracted" ? "soft" : "subtle"}>
-                  {STATUS_LABELS[email.status]}
+                <Tag tone={email.status === "extracted" && !email.isIncomplete ? "soft" : "subtle"}>
+                  {email.isIncomplete && isRead(email.status)
+                    ? "Needs a look"
+                    : STATUS_LABELS[email.status]}
                 </Tag>
                 <time dateTime={email.receivedAt} className="text-xs text-neutral-600 tabular-nums">
                   {receivedTime.format(new Date(email.receivedAt))}

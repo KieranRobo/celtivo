@@ -24,6 +24,7 @@ pnpm dev          # http://localhost:3000 — applies pending migrations on star
 | `pnpm db:migrate`     | Apply pending migrations to `DATABASE_URL`           |
 | `pnpm db:studio`      | Browse the database in Drizzle Studio                |
 | `pnpm inbound:send`   | Run an `.eml` through the inbound pipeline locally   |
+| `pnpm inbound:reread` | Read a stored email again, replacing its items       |
 | `pnpm inbound:deploy` | Deploy the inbound Email Worker to Cloudflare        |
 | `pnpm extract`        | Read trip items from emails and images (no database) |
 
@@ -94,15 +95,30 @@ streams its logs.
 
 ## Booking extraction
 
-A job inside the app reads each forwarded email and saves the bookings in it (flights so far)
-as "pending review". It starts with the server when `ANTHROPIC_API_KEY` is set; the endpoint
-wakes it through Postgres `NOTIFY`, and it also polls every minute. Design and the
-add-a-booking-kind guide: [email-ingestion.md](./docs/product/email-ingestion.md#extract-phase-2b).
+A job inside the app reads each forwarded email with Claude and saves every plan in it, of any kind,
+to the trip's timeline. It starts with the server when `ANTHROPIC_API_KEY` is set; the endpoint
+wakes it through Postgres `NOTIFY`, and it also polls every minute. Design:
+[trip-page.md](./docs/product/trip-page.md) for what's read and stored,
+[email-ingestion.md](./docs/product/email-ingestion.md#extract-phase-2b) for the job.
 
 **Locally** it reads raw mail from `.inbound/` (where `pnpm inbound:send` writes).
 
-`pnpm extract` tries the extractor that will replace it, which reads any kind of trip item from
-emails, screenshots and text files ([design](./docs/product/trip-page.md)). It uses no database, and
+To read a stored email again, for example after changing the prompt, use its `inbound_emails` id. The
+running app does the reading, and the new items replace the old ones. Each reading adds to the trip's AI
+cost. Raw emails are deleted after 30 days and can't be read again after that.
+
+```bash
+pnpm inbound:reread 10c6d94c-b550-4975-82b1-fbd9562db4d5
+```
+
+The production image has no `pnpm`, so there run this SQL instead; the job picks it up within a minute:
+
+```sql
+update inbound_emails set status = 'received', attempts = 0, retry_at = null, locked_until = null, error = null
+where id = '<email-id>' and status in ('extracted', 'ignored', 'failed');
+```
+
+`pnpm extract` runs the same extractor on emails, screenshots and text files. It uses no database, and
 prints what each file yields, anything to check, and the cost:
 
 ```bash
@@ -122,8 +138,9 @@ EXTRACTION_MODEL=claude-sonnet-5-5 pnpm extract fixtures/emails/ba.eml   # compa
    bucket is in the EU jurisdiction; the account ID is on the R2 overview page).
 
 Optional: `EXTRACTION_MODEL` (default `claude-haiku-5-5`), `EXTRACTION_DAILY_AI_CAP` (default
-50 Claude calls per trip per day), `EXTRACTION_JOB=off`. Each email's outcome, error and token
-counts are on its `inbound_emails` row; the server log has a line per email.
+50 Claude calls per trip per day), `EXTRACTION_JOB=off`. Each email's outcome and error are on its
+`inbound_emails` row, every Claude call and its cost is in `ai_calls`, and the server log has a line per
+email.
 
 ## Stack
 

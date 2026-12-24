@@ -1,0 +1,67 @@
+// The vocabulary of a trip item, shared by the database, the extractor and the dashboard. The
+// design is in docs/product/trip-page.md.
+
+/** Everything that isn't a flight, which has legs and a shape of its own. */
+export const generalItemCategories = ["stay", "transport", "food", "activity", "other"] as const;
+export const tripItemCategories = ["flight", ...generalItemCategories] as const;
+export type TripItemCategory = (typeof tripItemCategories)[number];
+
+/** Items start as "pending_review" until someone in the group can confirm them (phase 3). */
+export const tripItemStatusValues = ["pending_review", "confirmed", "cancelled"] as const;
+export type TripItemStatus = (typeof tripItemStatusValues)[number];
+
+/** How an item was read from its email. */
+export const extractionPathValues = ["schema_org", "ai"] as const;
+export type ExtractionPath = (typeof extractionPathValues)[number];
+
+export type Detail = { label: string; value: string };
+
+/** Money as integer minor units (pence, cents) with its ISO currency. */
+export type Price = { minor: number; currency: string };
+
+export type LegEnd = {
+  /** IATA code, e.g. "LHR". */
+  airport: string | null;
+  /** As printed: "2027-02-06T07:15", or "2027-02-06" when no time was given. */
+  localTime: string | null;
+  /** IANA zone, e.g. "Europe/London". */
+  timeZone: string | null;
+  /** The instant, for sorting; null without both a time and a zone. */
+  at: string | null;
+};
+
+export type FlightLeg = {
+  airline: string | null;
+  flightNumber: string | null;
+  departure: LegEnd;
+  arrival: LegEnd;
+};
+
+/**
+ * An item as the trip dashboard shows it to the whole group. References, private details and
+ * prices are deliberately not here, so a component can't show them by mistake.
+ */
+export type SharedTripItem = {
+  id: string;
+  category: TripItemCategory;
+  kind: string;
+  title: string;
+  summary: string | null;
+  provider: string | null;
+  location: string | null;
+  /** As printed, like `LegEnd.localTime`. */
+  startsLocal: string | null;
+  endsLocal: string | null;
+  timeZone: string | null;
+  /** Only when it ends in another zone, like a ferry to Morocco. */
+  endTimeZone: string | null;
+  startsAt: string | null;
+  people: string[];
+  details: Detail[];
+  /** Only flights have legs. */
+  legs: FlightLeg[];
+  /** Our checks found something wrong, or it may be a duplicate. */
+  needsCheck: boolean;
+  /** Set when it may be a duplicate: says why, in words the group can read. */
+  duplicateNote: string | null;
+};
