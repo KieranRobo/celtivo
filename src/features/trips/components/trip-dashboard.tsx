@@ -1,7 +1,9 @@
-import { TripFlights } from "@/features/bookings/components/trip-flights";
-import type { TripBooking } from "@/features/bookings/schema";
+import { AiCostLine } from "@/features/ai-usage/components/ai-cost-line";
+import type { AiSpend } from "@/features/ai-usage/schema";
 import { InboundEmailList } from "@/features/inbound/components/inbound-email-list";
 import type { InboundEmail } from "@/features/inbound/schema";
+import { TripTimeline } from "@/features/trip-items/components/trip-timeline";
+import type { SharedTripItem } from "@/features/trip-items/schema";
 import { cn } from "@/lib/utils";
 
 import { GROUP_SIZES, type Trip } from "../schema";
@@ -17,12 +19,14 @@ const createdDate = new Intl.DateTimeFormat("en-GB", {
 /** The trip's home: what the organiser told us, and what's been forwarded to it. */
 export function TripDashboard({
   trip,
-  bookings,
+  items,
   emails,
+  aiSpend,
 }: {
   trip: Trip;
-  bookings: TripBooking[];
+  items: SharedTripItem[];
   emails: InboundEmail[];
+  aiSpend: AiSpend;
 }) {
   const groupSize = GROUP_SIZES.find((size) => size.value === trip.groupSize)?.label;
   const details = [
@@ -32,7 +36,7 @@ export function TripDashboard({
   ];
 
   return (
-    <div className="grid lg:grid-cols-[1fr_minmax(320px,420px)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
       <section className="px-[clamp(28px,4vw,56px)] pt-11 pb-12">
         <p className="m-0 mb-2.5 text-xs text-neutral-600 tabular-nums">
           Created {createdDate.format(new Date(trip.createdAt))}
@@ -57,8 +61,9 @@ export function TripDashboard({
           ))}
         </dl>
 
-        <TripFlights bookings={bookings} />
+        <TripTimeline items={items} />
         <InboundEmailList emails={emails} />
+        <AiCostLine spend={aiSpend} />
       </section>
 
       <aside className="bg-section bg-[radial-gradient(600px_300px_at_90%_-10%,var(--color-section-glow),transparent_66%)] px-[clamp(24px,3vw,40px)] pt-11 pb-12">
@@ -92,7 +97,7 @@ export function TripDashboardSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading trip"
-      className="grid lg:grid-cols-[1fr_minmax(320px,420px)]"
+      className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]"
     >
       <div className="px-[clamp(28px,4vw,56px)] pt-11 pb-12">
         <div className="mb-3.5 h-3 w-28 animate-pulse rounded-sm bg-neutral-200" />

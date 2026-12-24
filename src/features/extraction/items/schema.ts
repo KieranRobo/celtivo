@@ -1,19 +1,23 @@
 import { z } from "zod";
 
-import type { ExtractionPath } from "@/features/bookings/schema";
+import {
+  generalItemCategories,
+  tripItemCategories,
+  type Detail,
+  type ExtractionPath,
+  type FlightLeg,
+  type Price,
+} from "@/features/trip-items/schema";
 
 // What Claude returns for any kind of trip item, and what we keep after checking it. The
 // design and its test results are in docs/product/trip-page.md.
 //
 // The live API allows at most 16 nullable fields per request on Haiku 5.5 and also limits the
 // compiled size, so a schema can pass the count and still be refused. This one uses 13. The
-// fields where a wrong guess does little harm (provider, airline, location) are plain strings,
-// empty when unknown. Prefer an entry in `details` to a new nullable field, and make one live
-// call with `pnpm extract` after any change here.
-
-export const itemCategories = ["stay", "transport", "food", "activity", "other"] as const;
-export const tripItemCategories = ["flight", ...itemCategories] as const;
-export type TripItemCategory = (typeof tripItemCategories)[number];
+// fields where a wrong guess does little harm (provider, airline, location) and the price are plain
+// strings, empty when unknown: a price split into amount and currency was refused for size. Prefer
+// an entry in `details` to a new nullable field, and make one live call with `pnpm extract` after
+// any change here.
 
 const LOCAL_TIME =
   "Local date and time exactly as printed, ISO 8601 without an offset: 2027-02-06T07:15. Date only (2027-02-06) when the email gives no time. Null when there is no date";
@@ -21,6 +25,12 @@ const LOCAL_TIME =
 const OR_EMPTY = "Empty string when it isn't given";
 
 const detail = z.object({ label: z.string(), value: z.string() });
+
+const price = z
+  .string()
+  .describe(
+    `Total cost of the booking: digits with a decimal point, then the ISO currency code, e.g. 1312.40 GBP. Not a deposit, an excess, a fee paid on the spot or a price per person. ${OR_EMPTY}`,
+  );
 
 const legEnd = z.object({
   airport: z.string().nullable().describe("IATA airport code, e.g. LHR"),
@@ -45,10 +55,11 @@ const flight = z.object({
       "Every flight leg in the booking, in travel order, including connections and returns",
     ),
   details: z.array(detail).describe("Other useful facts, e.g. baggage"),
+  price,
 });
 
 const item = z.object({
-  category: z.enum(itemCategories),
+  category: z.enum(generalItemCategories),
   kind: z
     .string()
     .describe("Short lower-case description of what this is, e.g. car rental, ski lesson, ferry"),
@@ -62,6 +73,7 @@ const item = z.object({
   people: z.array(z.string()).describe("People named on the booking, exactly as written"),
   details: z.array(detail).describe("Any other fact the group would find useful, one per entry"),
   privateDetails: z.array(detail).describe("Door and lockbox codes, wifi passwords, booking PINs"),
+  price,
   summary: z.string().describe("One or two plain sentences for the group"),
   endTimeZone: z
     .string()
@@ -110,44 +122,28 @@ export type RawFlight = Omit<RawExtraction["flights"][number], "segments"> & {
   path?: ExtractionPath;
 };
 
-export type Detail = z.infer<typeof detail>;
-
 type TripItemBase = {
   provider: string | null;
   /** Private, like `privateDetails`: hidden wherever it turns up in text the group reads. */
   reference: string | null;
   people: string[];
   details: Detail[];
+  /** Private too: kept for splitting expenses later. */
+  price: Price | null;
   path: ExtractionPath;
   /** What our checks found wrong. The bad field is blanked and the item kept. */
   issues: string[];
 };
 
-export type LegEnd = {
-  airport: string | null;
-  /** As printed: "2027-02-06T07:15", or "2027-02-06" when no time was given. */
-  localTime: string | null;
-  timeZone: string | null;
-  /** The instant, for sorting; null without both a time and a zone. */
-  at: string | null;
-};
-
-export type FlightLeg = {
-  airline: string | null;
-  flightNumber: string | null;
-  departure: LegEnd;
-  arrival: LegEnd;
-};
-
 export type FlightItem = TripItemBase & { category: "flight"; segments: FlightLeg[] };
 
 export type GeneralItem = TripItemBase & {
-  category: (typeof itemCategories)[number];
+  category: (typeof generalItemCategories)[number];
   kind: string;
   title: string;
   summary: string;
   location: string | null;
-  /** As printed, like `LegEnd.localTime`. */
+  /** As printed, like a leg's `localTime`. */
   startsLocal: string | null;
   endsLocal: string | null;
   timeZone: string | null;

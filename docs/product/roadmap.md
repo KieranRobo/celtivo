@@ -30,9 +30,12 @@ Status: ⬜ not started · 🟨 in progress · ✅ done
 
 The order that puts something usable in front of a real group soonest, one pull request each:
 
-1. **2c, extraction only.** 🟨 Built, and accurate on made-up bookings. Still to do: run it on real
-   ones. If accuracy is poor, fix that before going on.
-2. **2c, storage and a plain timeline.** Deploy. From here a real trip can use it.
+1. **2c, extraction only.** 🟨 Built, and accurate on made-up bookings. ⬜ Not done: running it on real
+   ones. We chose on 2026-12-23 to skip that for now and go on to step 2, so accuracy on real bookings
+   is still unknown.
+2. **2c, storage and a plain timeline.** 🟨 Built, not deployed. Deploying drops the flights stored so far
+   and keeps trips and emails (see [trip-page.md](./trip-page.md#moving-from-the-old-tables)). Once
+   deployed, a real trip can use it.
 3. **2d, screenshots and pasted text.**
 4. **3a, the composed page.** Tune it with what real trips have collected by then.
 
@@ -120,28 +123,30 @@ Split into four slices. 2a doesn't need phase 1's accounts, so it can be built f
 
 - ✅ Extraction job inside the app; `inbound_emails` is the queue, woken by NOTIFY from the
   endpoint, with a 1-minute poll as backstop.
-- ✅ Modular extractors (one per booking kind); flights first: schema.org, then Claude
-  (Haiku 5.5) with structured output; saved as "pending review" in `bookings` +
-  `flight_segments`.
+- ✅ Flights first: schema.org, then Claude (Haiku 5.5) with structured output. Replaced by the
+  general extractor in 2c.
 - ✅ Dedupe on message-id and booking reference; per-trip daily Claude cap; tokens logged per
   email.
 - ✅ Flights and each email's status on the trip dashboard.
 - ⬜ Sender rules: verified member addresses only, SPF/DKIM pass; others to an approval queue
   (needs phase 1 accounts).
-- ⬜ Measure Haiku's accuracy on real emails with `pnpm extract` (now part of 2c).
+- ⬜ Measure Haiku's accuracy on real emails with `pnpm extract` (now part of 2c, and skipped for now).
 
 **2c — Any trip item** 🟨 (see [trip-page.md](./trip-page.md))
 
 - ✅ First, without the database: the general extractor in `pnpm extract`, taking `.eml` files, images and
   text. The schema is confirmed on the live API, with
   [accuracy and cost](./trip-page.md#on-the-live-api) recorded for the made-up set.
-- ⬜ Run it on 20 or more real bookings of different kinds, and record accuracy and cost.
-- `bookings` becomes `trip_items`, with a migration that keeps existing flights; date-only times;
-  private details; new duplicate matching.
-- Every email goes to Claude. schema.org markup still wins for the flights it describes, but no longer
-  stops the rest of the email being read.
-- Failed checks keep the item and flag it, rather than dropping it.
-- The dashboard lists every kind of item in a plain timeline (later the page's fallback).
+- ⬜ Run it on 20 or more real bookings of different kinds, and record accuracy and cost. Skipped for
+  now by choice (2026-12-23), not done.
+- ✅ `trip_items` replaces `bookings`: date-only times, private details, booking prices (private) and new
+  duplicate matching. Old flights are dropped, not converted.
+- ✅ Every email goes to Claude. schema.org markup still wins for the flights it describes, but no longer
+  stops the rest of the email being read. The flight pipeline is gone.
+- ✅ Failed checks keep the item and flag it, rather than dropping it.
+- ✅ The dashboard lists every kind of item in a plain timeline (later the page's fallback).
+- ✅ Every Claude call is logged in `ai_calls`, and the trip page shows the total to everyone for now.
+- ✅ `pnpm inbound:reread <email-id>` reads a stored email again.
 - Done when: a hotel, a car, a restaurant, a package and something unusual, all from real emails, show
   correctly on the dashboard, and no booking reference or door code appears in shared text.
 
@@ -161,8 +166,7 @@ Split into four slices. 2a doesn't need phase 1's accounts, so it can be built f
 **Done when:** forwarding a real booking email from a member's address produces a correct
 pending booking within a minute on production, and duplicates and unknown senders are handled.
 
-**Open questions:** is Haiku 5.5 accurate enough on real emails? Do we store prices now, for expense
-splitting later?
+**Open questions:** is Haiku 5.5 accurate enough on real emails?
 
 ---
 
@@ -185,7 +189,7 @@ splitting later?
 - Review step: "check this" cards for pending bookings, every field editable, confirm or discard.
 - **Who arrives when**, and **who's missing** ("6 of 9 flights added") with a nudge (email; WhatsApp
   share link).
-- Map booking travellers to members (fuzzy name match + confirm).
+- Map the people on items to members (fuzzy name match + confirm).
 - "How to forward" help: copy address, add as contact, short instructions per mail app.
 - Privacy defaults: booking references hidden; raw emails never shown.
 - Documents attached to bookings (e-tickets) viewable by the travellers on them.

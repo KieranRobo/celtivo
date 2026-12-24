@@ -132,27 +132,32 @@ separate project.
 
 ## Decision log
 
-| Date       | Decision                                                      | Why                                                                              |
-| ---------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 2026-10-29 | Email-forwarding trip board is the first feature              | Unique standalone value; builds the data expenses need; avoids a Splitwise fight |
-| 2026-10-29 | Expense splitting follows, fed by ingested bookings           | Pairs with the board ("split this?") instead of competing on its own             |
-| 2026-10-29 | Extraction: schema.org markup first, Claude as fallback       | Free and exact where present; AI handles the long tail                           |
-| 2026-10-29 | Record settlements, never move money                          | Holding or moving funds brings FCA / e-money regulation                          |
-| 2026-10-29 | Mobile via Capacitor wrapping the live site, not React Native | One codebase; web must stay complete for guests who never install anything       |
-| 2026-10-29 | Business logic in server modules exposed via Route Handlers   | Keeps Server Actions thin and leaves a native client possible without a rewrite  |
-| 2026-10-29 | Trip URLs are `/trip/<name-slug>-<5 random chars>`            | Readable, unique without a lookup, and not guessable from the trip name alone    |
-| 2026-10-29 | Inbound mail via Cloudflare Email Routing on `celtivo.space`  | Free and in our stack; a celtivo.com subdomain would take over celtivo.com's MX  |
-| 2026-10-29 | Trip address is `<name-slug>-<token>@celtivo.space`           | Catch-all routes any address; only the token is looked up, so renames are safe   |
-| 2026-10-29 | Raw emails go to R2, written by the Email Worker first        | Survives app downtime (Workers can't temp-fail); ~free; no new data processor    |
-| 2026-10-30 | Bookings: shared `bookings` table + a detail table per kind   | Board, review and dedupe work across kinds; each kind keeps its own shape        |
-| 2026-10-30 | Extraction job runs in the app; `inbound_emails` is its queue | No new service or dependency; NOTIFY wakes it, a poll backs it up                |
-| 2026-10-30 | Extractors are pluggable per booking kind; flights first      | New kinds plug in without touching the pipeline, job or Claude call              |
-| 2026-10-30 | Default extraction model: Claude Haiku 5.5                    | Cost first; to be checked against real emails with `pnpm extract`                |
-| 2026-12-23 | One table for any kind of trip item; only flights add detail  | Unusual items aren't lost; replaces the per-kind tables of 2026-10-30            |
-| 2026-12-23 | One general extractor beside flights; all email goes to AI    | A keyword filter can't spot the unexpected; ~0.1¢ an email                       |
-| 2026-12-23 | AI arranges the page from ready-made blocks, writes no HTML   | Facts stay exact and layout stable; ~0.1–0.4¢ an update                          |
-| 2026-12-23 | The page plan is saved; it regenerates on change, not on view | Cost follows emails, not traffic; the page works when AI is down                 |
-| 2026-12-23 | Predictable gaps (no return flight, who's missing) are code   | Haiku mentioned a planted one in only 1 of 10 test plans                         |
-| 2026-12-23 | Screenshots and pasted text are accepted alongside email      | Many plans never arrive by email; same extraction, ~0.15¢ a screenshot           |
-| 2026-12-23 | The uploader confirms what was read from an image             | Look-alike characters in references were misread in every test run               |
-| 2026-12-23 | Extraction schema: 13 nullable fields, sent as our own JSON   | The live API refused 17, and the SDK's Zod helper leaves enums unenforced        |
+| Date       | Decision                                                       | Why                                                                              |
+| ---------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 2026-10-29 | Email-forwarding trip board is the first feature               | Unique standalone value; builds the data expenses need; avoids a Splitwise fight |
+| 2026-10-29 | Expense splitting follows, fed by ingested bookings            | Pairs with the board ("split this?") instead of competing on its own             |
+| 2026-10-29 | Extraction: schema.org markup first, Claude as fallback        | Free and exact where present; AI handles the long tail                           |
+| 2026-10-29 | Record settlements, never move money                           | Holding or moving funds brings FCA / e-money regulation                          |
+| 2026-10-29 | Mobile via Capacitor wrapping the live site, not React Native  | One codebase; web must stay complete for guests who never install anything       |
+| 2026-10-29 | Business logic in server modules exposed via Route Handlers    | Keeps Server Actions thin and leaves a native client possible without a rewrite  |
+| 2026-10-29 | Trip URLs are `/trip/<name-slug>-<5 random chars>`             | Readable, unique without a lookup, and not guessable from the trip name alone    |
+| 2026-10-29 | Inbound mail via Cloudflare Email Routing on `celtivo.space`   | Free and in our stack; a celtivo.com subdomain would take over celtivo.com's MX  |
+| 2026-10-29 | Trip address is `<name-slug>-<token>@celtivo.space`            | Catch-all routes any address; only the token is looked up, so renames are safe   |
+| 2026-10-29 | Raw emails go to R2, written by the Email Worker first         | Survives app downtime (Workers can't temp-fail); ~free; no new data processor    |
+| 2026-10-30 | Bookings: shared `bookings` table + a detail table per kind    | Board, review and dedupe work across kinds; each kind keeps its own shape        |
+| 2026-10-30 | Extraction job runs in the app; `inbound_emails` is its queue  | No new service or dependency; NOTIFY wakes it, a poll backs it up                |
+| 2026-10-30 | Extractors are pluggable per booking kind; flights first       | New kinds plug in without touching the pipeline, job or Claude call              |
+| 2026-10-30 | Default extraction model: Claude Haiku 5.5                     | Cost first; to be checked against real emails with `pnpm extract`                |
+| 2026-12-23 | One table for any kind of trip item; only flights add detail   | Unusual items aren't lost; replaces the per-kind tables of 2026-10-30            |
+| 2026-12-23 | One general extractor beside flights; all email goes to AI     | A keyword filter can't spot the unexpected; ~0.1¢ an email                       |
+| 2026-12-23 | AI arranges the page from ready-made blocks, writes no HTML    | Facts stay exact and layout stable; ~0.1–0.4¢ an update                          |
+| 2026-12-23 | The page plan is saved; it regenerates on change, not on view  | Cost follows emails, not traffic; the page works when AI is down                 |
+| 2026-12-23 | Predictable gaps (no return flight, who's missing) are code    | Haiku mentioned a planted one in only 1 of 10 test plans                         |
+| 2026-12-23 | Screenshots and pasted text are accepted alongside email       | Many plans never arrive by email; same extraction, ~0.15¢ a screenshot           |
+| 2026-12-23 | The uploader confirms what was read from an image              | Look-alike characters in references were misread in every test run               |
+| 2026-12-23 | Extraction schema: 13 nullable fields, sent as our own JSON    | The live API refused 17, and the SDK's Zod helper leaves enums unenforced        |
+| 2026-12-23 | Skip the real-bookings accuracy test for now                   | Get storage and the timeline in front of a trip sooner; still to be done         |
+| 2026-12-23 | Drop old flights when `trip_items` arrives; keep trips, emails | Not worth converting; their emails can be read again                             |
+| 2026-12-23 | Same reference on different dates is added and flagged         | A return sent separately or a changed booking would otherwise vanish             |
+| 2026-12-23 | Store booking prices now, as a private field                   | Expense splitting needs them, and raw emails are deleted after 30 days           |
+| 2026-12-23 | Log every Claude call; show the trip's total to everyone       | Real costs are visible while testing; the line is easy to remove later           |

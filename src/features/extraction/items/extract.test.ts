@@ -32,6 +32,7 @@ const hotel: RawItem = {
   people: ["Sam Smith", " Sam Smith "],
   details: [{ label: "Breakfast", value: "Included" }],
   privateDetails: [{ label: "Booking PIN", value: "7714" }],
+  price: "384 EUR",
   summary: "Three nights at Hotel Sol.",
 };
 const flight: RawFlight = {
@@ -47,6 +48,7 @@ const flight: RawFlight = {
     },
   ],
   details: [],
+  price: "312.40 GBP",
 };
 
 const validItem = (changes: Partial<RawItem>) =>
@@ -149,6 +151,29 @@ describe("validateItems", () => {
     ]);
   });
 
+  it("keeps the price in minor units, and flags one it can't use without repeating it", () => {
+    expect(validItem({}).price).toEqual({ minor: 38400, currency: "EUR" });
+    expect(validFlight({}).price).toEqual({ minor: 31240, currency: "GBP" });
+    expect(validItem({ price: "£1,312.4" }).price).toEqual({ minor: 131240, currency: "GBP" });
+    expect(validItem({ price: "52000 JPY" }).price).toEqual({ minor: 52000, currency: "JPY" });
+    expect(validItem({ price: "" })).toMatchObject({ price: null, issues: [] });
+    for (const price of ["about 400 EUR", "400", "12.345 EUR", "384 XQX"]) {
+      expect(validItem({ price })).toMatchObject({ price: null, issues: ["price: can't use it"] });
+    }
+  });
+
+  it("keeps the price out of what the group reads, but not other sums", () => {
+    const item = validItem({
+      details: [
+        { label: "Total paid", value: "€192 each" },
+        { label: "Excess", value: "EUR 1,100" },
+      ],
+      summary: "Three nights for €384.00.",
+    });
+    expect(item.details).toEqual([{ label: "Excess", value: "EUR 1,100" }]);
+    expect(item.summary).toBe("Three nights for [hidden].");
+  });
+
   it("hides references and codes wherever the group would read them", () => {
     const [flown, stay, other] = validateItems(
       [{ ...flight, details: [{ label: "Check in with", value: "K7PQ2M" }] }],
@@ -198,6 +223,17 @@ describe("extractItems", () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(result.items).toHaveLength(1);
     expect(result.missing).toEqual(["transport: Coach transfer"]);
+  });
+
+  it("reports every call as it happens, even when a later one fails", async () => {
+    const onCall = vi.fn();
+    const read = vi.fn<ReadItems>(async (_source, _trip, report) => {
+      await report?.(usage);
+      if (onCall.mock.calls.length === 2) throw new Error("cut off");
+      return { output: answer({ parts, items: [hotel] }), usage };
+    });
+    await expect(extractItems({ type: "email", email }, { read, onCall })).rejects.toThrow();
+    expect(onCall.mock.calls).toEqual([[usage], [usage]]);
   });
 
   it("doesn't ask again over an extra item, or an email with nothing in it", async () => {

@@ -1,8 +1,10 @@
-import type { AiUsage } from "../ai";
+import { tripItemCategories } from "@/features/trip-items/schema";
+
+import type { AiUsage, OnAiCall } from "../ai";
 import type { ReadItems } from "./claude";
 import { applyFlightMarkup } from "./markup";
 import type { ExtractionSource, TripContext } from "./prompt";
-import { tripItemCategories, type RawExtraction, type TripItem } from "./schema";
+import type { RawExtraction, TripItem } from "./schema";
 import { validateItems } from "./validate";
 
 export type ItemExtraction = {
@@ -18,19 +20,18 @@ export type ItemExtraction = {
 
 /**
  * Reads any kind of trip item from an email, images or pasted text, without touching the
- * database. The app doesn't use this yet: its job still runs `extractBookings`, until there is
- * a table to put these in (phase 2c in docs/product/roadmap.md).
+ * database. `onCall` hears about each Claude call as it happens, even when this then throws.
  */
 export async function extractItems(
   source: ExtractionSource,
-  { read, trip }: { read: ReadItems; trip?: TripContext },
+  { read, trip, onCall }: { read: ReadItems; trip?: TripContext; onCall?: OnAiCall },
 ): Promise<ItemExtraction> {
-  let { output, usage } = await read(source, trip);
+  let { output, usage } = await read(source, trip, onCall);
   let missing = missingParts(output);
   let calls = 1;
 
   if (missing.length > 0) {
-    const retry = await read(source, trip);
+    const retry = await read(source, trip, onCall);
     calls++;
     usage = {
       model: usage.model,

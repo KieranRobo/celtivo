@@ -1,12 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-import { DEFAULT_MODEL, PermanentExtractionError, type AiUsage } from "../ai";
+import { DEFAULT_MODEL, PermanentExtractionError, type AiUsage, type OnAiCall } from "../ai";
 import { systemPrompt, userContent, type ExtractionSource, type TripContext } from "./prompt";
 import { extractionFormat, extractionSchema, type RawExtraction } from "./schema";
 
 export type ReadItems = (
   source: ExtractionSource,
   trip?: TripContext,
+  onCall?: OnAiCall,
 ) => Promise<{ output: RawExtraction; usage: AiUsage }>;
 
 /**
@@ -19,7 +20,7 @@ export function claudeItemReader(
 ): ReadItems {
   const format = extractionFormat();
 
-  return async (source, trip) => {
+  return async (source, trip, onCall) => {
     const response = await client.messages.create({
       model,
       max_tokens: 16_000,
@@ -27,6 +28,12 @@ export function claudeItemReader(
       system: systemPrompt(source.type),
       messages: [{ role: "user", content: userContent(source, trip) }],
     });
+    const usage: AiUsage = {
+      model,
+      inputTokens: response.usage.input_tokens,
+      outputTokens: response.usage.output_tokens,
+    };
+    await onCall?.(usage);
 
     // Only a finished answer is sure to match the schema, so check this before parsing.
     if (response.stop_reason === "refusal") {
@@ -39,13 +46,6 @@ export function claudeItemReader(
     }
 
     const text = response.content.flatMap((block) => (block.type === "text" ? block.text : []));
-    return {
-      output: extractionSchema.parse(JSON.parse(text.join(""))),
-      usage: {
-        model,
-        inputTokens: response.usage.input_tokens,
-        outputTokens: response.usage.output_tokens,
-      },
-    };
+    return { output: extractionSchema.parse(JSON.parse(text.join(""))), usage };
   };
 }

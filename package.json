@@ -18,6 +18,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "inbound:send": "node scripts/inbound-send.ts",
+    "inbound:reread": "tsx scripts/inbound-reread.mts",
     "inbound:deploy": "wrangler deploy -c workers/inbound-email/wrangler.jsonc",
     "extract": "tsx scripts/extract-booking.mts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test:run"

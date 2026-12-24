@@ -1,13 +1,26 @@
 import { sql } from "drizzle-orm";
-import { index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 // Relative imports: drizzle-kit loads this file outside Next and doesn't resolve "@/".
-import {
-  bookingKindValues,
-  bookingStatusValues,
-  extractionPathValues,
-} from "../features/bookings/schema";
+import { aiCallPurposeValues } from "../features/ai-usage/schema";
 import { inboundEmailStatusValues } from "../features/inbound/schema";
+import {
+  extractionPathValues,
+  tripItemCategories,
+  tripItemStatusValues,
+  type Detail,
+} from "../features/trip-items/schema";
 import { groupSizeValues } from "../features/trips/schema";
 
 // Columns are camelCase here and snake_case in Postgres (see `casing` in
@@ -58,10 +71,13 @@ export const inboundEmails = pgTable(
     lockedUntil: timestamptz(),
     processedAt: timestamptz(),
     extractionPath: text({ enum: extractionPathValues }),
+    // The latest read only. Every call ever made, and what it cost, is in ai_calls.
     model: text(),
     inputTokens: integer(),
     outputTokens: integer(),
     error: text(),
+    // Plans Claude listed but never filled in: someone should look at the email.
+    missingParts: jsonb().$type<string[]>().notNull().default([]),
   },
   (table) => [
     // The same message delivered twice (e.g. a Worker retry) is stored once.
@@ -74,70 +90,114 @@ export const inboundEmails = pgTable(
   ],
 );
 
-// Every kind of booking shares this row; the kind's details live in its own table
-// (flight_segments for flights). The board, review step and dedupe work across kinds.
-export const bookings = pgTable(
-  "bookings",
+// One row per Claude call that reported its tokens, including retries, re-reads and calls whose
+// answer was unusable. Rows are only ever added, so a trip's total never goes down.
+export const aiCalls = pgTable(
+  "ai_calls",
   {
     id: uuid().primaryKey().defaultRandom(),
     tripId: uuid()
       .notNull()
       .references(() => trips.id, { onDelete: "cascade" }),
-    kind: text({ enum: bookingKindValues }).notNull(),
-    status: text({ enum: bookingStatusValues }).notNull().default("pending_review"),
+    emailId: uuid().references(() => inboundEmails.id, { onDelete: "set null" }),
+    purpose: text({ enum: aiCallPurposeValues }).notNull(),
+    model: text().notNull(),
+    inputTokens: integer().notNull(),
+    outputTokens: integer().notNull(),
+    // US dollars at the price when the call was made; null when the model had no known price.
+    // Decimal, not integer cents: one email costs about a tenth of a cent.
+    costUsd: numeric({ precision: 14, scale: 9 }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index().on(table.tripId, table.createdAt)],
+);
+
+// Anything on the trip: a flight, a hotel, a ferry, a babysitter. The columns are what the app
+// sorts, matches and checks on; everything else worth showing is in `details`. Flights also have
+// flight_segments. The design is in docs/product/trip-page.md.
+export const tripItems = pgTable(
+  "trip_items",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tripId: uuid()
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    category: text({ enum: tripItemCategories }).notNull(),
+    // Free text: "car rental", "ski lesson".
+    kind: text().notNull(),
+    title: text().notNull(),
+    summary: text(),
+    location: text(),
+    // As printed: "2027-06-11T15:00", or "2027-06-11" when no time was given. Text, because a
+    // timestamp can't tell that date from midnight. For a flight, its first and last leg.
+    startsLocal: text(),
+    endsLocal: text(),
+    timeZone: text(),
+    // Only when it ends in another zone.
+    endTimeZone: text(),
+    // The instants, for sorting; null without both a time and a zone.
+    startsAt: timestamptz(),
+    endsAt: timestamptz(),
+    details: jsonb().$type<Detail[]>().notNull().default([]),
     // Who the booking is with: an airline, or the agency that sold it.
     provider: text(),
-    // Booking reference / PNR, uppercased. Sensitive: never shown to the whole group.
+    status: text({ enum: tripItemStatusValues }).notNull().default("pending_review"),
+    // What our checks found wrong with it.
+    issues: jsonb().$type<string[]>().notNull().default([]),
+
+    // Private: never shown to the group.
     reference: text(),
+    privateDetails: jsonb().$type<Detail[]>().notNull().default([]),
+    // The booking's total in minor units (pence, cents), for splitting expenses later.
+    priceMinor: bigint({ mode: "number" }),
+    priceCurrency: text(),
+
     sourceEmailId: uuid().references(() => inboundEmails.id, { onDelete: "set null" }),
     extractionPath: text({ enum: extractionPathValues }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [
-    // Three people forwarding the same confirmation make one booking. Bookings without a
-    // reference can't be matched and are always added.
-    unique().on(table.tripId, table.kind, table.reference),
-    index().on(table.tripId),
-  ],
+  // Duplicates are matched in code (features/trip-items/duplicates.ts), not by a unique key: a
+  // package can hold two stays under one reference.
+  (table) => [index().on(table.tripId), index().on(table.sourceEmailId)],
 );
 
-// The people named on a booking, exactly as written ("ROBERTSON/KIERAN MR"). Matching
-// them to trip members comes with the board (phase 3).
-export const bookingTravellers = pgTable(
-  "booking_travellers",
+// The people named on an item, exactly as written ("ROBERTSON/KIERAN MR"). Matching them to
+// trip members comes with the board (phase 3).
+export const tripItemPeople = pgTable(
+  "trip_item_people",
   {
     id: uuid().primaryKey().defaultRandom(),
-    bookingId: uuid()
+    itemId: uuid()
       .notNull()
-      .references(() => bookings.id, { onDelete: "cascade" }),
+      .references(() => tripItems.id, { onDelete: "cascade" }),
     position: integer().notNull(),
     nameAsWritten: text().notNull(),
   },
-  (table) => [index().on(table.bookingId)],
+  (table) => [index().on(table.itemId)],
 );
 
-// One row per leg of a flight booking. Times are kept as the airport's wall-clock time
-// plus its zone, and as an instant for sorting the itinerary.
+// One row per leg of a flight. Local times are the airport's wall clock, as on trip_items.
+// Anything the email didn't say is null, such as a flight number the airline hasn't confirmed.
 export const flightSegments = pgTable(
   "flight_segments",
   {
     id: uuid().primaryKey().defaultRandom(),
-    bookingId: uuid()
+    itemId: uuid()
       .notNull()
-      .references(() => bookings.id, { onDelete: "cascade" }),
+      .references(() => tripItems.id, { onDelete: "cascade" }),
     position: integer().notNull(),
     airline: text(),
-    flightNumber: text().notNull(),
-    departureAirport: text().notNull(),
-    departureLocal: timestamp({ mode: "string" }).notNull(),
+    flightNumber: text(),
+    departureAirport: text(),
+    departureLocal: text(),
     departureTimeZone: text(),
-    departureAt: timestamptz().notNull(),
-    arrivalAirport: text().notNull(),
-    arrivalLocal: timestamp({ mode: "string" }).notNull(),
+    departureAt: timestamptz(),
+    arrivalAirport: text(),
+    arrivalLocal: text(),
     arrivalTimeZone: text(),
-    arrivalAt: timestamptz().notNull(),
+    arrivalAt: timestamptz(),
   },
-  (table) => [index().on(table.bookingId)],
+  (table) => [index().on(table.itemId)],
 );
 
 function timestamptz() {

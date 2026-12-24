@@ -36,6 +36,22 @@ describe("claudeItemReader", () => {
     await expect(read(source)).rejects.toBeInstanceOf(PermanentExtractionError);
   });
 
+  it("reports the tokens of an answer it can't use", async () => {
+    for (const response of [
+      { stop_reason: "refusal", text: "" },
+      { stop_reason: "max_tokens", text: '{"parts":[' },
+      { stop_reason: "end_turn", text: "not JSON" },
+    ]) {
+      const onCall = vi.fn();
+      await expect(readerFor(response)(source, undefined, onCall)).rejects.toThrow();
+      expect(onCall).toHaveBeenCalledExactlyOnceWith({
+        model: "claude-haiku-5-5",
+        inputTokens: 10,
+        outputTokens: 5,
+      });
+    }
+  });
+
   it("reports an answer that was cut off", async () => {
     const read = readerFor({ stop_reason: "max_tokens", text: '{"parts":[' });
     await expect(read(source)).rejects.toThrow("cut off (max_tokens)");

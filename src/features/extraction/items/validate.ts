@@ -1,15 +1,8 @@
+import type { Detail, FlightLeg, LegEnd, Price } from "@/features/trip-items/schema";
+import { currencyDecimals, hider, isPriceDetail } from "@/features/trip-items/secrets";
+
 import { isTimeZone, normalizeLocalTime, zonedTimeToInstant } from "../time";
-import type {
-  Detail,
-  FlightItem,
-  FlightLeg,
-  GeneralItem,
-  LegEnd,
-  RawFlight,
-  RawItem,
-  RawLegEnd,
-  TripItem,
-} from "./schema";
+import type { FlightItem, GeneralItem, RawFlight, RawItem, RawLegEnd, TripItem } from "./schema";
 
 // Structured outputs guarantee the shape of Claude's answer, not its sense. These checks blank
 // a field that can't be right, keep the item, and say what happened in `issues`.
@@ -58,7 +51,8 @@ function validateFlight(raw: RawFlight): FlightItem {
     reference: squash(raw.reference),
     people: names(raw.people),
     segments,
-    details: details(raw.details),
+    details: sharedDetails(raw.details),
+    price: price(raw.price, issues),
     path: raw.path ?? "ai",
     issues,
   };
@@ -89,8 +83,9 @@ function validateItem(raw: RawItem): GeneralItem {
     startsAt: starts.at,
     endsAt: ends.at,
     people: names(raw.people),
-    details: details(raw.details),
+    details: sharedDetails(raw.details),
     privateDetails: details(raw.privateDetails),
+    price: price(raw.price, issues),
     path: "ai",
     issues,
   };
@@ -166,28 +161,51 @@ function details(pairs: Detail[]): Detail[] {
     .filter(({ value }) => value);
 }
 
+/** What a booking cost is private, so a detail that repeats it is dropped. */
+function sharedDetails(pairs: Detail[]): Detail[] {
+  return details(pairs).filter((detail) => !isPriceDetail(detail));
+}
+
+/** "1312.40 GBP" → 131240 pence. */
+function price(raw: string, issues: string[]): Price | null {
+  const value = clean(raw)?.replace("£", "GBP ").replace("€", "EUR ").toUpperCase();
+  if (!value) return null;
+  const currency = /[A-Z]{3}/.exec(value)?.[0] ?? "";
+  const amount = value.replace(currency, "").trim();
+  const digits = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(amount)
+    ? amount.replaceAll(",", "")
+    : amount;
+  const match = /^(\d{1,10})(?:\.(\d{1,3}))?$/.exec(digits);
+  if (match && CURRENCIES.has(currency)) {
+    const decimals = currencyDecimals(currency);
+    const fraction = (match[2] ?? "").padEnd(decimals, "0");
+    if (!Number(fraction.slice(decimals))) {
+      return { minor: Number(match[1] + fraction.slice(0, decimals)), currency };
+    }
+  }
+  // The value is private, so unlike the other issues this one doesn't repeat it.
+  issues.push("price: can't use it");
+  return null;
+}
+
+const CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
+
 /**
- * Hides references and private values in any text the group reads. The prompt forbids putting
- * them there, but Haiku still slips now and then. One item's code can turn up in another item's
- * summary, so every item is searched for every item's secrets.
+ * Hides references, prices and private values in any text the group reads. One item's code can
+ * turn up in another item's summary, so every item is searched for every item's secrets.
  */
 function hideSecrets(items: TripItem[]): TripItem[] {
-  const secrets = [...new Set(items.flatMap(secretsOf))].sort((a, b) => b.length - a.length);
-  if (secrets.length === 0) return items;
-  // Whole words only, so a four-digit code doesn't blank out part of a phone number.
-  const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${secrets.map((secret) => secret.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`,
-    "giu",
-  );
+  const hide = hider({
+    references: items.map((item) => item.reference),
+    privateValues: items.flatMap((item) =>
+      item.category === "flight" ? [] : item.privateDetails.map(({ value }) => value),
+    ),
+    prices: items.map((item) => item.price),
+  });
 
   return items.map((item) => {
-    let found = false;
-    const hide = (text: string) =>
-      text.replace(pattern, () => {
-        found = true;
-        return "[hidden]";
-      });
     const shared = {
+      provider: item.provider && hide(item.provider),
       details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
     };
     const safe: TripItem =
@@ -196,26 +214,13 @@ function hideSecrets(items: TripItem[]): TripItem[] {
         : {
             ...item,
             ...shared,
+            kind: hide(item.kind),
             title: hide(item.title),
             summary: hide(item.summary),
             location: item.location && hide(item.location),
           };
-    return found ? { ...safe, issues: [...safe.issues, "private value in shared text"] } : safe;
+    return JSON.stringify(safe) === JSON.stringify(item)
+      ? item
+      : { ...safe, issues: [...safe.issues, "private value in shared text"] };
   });
-}
-
-function secretsOf(item: TripItem): string[] {
-  const values = [
-    item.reference ?? "",
-    ...(item.category === "flight" ? [] : item.privateDetails.map(({ value }) => value)),
-  ];
-  return values
-    .flatMap((value) => {
-      // "CasaAzul / sardinas2027" holds a network name and a password: hide each on its own.
-      const fragments = value
-        .split(/[\s/,:;]+/)
-        .filter((fragment) => !/^(?:19|20)\d{2}(?:-\d{2}-\d{2}.*)?$/.test(fragment));
-      return [value, ...fragments];
-    })
-    .filter((secret) => secret.length >= 4 && /\d/.test(secret));
 }

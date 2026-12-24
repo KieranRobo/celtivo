@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 
 import { Logo } from "@/components/brand/logo";
-import { listTripBookings } from "@/features/bookings/repository";
+import { getAiSpend } from "@/features/ai-usage/repository";
 import { listInboundEmails } from "@/features/inbound/repository";
+import { listTripItems } from "@/features/trip-items/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
 
@@ -37,9 +38,10 @@ export default function TripPage({ params }: PageProps<"/trip/[slug]">) {
 async function Trip({ slug }: { slug: string }) {
   const trip = await getTrip(slug);
   if (!trip) notFound();
-  const [bookings, emails] = await Promise.all([
-    listTripBookings(trip.id),
+  const [items, emails, aiSpend] = await Promise.all([
+    listTripItems(trip.id),
     listInboundEmails(trip.id),
+    getAiSpend(trip.id),
   ]);
-  return <TripDashboard trip={trip} bookings={bookings} emails={emails} />;
+  return <TripDashboard trip={trip} items={items} emails={emails} aiSpend={aiSpend} />;
 }

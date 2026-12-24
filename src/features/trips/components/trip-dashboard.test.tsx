@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import type { TripBooking } from "@/features/bookings/schema";
 import type { InboundEmail } from "@/features/inbound/schema";
+import type { SharedTripItem } from "@/features/trip-items/schema";
 
 import type { Trip } from "../schema";
 import { TripDashboard } from "./trip-dashboard";
@@ -28,12 +28,35 @@ const emails: InboundEmail[] = [
     fromAddress: "kieran@example.com",
     receivedAt: "2026-10-29T09:30:00.000Z",
     status: "extracted",
+    isIncomplete: false,
   },
 ];
 
+const aiSpend = { dollars: 0.0042, emailsRead: 5, unpricedModels: [] };
+
+const ferry: SharedTripItem = {
+  id: "i1",
+  category: "transport",
+  kind: "ferry",
+  title: "Ferry to Tangier",
+  summary: "Foot passengers.",
+  provider: "FRS",
+  location: "Tarifa port",
+  startsLocal: "2027-06-12T09:00",
+  endsLocal: "2027-06-12T09:00",
+  timeZone: "Europe/Madrid",
+  endTimeZone: "Africa/Casablanca",
+  startsAt: "2027-06-12T07:00:00.000Z",
+  people: ["Aoife Byrne"],
+  details: [{ label: "Bring", value: "Passport" }],
+  legs: [],
+  needsCheck: false,
+  duplicateNote: null,
+};
+
 describe("TripDashboard", () => {
   it("shows what the organiser entered", () => {
-    render(<TripDashboard trip={trip} bookings={[]} emails={[]} />);
+    render(<TripDashboard trip={trip} items={[]} emails={[]} aiSpend={aiSpend} />);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ski Trip 2027");
     expect(screen.getByText("Created 29 Oct 2026")).toBeInTheDocument();
@@ -45,7 +68,7 @@ describe("TripDashboard", () => {
 
   it("copies the trip link", async () => {
     const user = userEvent.setup();
-    render(<TripDashboard trip={trip} bookings={[]} emails={[]} />);
+    render(<TripDashboard trip={trip} items={[]} emails={[]} aiSpend={aiSpend} />);
 
     expect(screen.getByText(trip.url)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Copy link" }));
@@ -56,59 +79,80 @@ describe("TripDashboard", () => {
 
   it("copies the forwarding address", async () => {
     const user = userEvent.setup();
-    render(<TripDashboard trip={trip} bookings={[]} emails={[]} />);
+    render(<TripDashboard trip={trip} items={[]} emails={[]} aiSpend={aiSpend} />);
 
     await user.click(screen.getByRole("button", { name: "Copy address" }));
 
     expect(await navigator.clipboard.readText()).toBe(trip.inboundAddress);
   });
 
-  it("shows flights in local times, without the booking reference", () => {
-    const bookings: TripBooking[] = [
-      {
-        id: "b1",
-        kind: "flight",
-        status: "pending_review",
-        provider: "British Airways",
-        travellers: ["ROBERTSON/KIERAN MR"],
-        segments: [
-          {
-            airline: "British Airways",
-            flightNumber: "BA730",
-            departure: {
-              airport: "LHR",
-              localTime: "2027-02-06T07:15",
-              timeZone: "Europe/London",
-              at: "2027-02-06T07:15:00.000Z",
-            },
-            arrival: {
-              airport: "GVA",
-              localTime: "2027-02-06T09:55",
-              timeZone: "Europe/Zurich",
-              at: "2027-02-06T08:55:00.000Z",
-            },
+  it("shows a flight in local times, with what the email didn't say", () => {
+    const flight: SharedTripItem = {
+      ...ferry,
+      category: "flight",
+      kind: "flight",
+      title: "British Airways flight",
+      provider: "British Airways",
+      people: ["ROBERTSON/KIERAN MR"],
+      needsCheck: true,
+      legs: [
+        {
+          airline: null,
+          flightNumber: null,
+          departure: {
+            airport: "LHR",
+            localTime: "2027-02-06T22:15",
+            timeZone: "Europe/London",
+            at: "2027-02-06T22:15:00.000Z",
           },
-        ],
-      },
-    ];
-    render(<TripDashboard trip={trip} bookings={bookings} emails={[]} />);
+          arrival: { airport: null, localTime: "2027-02-07", timeZone: null, at: null },
+        },
+      ],
+    };
+    render(<TripDashboard trip={trip} items={[flight]} emails={[]} aiSpend={aiSpend} />);
 
-    const flights = screen.getByRole("region", { name: "Flights" });
-    expect(flights).toHaveTextContent("LHR 07:15 → GVA 09:55");
-    expect(flights).toHaveTextContent("Sat 6 Feb · BA730 · British Airways");
-    expect(flights).toHaveTextContent("ROBERTSON/KIERAN MR");
-    expect(flights).toHaveTextContent("Check this");
+    const timeline = screen.getByRole("region", { name: "Timeline" });
+    expect(timeline).toHaveTextContent("Sat, 6 Feb 2027");
+    expect(timeline).toHaveTextContent("LHR 22:15 → Airport not given (Sun 7 Feb)");
+    expect(timeline).toHaveTextContent("Flight number not given · British Airways");
+    expect(timeline).toHaveTextContent("ROBERTSON/KIERAN MR");
+    expect(timeline).toHaveTextContent("Check this");
+  });
+
+  it("shows any other item, and marks only those with something to check", () => {
+    const dinner = { ...ferry, id: "i2", title: "Dinner", startsLocal: null, endsLocal: null };
+    render(<TripDashboard trip={trip} items={[dinner, ferry]} emails={[]} aiSpend={aiSpend} />);
+
+    const [dated, undated] = screen.getAllByRole("listitem");
+    expect(dated).toHaveTextContent("09:00 · Ferry to Tangier");
+    expect(dated).toHaveTextContent("Ferry · FRS");
+    expect(dated).toHaveTextContent("Until 09:00 (Casablanca time)");
+    expect(dated).toHaveTextContent("Bring: Passport");
+    expect(undated).toHaveTextContent("Dinner");
+    expect(screen.getByRole("heading", { name: "No date yet" })).toBeInTheDocument();
+    expect(screen.queryByText("Check this")).not.toBeInTheDocument();
+  });
+
+  it("shows what the trip has cost in AI calls", () => {
+    render(<TripDashboard trip={trip} items={[]} emails={[]} aiSpend={aiSpend} />);
+    expect(screen.getByText("AI cost so far: $0.0042 (5 emails read)")).toBeInTheDocument();
   });
 
   it("lists forwarded emails, or says there are none", () => {
-    const { rerender } = render(<TripDashboard trip={trip} bookings={[]} emails={[]} />);
+    const { rerender } = render(
+      <TripDashboard trip={trip} items={[]} emails={[]} aiSpend={aiSpend} />,
+    );
     expect(screen.getByText(/Nothing yet/)).toBeInTheDocument();
 
-    rerender(<TripDashboard trip={trip} bookings={[]} emails={emails} />);
+    rerender(<TripDashboard trip={trip} items={[]} emails={emails} aiSpend={aiSpend} />);
     const list = screen.getByRole("region", { name: "Forwarded emails" });
     expect(list).toHaveTextContent("Your booking at Chalet Marmotte");
     expect(list).toHaveTextContent("Kieran · kieran@example.com");
     expect(list).toHaveTextContent("29 Oct, 09:30");
     expect(list).toHaveTextContent("Added");
+
+    const incomplete = [{ ...emails[0], isIncomplete: true }];
+    rerender(<TripDashboard trip={trip} items={[]} emails={incomplete} aiSpend={aiSpend} />);
+    expect(list).toHaveTextContent("Needs a look");
   });
 });
