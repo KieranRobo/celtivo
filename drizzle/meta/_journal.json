@@ -5,8 +5,29 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1798069333935,
-      "tag": "0000_create_tables",
+      "when": 1793301152582,
+      "tag": "0000_create_trips",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793312206553,
+      "tag": "0001_inbound_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793375678612,
+      "tag": "0002_bookings_and_flights",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798069269178,
+      "tag": "0003_trip_items",
       "breakpoints": true
     }
   ]

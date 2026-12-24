@@ -73,16 +73,15 @@ open-ended remainder.
   keys that aren't in the schema. Code must not depend on a particular label. If a feature needs one,
   promote it to a column.
 
-### Starting from an empty database
+### Moving from the old tables
 
-Storage was built with one new first migration, `0000_create_tables.sql`, instead of a migration from
-`bookings`: we chose on 2026-12-23 to start afresh, and to keep no trips, flights or emails.
+The migration (`0003_trip_items.sql`) drops `bookings`, `booking_travellers` and the old
+`flight_segments`, and creates the new tables empty. We chose on 2026-12-23 not to convert old flights.
 
-- **Empty the database before deploying.** On one that still has the old tables, the migration fails,
-  nothing in it changes, and the app refuses to start.
-- **Going back to the version before needs an empty database too,** or a backup restored. The old version
-  starts on the new tables but every trip page fails, because it looks for `bookings`.
-- **Old trip links and addresses stop working.** Mail sent to an old address bounces.
+- **Trips and forwarded emails stay,** so links and addresses keep working. Old emails still say "Added"
+  though their flights are gone. Reading them again puts the bookings back, while the raw email exists.
+- **The AI cost starts at zero.** Calls made before the migration aren't counted.
+- **To go back to the version before,** run `scripts/rollback/0003_trip_items.sql` first.
 
 ### Duplicates
 

@@ -33,9 +33,9 @@ The order that puts something usable in front of a real group soonest, one pull 
 1. **2c, extraction only.** 🟨 Built, and accurate on made-up bookings. ⬜ Not done: running it on real
    ones. We chose on 2026-12-23 to skip that for now and go on to step 2, so accuracy on real bookings
    is still unknown.
-2. **2c, storage and a plain timeline.** 🟨 Built, not deployed. It needs an empty database (see
-   [trip-page.md](./trip-page.md#starting-from-an-empty-database)). Once deployed, a real trip can use
-   it.
+2. **2c, storage and a plain timeline.** 🟨 Built, not deployed. Deploying drops the flights stored so far
+   and keeps trips and emails (see [trip-page.md](./trip-page.md#moving-from-the-old-tables)). Once
+   deployed, a real trip can use it.
 3. **2d, screenshots and pasted text.**
 4. **3a, the composed page.** Tune it with what real trips have collected by then.
 
@@ -140,7 +140,7 @@ Split into four slices. 2a doesn't need phase 1's accounts, so it can be built f
 - ⬜ Run it on 20 or more real bookings of different kinds, and record accuracy and cost. Skipped for
   now by choice (2026-12-23), not done.
 - ✅ `trip_items` replaces `bookings`: date-only times, private details, booking prices (private) and new
-  duplicate matching. It starts from an empty database; nothing is carried over.
+  duplicate matching. Old flights are dropped, not converted.
 - ✅ Every email goes to Claude. schema.org markup still wins for the flights it describes, but no longer
   stops the rest of the email being read. The flight pipeline is gone.
 - ✅ Failed checks keep the item and flag it, rather than dropping it.
