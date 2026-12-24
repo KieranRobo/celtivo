@@ -20,8 +20,7 @@ import {
 import { nextRefresh } from "./schedule";
 import { stillTrue } from "./view";
 
-// The background job's page step (started from features/extraction/job.ts). It looks for trips whose
-// items aren't the ones their page was arranged from, waits for them to settle, and asks Claude for
+// The background job's page step, started from instrumentation.ts. It looks for trips whose items aren't the ones their page was arranged from, waits for them to settle, and asks Claude for
 // a new plan. trip_pages holds its state, so restarts and several instances are safe.
 
 const SCAN_MS = 10_000;
@@ -32,6 +31,10 @@ const AT_ONCE = 3;
 export function startPageStep(options: { compose?: ComposePage; scanMs?: number } = {}) {
   if (!isPageStepOn()) {
     console.info("Page step off (TRIP_PAGE=off): trips show the plain timeline.");
+    return () => {};
+  }
+  if (!process.env.ANTHROPIC_API_KEY && !options.compose) {
+    console.warn("Page step not started: ANTHROPIC_API_KEY is not set.");
     return () => {};
   }
   const compose = options.compose ?? claudePageComposer();

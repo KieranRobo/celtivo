@@ -13,7 +13,6 @@ import {
   type RawEmailStore,
 } from "@/features/inbound/storage";
 import { replaceEmailItems } from "@/features/trip-items/repository";
-import { startPageStep } from "@/features/trip-page/job";
 
 import { MAX_CALLS_PER_READ, PermanentExtractionError } from "./ai";
 import { parseEmail } from "./email";
@@ -99,14 +98,11 @@ export function startExtractionJob(options: JobOptions = {}): () => void {
   poll.unref();
   void listen();
   void drain();
-  // Runs beside the emails, so neither waits for the other.
-  const stopPageStep = startPageStep();
   console.info(`Extraction job started (model ${process.env.EXTRACTION_MODEL || "default"}).`);
 
   return () => {
     stopped = true;
     clearInterval(poll);
-    stopPageStep();
     listener?.release(true);
   };
 }
