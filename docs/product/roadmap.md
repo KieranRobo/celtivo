@@ -39,7 +39,7 @@ The order that puts something usable in front of a real group soonest, one pull 
 3. **2d, screenshots and pasted text.** 🟨 Built, not deployed. ⬜ Not done: trying it on a real phone.
 4. **1a, travellers.** 🟨 Built, not deployed. Names without accounts, so a real group can see who added
    what.
-5. **3a, the composed page.** Tune it with what real trips have collected by then.
+5. **3a, the composed page.** 🟨 Built, not deployed. ⬜ Not done: tuning it with what real trips have collected.
 
 Accounts and sender checks (phase 1b, the rest of 2b) can wait while only people we know use it, and
 must be done before anyone else does.
@@ -191,19 +191,22 @@ pending booking within a minute on production, and duplicates and unknown sender
 
 ---
 
-## Phase 3 — The trip board ⬜
+## Phase 3 — The trip board 🟨
 
 **Goal:** the thing people actually use — on a phone first.
 
-**3a — The composed page** (needs 2c, not accounts; design in [trip-page.md](./trip-page.md))
+**3a — The composed page** 🟨 (needs 2c, not accounts; design in [trip-page.md](./trip-page.md))
 
-- The blocks as React components: alert, arrivals, stay, timeline, card, checklist.
-- `trip_pages` and the page-plan step in the existing job: 30-second wait, daily refresh near the trip,
-  per-trip daily cap, tokens logged.
-- Plan checks, the "Also on this trip" catch-all and the plain-timeline fallback.
-- Gaps found by code: no return flight; "6 of 9 added" once members exist.
+- ✅ The blocks as React components: alert, arrivals, stay, timeline, card, checklist.
+- ✅ `trip_pages` and the page-plan step: 30-second wait, daily refresh near the trip, per-trip daily cap,
+  every call logged. It finds changes by comparing hashes, so uploads needed no wiring.
+- ✅ Plan checks, the "Also on this trip" catch-all and the plain-timeline fallback.
+- ✅ Missing return flights, found by code. ⬜ "6 of 9 added", once members exist.
+- ✅ `TRIP_PAGE=off` shows the plain timeline instead.
+- ⬜ Check the notes on real trips. Some were wrong on made-up ones (see
+  [the results](./trip-page.md#the-composed-page-built)).
 - Done when: forwarding a new email updates the page within two minutes, opening it makes no AI call,
-  and it still works with the AI switched off.
+  and it still works with the AI switched off. All true locally on made-up trips; not yet on production.
 
 **3b — The group features** (needs phase 1 accounts)
 

@@ -12,6 +12,8 @@ import { TravellerProvider } from "@/features/travellers/components/traveller-pr
 import { YouLine } from "@/features/travellers/components/you-line";
 import { YourAddress } from "@/features/travellers/components/your-address";
 import type { Traveller } from "@/features/travellers/schema";
+import { ComposedPage } from "@/features/trip-page/components/composed-page";
+import type { TripPageView } from "@/features/trip-page/view";
 import { cn } from "@/lib/utils";
 
 import type { Trip } from "../schema";
@@ -29,6 +31,7 @@ export function TripDashboard({
   trip,
   travellers,
   items,
+  page = null,
   emails,
   aiSpend,
   addSomething,
@@ -36,6 +39,8 @@ export function TripDashboard({
   trip: Trip;
   travellers: Traveller[];
   items: SharedTripItem[];
+  /** How the items are arranged. Null shows the plain timeline. */
+  page?: TripPageView | null;
   emails: InboundEmail[];
   aiSpend: AiSpend;
   /** The upload button. A slot, because it needs the browser and the API. */
@@ -63,7 +68,7 @@ export function TripDashboard({
 
           <dl className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 sm:grid-cols-3">
             {details.map((detail) => (
-              <div key={detail.label} className="bg-neutral-100 px-4 py-3.5">
+              <div key={detail.label} className="min-w-0 bg-neutral-100 px-4 py-3.5">
                 <dt className="mb-1 text-xs text-neutral-600">{detail.label}</dt>
                 <dd
                   className={cn(
@@ -79,7 +84,7 @@ export function TripDashboard({
 
           <TravellerList />
           {addSomething}
-          <TripTimeline items={items} />
+          {page ? <ComposedPage page={page} /> : <TripTimeline items={items} />}
           <InboundEmailList emails={emails} />
           <AiCostLine spend={aiSpend} />
         </section>

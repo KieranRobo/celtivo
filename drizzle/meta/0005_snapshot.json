@@ -1,5 +1,5 @@
 {
-  "id": "14691935-cedd-423d-ba22-3ddcd6fd009a",
+  "id": "360af50b-fd83-434b-99a1-af5df688b6f5",
   "prevId": "eec2fd50-a379-4d55-8a68-cb5b4e936e46",
   "version": "7",
   "dialect": "postgresql",
@@ -295,12 +295,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "traveller_id": {
-          "name": "traveller_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "raw_key": {
           "name": "raw_key",
           "type": "text",
@@ -490,19 +484,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "inbound_emails_traveller_id_travellers_id_fk": {
-          "name": "inbound_emails_traveller_id_travellers_id_fk",
-          "tableFrom": "inbound_emails",
-          "tableTo": "travellers",
-          "columnsFrom": [
-            "traveller_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -520,102 +501,6 @@
           "columns": [
             "trip_id",
             "message_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.travellers": {
-      "name": "travellers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "trip_id": {
-          "name": "trip_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "inbound_token": {
-          "name": "inbound_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "travellers_name_index": {
-          "name": "travellers_name_index",
-          "columns": [
-            {
-              "expression": "trip_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"travellers\".\"removed_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "travellers_trip_id_trips_id_fk": {
-          "name": "travellers_trip_id_trips_id_fk",
-          "tableFrom": "travellers",
-          "tableTo": "trips",
-          "columnsFrom": [
-            "trip_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "travellers_inboundToken_unique": {
-          "name": "travellers_inboundToken_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "inbound_token"
           ]
         }
       },
@@ -931,6 +816,131 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.trip_pages": {
+      "name": "trip_pages",
+      "schema": "",
+      "columns": {
+        "trip_id": {
+          "name": "trip_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "plan": {
+          "name": "plan",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "items_hash": {
+          "name": "items_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "item_hashes": {
+          "name": "item_hashes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seen_hash": {
+          "name": "seen_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seen_at": {
+          "name": "seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refresh_at": {
+          "name": "refresh_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recent_runs": {
+          "name": "recent_runs",
+          "type": "timestamp with time zone[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "retry_at": {
+          "name": "retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_until": {
+          "name": "locked_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "trip_pages_trip_id_trips_id_fk": {
+          "name": "trip_pages_trip_id_trips_id_fk",
+          "tableFrom": "trip_pages",
+          "tableTo": "trips",
+          "columnsFrom": [
+            "trip_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.trip_uploads": {
       "name": "trip_uploads",
       "schema": "",
@@ -946,12 +956,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "traveller_id": {
-          "name": "traveller_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "secret_hash": {
           "name": "secret_hash",
@@ -1056,19 +1060,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "trip_uploads_traveller_id_travellers_id_fk": {
-          "name": "trip_uploads_traveller_id_travellers_id_fk",
-          "tableFrom": "trip_uploads",
-          "tableTo": "travellers",
-          "columnsFrom": [
-            "traveller_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1116,7 +1107,7 @@
           "name": "group_size",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "inbound_token": {
           "name": "inbound_token",

@@ -40,8 +40,15 @@
     {
       "idx": 5,
       "version": "7",
-      "when": 1798148752271,
-      "tag": "0005_travellers",
+      "when": 1798146661081,
+      "tag": "0005_trip_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798149457323,
+      "tag": "0006_travellers",
       "breakpoints": true
     }
   ]

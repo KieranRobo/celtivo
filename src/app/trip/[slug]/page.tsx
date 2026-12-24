@@ -6,7 +6,7 @@ import { Logo } from "@/components/brand/logo";
 import { getAiSpend } from "@/features/ai-usage/repository";
 import { listInboundEmails } from "@/features/inbound/repository";
 import { listTravellers } from "@/features/travellers/repository";
-import { listTripItems } from "@/features/trip-items/repository";
+import { getTripPage, listSharedItems } from "@/features/trip-page/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
 import { AddSomething } from "@/features/uploads/components/add-something";
@@ -40,17 +40,19 @@ export default function TripPage({ params }: PageProps<"/trip/[slug]">) {
 async function Trip({ slug }: { slug: string }) {
   const trip = await getTrip(slug);
   if (!trip) notFound();
-  const [travellers, items, emails, aiSpend] = await Promise.all([
+  const [travellers, shared, emails, aiSpend] = await Promise.all([
     listTravellers(trip),
-    listTripItems(trip.id),
+    listSharedItems(trip.id),
     listInboundEmails(trip.id),
     getAiSpend(trip.id),
   ]);
+  const page = await getTripPage(trip.id, shared);
   return (
     <TripDashboard
       trip={trip}
       travellers={travellers}
-      items={items}
+      items={shared.items}
+      page={page}
       emails={emails}
       aiSpend={aiSpend}
       addSomething={<AddSomething slug={trip.slug} />}
