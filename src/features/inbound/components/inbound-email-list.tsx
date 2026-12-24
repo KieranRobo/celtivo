@@ -1,4 +1,5 @@
 import { Tag } from "@/components/ui/tag";
+import { emailKey } from "@/features/trip-live/keep-place";
 
 import type { InboundEmail, InboundEmailStatus } from "../schema";
 
@@ -39,6 +40,7 @@ export function InboundEmailList({ emails }: { emails: InboundEmail[] }) {
           {emails.map((email) => (
             <li
               key={email.id}
+              data-live={emailKey(email.id)}
               className="flex flex-col gap-0.5 border-b border-neutral-300 px-4 py-3 last:border-b-0 sm:flex-row sm:items-baseline sm:gap-4"
             >
               <div className="min-w-0 flex-1">

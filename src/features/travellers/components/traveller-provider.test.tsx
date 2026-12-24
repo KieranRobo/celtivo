@@ -9,8 +9,6 @@ import { TravellerProvider } from "./traveller-provider";
 import { YouLine } from "./you-line";
 import { YourAddress } from "./your-address";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-
 const KEY = "celtivo-traveller:ski-k3x9q";
 const person = (id: string, name: string): Traveller => ({
   id,

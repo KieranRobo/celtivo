@@ -17,7 +17,7 @@ export function TravellerList() {
   const [isEditing, setIsEditing] = useState(false);
 
   return (
-    <section aria-labelledby="travellers" className="mt-8">
+    <section data-live="travellers" aria-labelledby="travellers" className="mt-8">
       <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
         <h2
           id="travellers"

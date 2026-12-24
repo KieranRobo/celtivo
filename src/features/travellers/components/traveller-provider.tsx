@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { createContext, useContext, useState, type ReactNode } from "react";
+
+import { useCheckTrip } from "@/features/trip-live/use-trip-status";
 
 import { saveTravellerId, useSavedTravellerId } from "../identity";
 import { nameKey, type Traveller } from "../schema";
@@ -40,7 +41,7 @@ export function TravellerProvider({
   travellers: Traveller[];
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const checkTrip = useCheckTrip(slug);
   const savedId = useSavedTravellerId(slug);
 
   // The server's list wins whenever the page refreshes; until then, show changes made here.
@@ -62,7 +63,7 @@ export function TravellerProvider({
     setTravellers((all) =>
       change(all).toSorted((a, b) => nameKey(a.name).localeCompare(nameKey(b.name))),
     );
-    router.refresh();
+    checkTrip();
   };
 
   return (

@@ -12,6 +12,7 @@ import { TravellerProvider } from "@/features/travellers/components/traveller-pr
 import { YouLine } from "@/features/travellers/components/you-line";
 import { YourAddress } from "@/features/travellers/components/your-address";
 import type { Traveller } from "@/features/travellers/schema";
+import { WorkLine } from "@/features/trip-live/components/live-trip";
 import { ComposedPage } from "@/features/trip-page/components/composed-page";
 import type { TripPageView } from "@/features/trip-page/view";
 import { cn } from "@/lib/utils";
@@ -57,16 +58,23 @@ export function TripDashboard({
       <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
         <section className="px-[clamp(28px,4vw,56px)] pt-11 pb-12">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4">
-            <p className="m-0 text-xs text-neutral-600 tabular-nums">
-              Created {createdDate.format(new Date(trip.createdAt))}
+            <p className="m-0 flex flex-wrap gap-x-3 text-xs text-neutral-600 tabular-nums">
+              <span>Created {createdDate.format(new Date(trip.createdAt))}</span>
+              <WorkLine />
             </p>
             <YouLine />
           </div>
-          <h1 className="m-0 mb-8 text-[32px] leading-[1.14] tracking-[-0.018em] break-words text-neutral-900">
+          <h1
+            data-live="name"
+            className="m-0 mb-8 text-[32px] leading-[1.14] tracking-[-0.018em] break-words text-neutral-900"
+          >
             {trip.name}
           </h1>
 
-          <dl className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 sm:grid-cols-3">
+          <dl
+            data-live="details"
+            className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 sm:grid-cols-3"
+          >
             {details.map((detail) => (
               <div key={detail.label} className="min-w-0 bg-neutral-100 px-4 py-3.5">
                 <dt className="mb-1 text-xs text-neutral-600">{detail.label}</dt>
@@ -89,7 +97,10 @@ export function TripDashboard({
           <AiCostLine spend={aiSpend} />
         </section>
 
-        <aside className="bg-section bg-[radial-gradient(600px_300px_at_90%_-10%,var(--color-section-glow),transparent_66%)] px-[clamp(24px,3vw,40px)] pt-11 pb-12">
+        <aside
+          data-live="share"
+          className="bg-section bg-[radial-gradient(600px_300px_at_90%_-10%,var(--color-section-glow),transparent_66%)] px-[clamp(24px,3vw,40px)] pt-11 pb-12"
+        >
           <h2 className="mb-3 block font-sans text-[11px] font-normal tracking-[0.1em] text-accent-300 uppercase">
             Share the trip
           </h2>

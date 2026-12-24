@@ -9,6 +9,7 @@ import {
   shortDay,
 } from "@/features/trip-items/components/trip-timeline";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import { itemKey } from "@/features/trip-live/keep-place";
 
 import { splitDirections, type Journey } from "../flights";
 import { displayName } from "../people";
@@ -31,7 +32,7 @@ export function Arrivals({
       {unread.length > 0 && (
         <ul className={LIST}>
           {unread.map((flight) => (
-            <li key={flight.id} className={ROW}>
+            <li key={flight.id} data-live={itemKey(flight.id)} className={ROW}>
               <Heading item={flight} when="Time not given" />
               <Extras item={flight} />
             </li>
@@ -64,12 +65,17 @@ function Group({
         {title}
       </h3>
       <ul className={LIST}>
-        {journeys.map(({ item, legs }, index) => {
+        {journeys.map(({ item, legs }) => {
           const start = legs[0].departure;
           const end = legs.at(-1)!.arrival;
           const via = legs.slice(0, -1).map((leg) => leg.arrival.airport);
           return (
-            <li key={index} className={ROW}>
+            <li
+              // A booking can be here twice: there and back.
+              key={`${item.id}-${item.legs.indexOf(legs[0])}`}
+              data-live={itemKey(item.id)}
+              className={ROW}
+            >
               <Heading item={item} when={whenOf(isLeaving ? start.localTime : end.localTime)} />
               <p className="m-0 tabular-nums">
                 {joined([

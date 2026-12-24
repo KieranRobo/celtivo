@@ -173,3 +173,5 @@ separate project.
 | 2026-12-24 | Anyone with the link can edit the traveller list               | Without accounts an organiser-only rule couldn't be enforced                     |
 | 2026-12-24 | A forwarding address per traveller; the trip's still works     | Attributes email from any inbox with nothing to register                         |
 | 2026-12-24 | The list of names replaces the group size question             | The two could disagree, and "6 of 9 added" needs names                           |
+| 2026-12-24 | Open trip pages poll for changes; nothing is pushed            | One cheap query, no open connections to manage, and it survives restarts         |
+| 2026-12-24 | Hold page updates while an upload is unfinished                | A refresh can become a full reload, which would lose what's typed                |

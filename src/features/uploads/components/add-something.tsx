@@ -1,13 +1,13 @@
 "use client";
 
 import { PlusIcon, XIcon } from "@phosphor-icons/react";
-import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-
 import { useTravellers } from "@/features/travellers/components/traveller-provider";
+import { useHoldPage } from "@/features/trip-live/components/live-trip";
+import { useCheckTrip } from "@/features/trip-live/use-trip-status";
 
 import { messageFor } from "../messages";
 import { useUploads, type PageUpload } from "../use-uploads";
@@ -16,19 +16,23 @@ import { ReviewForm, toReviewDraft, type ReviewDraft } from "./review-form";
 
 /** Adds plans from screenshots or pasted text, and lists this browser's uploads still to check. */
 export function AddSomething({ slug }: { slug: string }) {
-  const router = useRouter();
-  // Reading costs money whether or not it's confirmed, so bring the trip's AI cost up to date.
+  const checkTrip = useCheckTrip(slug);
+  const { withTraveller, update } = useTravellers();
   const { uploads, send, discard, forget } = useUploads(slug, {
-    onRead: () => router.refresh(),
-    // They were taken off the list; the latest one won't have them, so they'll be asked again.
-    onUnknownTraveller: () => router.refresh(),
+    // Reading costs money whether or not it's confirmed, so bring the trip's AI cost up to date.
+    onRead: checkTrip,
+    // They were taken off the list. The unsent upload holds the page, so drop them here to ask again.
+    onUnknownTraveller: (id) => update((all) => all.filter((one) => one.id !== id)),
   });
-  const { withTraveller } = useTravellers();
   const [isOpen, setIsOpen] = useState(false);
   /** The upload the dialog shows, or null to add a new one. */
   const [shownId, setShownId] = useState<string | null>(null);
   const [reviews, setReviews] = useState<Record<string, ReviewDraft>>({});
   const [added, setAdded] = useState<string | null>(null);
+
+  // What's typed, and an upload not yet read, are only in this page. Nothing may reload it.
+  const isUnfinished = uploads.some(({ id, state }) => state.type !== "saved" || id in reviews);
+  const { isWaiting } = useHoldPage(isOpen || isUnfinished);
 
   const shown = uploads.find((upload) => upload.id === shownId);
   const open = (id: string | null) => {
@@ -49,7 +53,7 @@ export function AddSomething({ slug }: { slug: string }) {
         : "Add something";
 
   return (
-    <div className="mt-6">
+    <div data-live="add" className="mt-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button
           size="lg"
@@ -84,7 +88,11 @@ export function AddSomething({ slug }: { slug: string }) {
               </li>
             ))}
           </ul>
-          <p className="m-0 mt-1.5 text-xs text-neutral-600">Only you can see these.</p>
+          <p className="m-0 mt-1.5 text-xs text-neutral-600">
+            {isWaiting
+              ? "The trip has changed. Finish with these to see the latest."
+              : "Only you can see these."}
+          </p>
         </section>
       )}
 
@@ -122,7 +130,7 @@ export function AddSomething({ slug }: { slug: string }) {
                     setIsOpen(false);
                     setAdded(`Added ${count} ${count === 1 ? "item" : "items"} to the trip.`);
                     forget(shown.id);
-                    router.refresh();
+                    checkTrip();
                   }}
                   onDiscard={async () => {
                     await discard(shown);

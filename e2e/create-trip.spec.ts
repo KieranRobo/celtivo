@@ -50,6 +50,20 @@ test("a friend opens the link, says who they are and is remembered", async ({ pa
   await expect(page.getByText("3 people")).toBeVisible();
 });
 
+test("a page left open shows changes to who's going", async ({ page, request }) => {
+  const created = await request.post("/api/trips", {
+    data: { name: "Lisbon", you: "Kieran", others: ["Sam"] },
+  });
+  const { slug } = await created.json();
+  await page.goto(`/trip/${slug}`);
+  await page.getByRole("dialog").getByRole("button", { name: "Sam" }).click();
+  await expect(page.getByText("2 people")).toBeVisible();
+
+  await request.post(`/api/trips/${slug}/travellers`, { data: { name: "Aoife" } });
+  // The next check can be 15 seconds away.
+  await expect(page.getByText("3 people")).toBeVisible({ timeout: 25_000 });
+});
+
 test("the landing page has no horizontal scroll", async ({ page }) => {
   await page.goto("/");
   const overflow = await page.evaluate(

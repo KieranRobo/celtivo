@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 
 import { Tag } from "@/components/ui/tag";
+import { itemKey } from "@/features/trip-live/keep-place";
 import { cn } from "@/lib/utils";
 
 import type { FlightLeg, SharedTripItem, TripItemCategory } from "../schema";
@@ -86,7 +87,10 @@ function Entry({ entry: { item, leg, time } }: { entry: TimelineEntry }) {
   const ends = leg ? null : endOf(item);
 
   return (
-    <li className="flex gap-3 border-b border-neutral-300 px-4 py-3 last:border-b-0">
+    <li
+      data-live={itemKey(item.id)}
+      className="flex gap-3 border-b border-neutral-300 px-4 py-3 last:border-b-0"
+    >
       <CategoryIcon size={18} className="mt-0.5 shrink-0 text-accent-600" aria-hidden />
       <div className="min-w-0 flex-1 text-[13px] leading-5 break-words text-neutral-600">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

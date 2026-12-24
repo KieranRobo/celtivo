@@ -14,6 +14,8 @@ import {
 } from "@/features/trip-items/components/trip-timeline";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 
+import { itemKey } from "@/features/trip-live/keep-place";
+
 import { displayName } from "../people";
 import { Note } from "./note";
 
@@ -75,6 +77,7 @@ function Card({
   return (
     <section
       aria-label={item.title}
+      data-live={itemKey(item.id)}
       className="rounded-control border border-neutral-300 bg-neutral-100 px-4 py-4 text-[14px] leading-[1.45] break-words text-neutral-600"
     >
       <div className="flex gap-3">

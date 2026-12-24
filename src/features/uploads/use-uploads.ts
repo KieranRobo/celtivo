@@ -28,7 +28,7 @@ const LOOKS = 3;
 /** This browser's uploads to a trip. Images and text stay in memory here until they're dealt with. */
 export function useUploads(
   slug: string,
-  { onRead, onUnknownTraveller }: { onRead: () => void; onUnknownTraveller: () => void },
+  { onRead, onUnknownTraveller }: { onRead: () => void; onUnknownTraveller: (id: string) => void },
 ) {
   const queryClient = useQueryClient();
   const queryKey = ["uploads", slug];
@@ -87,7 +87,7 @@ export function useUploads(
             ? undefined
             : "connection";
       setSent((all) => all.map((one) => (one.id === id ? { ...one, refused } : one)));
-      if (refused === "no-traveller") onUnknownTraveller();
+      if (refused === "no-traveller") onUnknownTraveller(travellerId);
     }
   }
 
