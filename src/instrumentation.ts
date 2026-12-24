@@ -8,6 +8,10 @@ export async function register() {
   const { runMigrations } = await import("./db/migrate");
   await runMigrations();
 
+  // Clears uploads nobody confirmed (features/uploads/cleanup.ts).
+  const { startUploadCleanup } = await import("./features/uploads/cleanup");
+  startUploadCleanup();
+
   // Reads forwarded emails into trip items in the background (features/extraction/job.ts).
   if (process.env.EXTRACTION_JOB !== "off") {
     const { startExtractionJob } = await import("./features/extraction/job");

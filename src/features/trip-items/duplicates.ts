@@ -1,7 +1,7 @@
 import type { TripItemCategory } from "./schema";
 
 // Several people forward the same confirmation, so an item is matched against those that came
-// from other emails. Items within one email never match each other: a package can hold two
+// from elsewhere. Items within one email or upload never match each other: a package can hold two
 // stays under one reference.
 
 export type Matchable = {
@@ -41,23 +41,55 @@ export function alreadyOnTrip(incoming: Matchable[], existing: Matchable[]): Set
 }
 
 /**
- * Why two items from different emails may be the same thing, in words for the group; null when
+ * The positions in `existing` of items an uploaded one may repeat, likeliest first. Look-alike
+ * characters in the reference count as equal, since images are easily misread. These are offered
+ * to the uploader, who decides.
+ */
+export function likelyMatches(item: Matchable, existing: Matchable[]): number[] {
+  return existing
+    .flatMap((candidate, index) =>
+      mayBeSame(item, candidate) || isUndatedRepeat(item, candidate) ? [{ candidate, index }] : [],
+    )
+    .sort((a, b) => titleLikeness(item, b.candidate) - titleLikeness(item, a.candidate))
+    .map(({ index }) => index);
+}
+
+/** With no date to go by, such as a door code in a chat, a similar title is worth asking about. */
+function isUndatedRepeat(a: Matchable, b: Matchable): boolean {
+  const canCompare = (a.reference && b.reference) || (a.starts.length > 0 && b.starts.length > 0);
+  return a.category === b.category && !canCompare && titleLikeness(a, b) >= 0.5;
+}
+
+function mayBeSame(a: Matchable, b: Matchable): boolean {
+  if (a.category !== b.category) return false;
+  if (a.reference && b.reference) return similarReference(a, b) && !datesDisagree(a, b);
+  return sameStart(a, b);
+}
+
+/**
+ * Why two items from different emails or uploads may be the same thing, in words for the group; null when
  * they aren't. These are only ever flagged, never merged.
  */
 export function duplicateNote(a: Matchable, b: Matchable): string | null {
-  if (a.category !== b.category) return null;
-  if (a.reference && b.reference) {
-    return sameReference(a, b) && datesDisagree(a, b)
-      ? "Same booking as another item, but on a different date"
-      : null;
+  if (a.category === b.category && sameReference(a, b)) {
+    return datesDisagree(a, b) ? "Same booking as another item, but on a different date" : null;
   }
-  return sameStart(a, b) ? "May be the same as another item" : null;
+  return mayBeSame(a, b) ? "May be the same as another item" : null;
 }
 
 function sameReference(a: Matchable, b: Matchable): boolean {
-  const key = (reference: string | null) =>
-    reference?.replace(/[^\p{L}\p{N}]/gu, "").toUpperCase() ?? "";
-  return key(a.reference) !== "" && key(a.reference) === key(b.reference);
+  const [x, y] = [referenceKey(a), referenceKey(b)];
+  return x !== "" && x === y;
+}
+
+/** The same once O and 0, and I and 1, are treated as one. */
+function similarReference(a: Matchable, b: Matchable): boolean {
+  const [x, y] = [a, b].map((item) => referenceKey(item).replaceAll("O", "0").replaceAll("I", "1"));
+  return x !== "" && x === y;
+}
+
+function referenceKey({ reference }: Matchable): string {
+  return reference?.replace(/[^\p{L}\p{N}]/gu, "").toUpperCase() ?? "";
 }
 
 function shareDate(a: Matchable, b: Matchable): boolean {

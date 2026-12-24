@@ -50,8 +50,8 @@ export function TripTimeline({ items }: { items: SharedTripItem[] }) {
       </h2>
       {items.length === 0 ? (
         <p className="m-0 rounded-control border border-dashed border-neutral-300 px-4 py-5 text-[14px] text-neutral-600">
-          Nothing booked yet. Forward a confirmation for a flight, a stay or anything else, and it
-          shows up here.
+          Nothing booked yet. Forward a confirmation for a flight, a stay or anything else, or add a
+          screenshot, and it shows up here.
         </p>
       ) : (
         <TimelineDays items={items} />

@@ -128,6 +128,11 @@ pnpm extract --together page-1.png page-2.png                            # one b
 EXTRACTION_MODEL=claude-sonnet-5-5 pnpm extract fixtures/emails/ba.eml   # compare models
 ```
 
+**Screenshots and pasted text** go through "Add something" on the trip page (`src/features/uploads/`). They
+only need `ANTHROPIC_API_KEY`, are read during the upload request and are never stored. The uploader checks
+the result before it reaches the trip. Design:
+[trip-page.md](./docs/product/trip-page.md#how-an-upload-is-read).
+
 **In production** the app reads raw mail from R2. Set these in Dokploy alongside
 `ANTHROPIC_API_KEY`:
 
@@ -138,7 +143,7 @@ EXTRACTION_MODEL=claude-sonnet-5-5 pnpm extract fixtures/emails/ba.eml   # compa
    bucket is in the EU jurisdiction; the account ID is on the R2 overview page).
 
 Optional: `EXTRACTION_MODEL` (default `claude-haiku-5-5`), `EXTRACTION_DAILY_AI_CAP` (default
-50 Claude calls per trip per day), `EXTRACTION_JOB=off`. Each email's outcome and error are on its
+50 Claude calls per trip per day, for emails and uploads together), `EXTRACTION_JOB=off`. Each email's outcome and error are on its
 `inbound_emails` row, every Claude call and its cost is in `ai_calls`, and the server log has a line per
 email.
 
@@ -163,7 +168,7 @@ src/
   app/                 routes only — keep these thin
     (marketing)/       public pages (landing)
     trips/new/         create-trip screen
-    api/trips/         route handlers
+    api/trips/         route handlers, uploads included
   db/                  Drizzle client, table definitions, migration runner
   components/
     ui/                design-system primitives (Button, Input, Tag, Field, …)

@@ -8,6 +8,7 @@ import { listInboundEmails } from "@/features/inbound/repository";
 import { getTripPage, listSharedItems } from "@/features/trip-page/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
+import { AddSomething } from "@/features/uploads/components/add-something";
 
 // One query per request, shared by the metadata and the page.
 const getTrip = cache(findTripBySlug);
@@ -45,6 +46,13 @@ async function Trip({ slug }: { slug: string }) {
   ]);
   const page = await getTripPage(trip.id, shared);
   return (
-    <TripDashboard trip={trip} items={shared.items} page={page} emails={emails} aiSpend={aiSpend} />
+    <TripDashboard
+      trip={trip}
+      items={shared.items}
+      page={page}
+      emails={emails}
+      aiSpend={aiSpend}
+      addSomething={<AddSomething slug={trip.slug} />}
+    />
   );
 }

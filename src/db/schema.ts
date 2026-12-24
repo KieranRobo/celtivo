@@ -24,6 +24,12 @@ import {
 import type { Plan } from "../features/trip-page/schema";
 import type { ItemHashes } from "../features/trip-page/view";
 import { groupSizeValues } from "../features/trips/schema";
+import {
+  uploadFailureValues,
+  uploadKindValues,
+  uploadStatusValues,
+  type UploadResult,
+} from "../features/uploads/schema";
 
 // Columns are camelCase here and snake_case in Postgres (see `casing` in
 // drizzle.config.ts and ./index.ts). After changing this file, run
@@ -92,6 +98,39 @@ export const inboundEmails = pgTable(
   ],
 );
 
+// One row per upload of screenshots or pasted text. The original is never stored: it's read during
+// the upload request and dropped. `result` is what Claude read, kept only until the uploader
+// confirms or discards it, and for 7 days at most. Rows stay, to count towards the daily limit.
+export const tripUploads = pgTable(
+  "trip_uploads",
+  {
+    // Chosen by the browser, so it can ask about an upload whose response never arrived.
+    id: uuid().primaryKey(),
+    tripId: uuid()
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    // SHA-256 of a secret only the uploading browser holds. Without it an upload can't be seen.
+    secretHash: text().notNull(),
+    kind: text({ enum: uploadKindValues }).notNull(),
+    status: text({ enum: uploadStatusValues }).notNull().default("reading"),
+    // After this, one still "reading" was cut off by a restart and counts as failed.
+    readingUntil: timestamptz().notNull(),
+    // Claude calls set aside for it out of the trip's daily cap.
+    callsReserved: integer().notNull(),
+    failure: text({ enum: uploadFailureValues }),
+    // Private: holds references and door codes the group must not see.
+    result: jsonb().$type<UploadResult>(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index().on(table.tripId, table.createdAt),
+    // What the clean-up looks through.
+    index("trip_uploads_open_index")
+      .on(table.createdAt)
+      .where(sql`${table.status} in ('reading', 'ready')`),
+  ],
+);
+
 // One row per Claude call that reported its tokens, including retries, re-reads and calls whose
 // answer was unusable. Rows are only ever added, so a trip's total never goes down.
 export const aiCalls = pgTable(
@@ -102,6 +141,7 @@ export const aiCalls = pgTable(
       .notNull()
       .references(() => trips.id, { onDelete: "cascade" }),
     emailId: uuid().references(() => inboundEmails.id, { onDelete: "set null" }),
+    uploadId: uuid().references(() => tripUploads.id, { onDelete: "set null" }),
     purpose: text({ enum: aiCallPurposeValues }).notNull(),
     model: text().notNull(),
     inputTokens: integer().notNull(),
@@ -111,7 +151,7 @@ export const aiCalls = pgTable(
     costUsd: numeric({ precision: 14, scale: 9 }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index().on(table.tripId, table.createdAt)],
+  (table) => [index().on(table.tripId, table.createdAt), index().on(table.uploadId)],
 );
 
 // Anything on the trip: a flight, a hotel, a ferry, a babysitter. The columns are what the app
@@ -154,7 +194,9 @@ export const tripItems = pgTable(
     priceMinor: bigint({ mode: "number" }),
     priceCurrency: text(),
 
+    // Where it came from: one or the other.
     sourceEmailId: uuid().references(() => inboundEmails.id, { onDelete: "set null" }),
+    sourceUploadId: uuid().references(() => tripUploads.id, { onDelete: "set null" }),
     extractionPath: text({ enum: extractionPathValues }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

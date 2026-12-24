@@ -118,7 +118,8 @@ Built for flights in 2b, and for any kind of trip item since 2c. Code is in
   Errors retry after 1, 5 and 30 minutes, then fail; refusals, bad requests and expired raw
   mail fail at once. The row keeps the error, any part seen but not read (`missing_parts`, shown as
   "Needs a look"), and the model and tokens of the last successful read.
-- Cost controls: a cap of 50 Claude calls per trip per day, counting retries, re-reads and failures
+- Cost controls: a cap of 50 Claude calls per trip per day, shared with uploads and counting retries,
+  re-reads and failures
   (`EXTRACTION_DAILY_AI_CAP`; over it, emails wait an hour), and text capped at 100k characters.
   Set a spend limit in the Anthropic Console too. Every call is logged in `ai_calls`.
 - Reading again: `pnpm inbound:reread <email-id>` puts a stored email back in the queue, and the new
@@ -145,6 +146,8 @@ To be refined in phase 1/2:
 - `trip_item_people` — item ↔ member, with the name as written on the booking (built without the
   member link, which comes with phase 3)
 - `ai_calls` — built: one row per Claude call, with its tokens and cost
+- `trip_uploads` — built: what was read from screenshots or pasted text, until the uploader confirms it, see
+  [How an upload is read](./trip-page.md#how-an-upload-is-read)
 - `documents` — attachments worth keeping (e-tickets, boarding passes), linked to a booking
 
 ## Extraction
@@ -205,6 +208,8 @@ The real cost risk is abuse or a reprocessing bug, not normal use:
   hidden behind a tap and visible only to the travellers on that booking and the forwarder.
 - **Data minimisation:** don't store passport numbers or payment card fragments at all; strip
   them before storage where possible.
+- **Uploads are never stored.** Screenshots and pasted text are held in memory while they're read. What was
+  read from them is private to the uploader until confirmed, and cleared after 7 days otherwise.
 - **Retention:** delete raw emails and unneeded attachments after a fixed period (e.g. 30 days);
   bookings themselves live as long as the trip.
 - **GDPR:** we process personal data of everyone named on a booking, not just the forwarder.

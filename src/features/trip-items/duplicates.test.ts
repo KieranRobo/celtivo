@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { alreadyOnTrip, duplicateNote, type Matchable } from "./duplicates";
+import { alreadyOnTrip, duplicateNote, likelyMatches, type Matchable } from "./duplicates";
 
 const stay = (title: string, start: string | null, reference: string | null = "TRV909131") => ({
   category: "stay" as const,
@@ -51,7 +51,38 @@ describe("alreadyOnTrip", () => {
   });
 });
 
+describe("likelyMatches", () => {
+  const start = "2027-06-11T16:20";
+  const onTrip = flight("BO8I1Q", start);
+
+  it("treats O and 0, and I and 1, as the same in a reference", () => {
+    expect(likelyMatches(flight("B0811Q", start), [onTrip])).toEqual([0]);
+    expect(likelyMatches(flight("B0811Q", start), [flight("BO8L1Q", start)])).toEqual([]);
+    expect(likelyMatches(flight("BO8I1Q", "2027-06-14T09:00"), [onTrip])).toEqual([]);
+    // An email is matched without asking anyone, so there it must be exact.
+    expect(matched([flight("B0811Q", start)], [onTrip])).toEqual([]);
+  });
+
+  it("matches the same start when a reference is missing, closest title first", () => {
+    const villaA = stay("Villa Azul", "2027-06-11");
+    const villaB = stay("Villa Blanca", "2027-06-11");
+    expect(likelyMatches(stay("Villa Blanca", "2027-06-11", null), [villaA, villaB])).toEqual([
+      1, 0,
+    ]);
+  });
+
+  it("matches a similar title when a date is missing too", () => {
+    const code = (title: string) => stay(title, null, null);
+    expect(likelyMatches(code("Flat gate"), [code("Flat gate code"), code("Pool")])).toEqual([0]);
+  });
+});
+
 describe("duplicateNote", () => {
+  it("flags references that only differ by look-alikes", () => {
+    const start = "2027-06-11T07:10";
+    expect(duplicateNote(flight("BO8I1Q", start), flight("B0811Q", start))).toMatch(/May be/);
+  });
+
   it("flags the same category and start when a reference is missing", () => {
     const known = stay("Hotel Sol", "2027-06-11T15:00");
     expect(duplicateNote(known, stay("Our hotel", "2027-06-11", null))).toMatch(/May be the same/);
