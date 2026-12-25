@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:fake": "tsx scripts/dev-fake.mts",
+    "fake:claude": "node scripts/fake-claude.mts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
