@@ -17,3 +17,13 @@ Before scoping or building a feature, read its phase in the roadmap and the docs
 decision is made or a phase moves on, update these docs in the same change.
 
 `README.md` covers scripts, the stack, the source layout and the design rules.
+
+## Database access
+
+`psql service=celtivo -w -c "…"` queries the hosted Postgres as a superuser. The connection is in
+`~/.pg_service.conf` and `~/.pgpass`, outside the repo: never commit those details.
+
+- Default to read-only: `PGOPTIONS='-c default_transaction_read_only=on' psql service=celtivo -w -c "…"`.
+- Ask before any write, and show the SQL first. Schema changes go through migrations, never by hand.
+- It holds real people's data. Select only the columns needed, and avoid references, `private_details`,
+  prices, tokens and `trip_uploads.result` unless the task needs them.
