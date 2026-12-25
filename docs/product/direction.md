@@ -183,6 +183,12 @@ separate project.
 | 2026-12-24 | Keep the unused `trip_pages` table for one release             | Dropping it in the same deploy would break the old version and rollback            |
 | 2026-12-25 | Logs follow a trip by its id; `LOG_CONTENT=on` adds content    | Shows each step while testing, without private data unless asked for               |
 | 2026-12-25 | Hide every ticket number, found by the words around it         | One booking can hold several, and hiding all codes would lose flights and stops    |
+| 2026-12-25 | The board is a day-by-day timeline, empty days included        | A day of travel read as unrelated cards, with no sign of the gaps between them     |
+| 2026-12-25 | On a free day the board leads with today                       | "Check out in 4 days" isn't what anyone opens the page for                         |
+| 2026-12-25 | Check-in waits until a group travelling together arrives       | On a coach at 15:00, nobody has checked in; separate arrivals keep the set time    |
+| 2026-12-25 | A booking naming as many people as are going is everyone's     | Nicknames can't be matched by name, and a wrong name is worse than none            |
+| 2026-12-25 | Arrivals show only when people travel separately               | Otherwise they repeat the timeline; replaces "two or more flight bookings"         |
+| 2026-12-25 | Place and dates are read from bookings, never saved            | Always up to date; what isn't clear is left out                                    |
 | 2026-12-25 | Anyone in the group can edit or delete any item                | Without accounts a rule about who couldn't be enforced; mistakes get fixed fastest |
 | 2026-12-25 | Deletes are recoverable: the row stays, with Undo after        | No "are you sure?", and reading an email again can't bring the item back           |
 | 2026-12-25 | Editors see that a private value exists, never what it is      | A picked name isn't a login; they can still replace or clear it                    |

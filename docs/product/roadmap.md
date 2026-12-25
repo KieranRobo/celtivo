@@ -200,6 +200,8 @@ pending booking within a minute on production, and duplicates and unknown sender
 
 - ✅ [The board](./trip-page.md#the-board): led by what's on now and next, in a colour per category, all worked out in
   code.
+- ✅ A [day-by-day timeline](./trip-page.md#the-board) with journeys, gaps between plans, free days and check-in after
+  arriving. ⬜ Real "from" and "to" fields for coaches and trains.
 - ✅ Arrivals, and missing return flights, found by code. ⬜ "6 of 9 added", once members exist.
 - ✅ Claude's page plan (layout, clash alerts, checklists, notes) was built, then
   [removed](./trip-page.md#the-page-plan-tried-and-removed).
@@ -220,7 +222,8 @@ pending booking within a minute on production, and duplicates and unknown sender
   editing or deleting the item.
 - **Who arrives when**, and **who's missing** ("6 of 9 flights added") with a nudge (email; WhatsApp
   share link).
-- Map the people on items to members (fuzzy name match + confirm).
+- Map the people on items to members (fuzzy name match + confirm). The board already uses a traveller's name where only
+  one can match, but saves nothing.
 - "How to forward" help: copy address, add as contact, short instructions per mail app.
 - Privacy defaults: booking references hidden; raw emails never shown.
 - Documents attached to bookings (e-tickets) viewable by the travellers on them.

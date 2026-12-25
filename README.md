@@ -40,8 +40,8 @@ pnpm install
 pnpm dev:fake     # http://localhost:3000, with no .env.local needed
 ```
 
-This starts Postgres if it isn't running, a fake Claude, and the dev server. It prints links to three sample trips
-(empty, upcoming and mid-trip) and a command that forwards a sample email. Nothing it does costs money.
+This starts Postgres if it isn't running, a fake Claude, and the dev server. It prints links to four sample trips
+(empty, upcoming, mid-trip and a ski trip) and a command that forwards a sample email. Nothing it does costs money.
 
 The app is unchanged: its Anthropic client is sent to the fake by `ANTHROPIC_BASE_URL`. The code is in
 `scripts/fake-claude/`.
@@ -240,7 +240,7 @@ the result before it reaches the trip. Design:
 3. `R2_ENDPOINT=https://<account-id>.eu.r2.cloudflarestorage.com` (the EU endpoint, because the
    bucket is in the EU jurisdiction; the account ID is on the R2 overview page).
 
-**The trip page** is a board led by what's on now and next, worked out in code (`src/features/trip-board/`).
+**The trip page** is a day-by-day timeline led by what's on now and next, worked out in code (`src/features/trip-board/`).
 It makes no Claude call. Design: [trip-page.md](./docs/product/trip-page.md#the-board).
 
 **Editing and deleting** what's on the trip is in `src/features/item-editing/`. A deleted item keeps its row, with

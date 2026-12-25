@@ -21,6 +21,69 @@ export function maybeSamePerson(a: string, b: string): boolean {
   return one.length === 1 || two.length === 1 || one.at(-1) === two.at(-1);
 }
 
+/**
+ * Whether two lists might have someone in common. A booking that names nobody could be anyone's, so it
+ * might.
+ */
+export const mayShareSomeone = (a: string[], b: string[]): boolean =>
+  a.length === 0 || b.length === 0 || a.some((one) => b.some((two) => maybeSamePerson(one, two)));
+
+/** Each person once, though "Sam" and "Sam Smith" may both be there. */
+export function distinctPeople(names: string[]): string[] {
+  const people: string[] = [];
+  for (const name of names) {
+    if (!people.some((known) => maybeSamePerson(known, name))) people.push(name);
+  }
+  return people;
+}
+
+/**
+ * The traveller a name on a booking belongs to, or null unless there's exactly one it can be. The
+ * first name has to be written out and the same: "J Smith" isn't enough for James, and nobody is told that
+ * James is Jimmy.
+ */
+export function travellerNamed(nameAsWritten: string, travellers: string[]): string | null {
+  const [first = ""] = nameParts(nameAsWritten);
+  if (first.length < 2) return null;
+  const matches = travellers.filter(
+    (traveller) =>
+      (nameParts(traveller)[0] ?? "").length > 1 && maybeSamePerson(nameAsWritten, traveller),
+  );
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/**
+ * Whether a booking is for the whole group: it names as many different people as are going, and at
+ * least one of them is known to be going. Nicknames then don't matter, as James can only be Jimmy. It would
+ * be wrong only if someone who isn't on the list took the place of someone who is.
+ */
+export function isEveryone(names: string[], travellers: string[]): boolean {
+  const people = distinctPeople(names);
+  return (
+    travellers.length > 0 &&
+    people.length === travellers.length &&
+    people.some((name) => travellerNamed(name, travellers) !== null)
+  );
+}
+
+/**
+ * Who a plan is for, by the names the group uses where they can be told: "Sam, Jack Byrne". Null
+ * when it's for everyone, or when the booking names nobody.
+ */
+export function whoFor(names: string[], travellers: string[] = []): string | null {
+  if (names.length === 0 || isEveryone(names, travellers)) return null;
+  const known = names.map((name) => travellerNamed(name, travellers));
+  return names
+    .map((name, index) => {
+      const traveller = known[index];
+      // Two Sams on a booking and one on the list: either could be the one we know.
+      const isOnly =
+        traveller !== null && known.indexOf(traveller) === known.lastIndexOf(traveller);
+      return isOnly ? traveller : displayName(name);
+    })
+    .join(", ");
+}
+
 function sameWord(a: string, b: string): boolean {
   // Airlines often run the title into the name: "SMITH/SAMMR".
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];

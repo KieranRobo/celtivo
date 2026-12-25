@@ -96,7 +96,7 @@ test("edit a flight's legs", async ({ page, request }) => {
   await form.getByRole("button", { name: "Save" }).click();
   const lead = page.getByRole("region", { name: "Up next" });
   await expect(lead.getByRole("heading")).toHaveText("LGW to SVQ");
-  await expect(lead).toContainText("lands 13:20");
+  await expect(lead).toContainText("13:20 Arrives Seville");
 });
 
 test("putting right a flagged item clears its mark", async ({ page, request }, info) => {
@@ -333,7 +333,10 @@ async function openForm(page: Page, title: string, heading?: string) {
     .filter({ has: page.getByRole("heading", { name: heading ?? /./ }) })
     .filter({ has: page.getByRole("button", { name: `Edit ${title}`, includeHidden: true }) })
     .first();
-  await card.getByText("Details", { exact: true }).click();
+  // An item with nothing else to say has its Edit in the open.
+  await expect(card).toBeVisible();
+  const details = card.getByText("Details", { exact: true });
+  if (await details.isVisible()) await details.click();
   await card
     .getByRole("button", { name: `Edit ${title}` })
     .last()

@@ -9,30 +9,67 @@ not been tried on real bookings or a real phone._
 
 ## The board
 
-_Built 2026-12-24 in `src/features/trip-board/`. It makes no Claude call: everything on it comes from the
-database._
-
-![Mid-trip on a desktop](./images/trip-board-mid-trip-desktop.jpg)
+_Built 2026-12-24 in `src/features/trip-board/`, and redesigned as a day-by-day timeline on 2026-12-25. It makes
+no Claude call: everything on it comes from the database._
 
 The page answers "what's on now, and what's next?", and the sooner something is, the bigger it is.
 
 - **Code decides the order, from the clock.** The page moves on by itself while it's open.
 - **The lead** is the timed thing that began most recently and isn't over. With nothing on, it's the next one, with
-  "Free until 18:30". Then come the next two, each later day, and what's done, folded away.
+  "Free until 18:30". The rest of its day follows it, then each later day, and what's done, folded away.
+- **On a free day, today leads,** with "Nothing booked today" and what's next in one line. That's a day of the trip
+  whose next plan is on another day and over 12 hours off, so an early flight still leads the night before.
+- **Days with nothing booked are shown too,** so the trip reads as a whole. Days in a row share one line, however
+  long the trip is.
+- **A journey shows where it leaves and arrives as two rows.** Flights fill it from their legs. A coach or train has one
+  free-text `location`, which is shown as it is: we don't guess which end it means. `JourneyShape` in `journey.ts`
+  is the general shape, ready for real "from" and "to" fields.
+- **Airport names** come from [OurAirports](https://ourairports.com/data/) (public domain), kept in
+  `trip-items/airport-names.json` and rewritten by `scripts/airport-names.mts`. An unknown one shows its code.
+- **The gap between plans** ("1 h 35 min until the coach") is worked out from instants, and shown only when the booking
+  gives the first one's end and the second one's start, each with its time zone, on the same day. There's none next
+  to a check-in or check-out, which are limits rather than appointments, or between plans for different people.
 - **Stays and anything of 12 hours or more run in the background,** as cards with the time left. Checking in, checking
-  out, picking up and returning are moments of their own.
+  out, picking up and returning are moments of their own. Rides of up to 24 hours and all-night parties stay in one piece.
+- **Hire of any kind is picked up and returned,** whatever its category: skis are often filed as an activity. It
+  goes by the words "hire" and "rental".
+- **Checking in waits for the group to arrive:** see [below](#checking-in-after-arriving).
 - **Missing end times are guessed** so things can finish: 2 hours for food and activities, 3 for flights, 1 for the
-  rest. A guess is never shown. Something with a date but no time is never called "on now".
+  rest. **An evening is longer:** a meal from 18:00 lasts until midnight, and a party, or an activity from 20:00, until
+  04:00. It stays under the day it began. A guess is never shown. Something with a date but no time is never called "on now".
 - **One colour per category,** always with an icon, so colour is never the only signal. Travellers get no colours,
   because colour already means the kind of plan.
+- **Names are the group's own,** where a booking's name can be only one traveller: "SMITH/SAM MR" is Sam. The
+  first name must be the same and written out, so James is never taken for Jimmy.
+- **Nobody is named when it's for everyone:** the booking names as many different people as are going, and at least
+  one is known to be. That gets round nicknames. It's wrong only if someone who isn't on the list replaces someone who is.
+  Other names follow "On the booking:", because many bookings name only whoever booked.
 - **Who you are is in the header** ("You're Sam"), and tapping it changes it. "Added by Sam" is inside an item's
   details, or in plain sight when there are none. The list of who's going sits below the board. The board isn't
-  personal yet: on a travel day it can lead with someone else's flight, until names on bookings are matched to
-  travellers (phase 3b).
+  personal yet: on a travel day it can lead with someone else's flight (phase 3b).
 - **"Reading 1 email…" floats at the bottom of the screen,** so it's seen from anywhere and nothing moves for it.
-- **Arrivals come from code:** who lands and who heads home, in order. They show with two or more flight bookings,
-  because the board already shows everything in a single one, and go once every flight is over.
+- **Arrivals come from code:** who lands and who heads home, in order. They show only when people travel on different
+  flights, because otherwise the timeline says it all, and go once every flight is over.
+- **Where and when come from the bookings** if the organiser didn't say: the dates they cover, and the stay's address when
+  there's only one place. Neither is saved, and what isn't clear is left out. An airport or time zone isn't where the group is going.
 - **"Still missing" comes from code too:** who has a flight there and none back.
+
+### Checking in after arriving
+
+A group still on a coach at 15:00 hasn't checked in, whatever time check-in opens. So checking in moves to after
+they arrive ("After you arrive", "Check-in from 15:00"), and stays there for 2 hours or until the next plan. The rule is in
+`check-in.ts`:
+
+1. Take the flights and rides of the day check-in opens, leaving out hire.
+2. Go on only if they carry the whole group: each names everyone, or nobody, and no two overlap. Separate bookings for
+   the same flight count together. Otherwise people arrive separately, and whoever is first can check in at 15:00.
+3. Rides within 3 hours of each other are one trip there.
+4. The trip there counts if it's under way when check-in opens. One that sets off later counts only if it's the day's first
+   and has a flight in it, or the group checks out of another stay that day. A bus at 17:00 on its own could be an
+   evening out from the hotel.
+
+Where a booking doesn't give the arrival, the guessed end is used to place the check-in, and never shown. **It can be wrong**
+when a booking that names nobody is only for some of the group. Even then the card says when check-in opens.
 
 ## Summary
 
@@ -312,7 +349,8 @@ the database or in the logs.
 
 _Built 2026-12-25 in `src/features/item-editing/`._
 
-**Edit** is inside an item's details on the board, and beside "Check this". A stay or a flight is on the board
+**Edit** is inside an item's details on the board, and beside "Check this". An item with nothing else to say has no details to
+open, so its Edit is in plain view. A stay or a flight is on the board
 more than once, and each entry opens the same item. The form and checks are the ones uploads use.
 
 - **Anyone who has picked a name can edit or delete anything.** Someone just looking isn't offered it. The name
@@ -573,7 +611,8 @@ A 20-email trip comes to about 2¢, or roughly $20 per 1,000 trips.
 
 ## Appendix: schemas and prompts
 
-The schemas and prompts are as built. Most field descriptions are
+The schemas and prompts are as built. The rule about a stay's check-in and check-out times was added on 2026-12-25 and
+**hasn't been tried on the live API**: it came after every result under [Validation](#validation). Most field descriptions are
 left out for length. One matters when rebuilding them: times are "local date and time exactly as printed, ISO 8601 without an offset;
 date only when the email gives no time; null when there is no date".
 
@@ -653,6 +692,8 @@ three lists empty when the email holds no confirmed plan, such as an offer or a 
 
 - Copy times exactly as printed; never convert time zones. Use the sent date to settle a missing year,
   and nothing more: a day with no date, such as the Saturday you arrive, is null.
+- A stay starts at the earliest check-in time and ends at the latest check-out time: check-in 15:00 - 23:00 and
+  check-out 07:30 - 11:30 mean it starts at 15:00 and ends at 11:30. Put the full hours in details.
 - Use null when the email doesn't say. Never guess.
 - Put useful facts with no field of their own in details. Leave out marketing and legal text.
 - What the booking costs goes only in price, never in title, details or summary. When one total covers
