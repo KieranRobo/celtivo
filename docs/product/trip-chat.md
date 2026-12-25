@@ -105,6 +105,10 @@ One thing is put right by code: Haiku sometimes wrote "we're skiing" down for th
 - **It used to be taken for a possible duplicate** of "Zephyr Esports ski hire", also an activity starting on 31 December.
   Hire and the activity it's for aren't the same thing, so now they only match when they share a reference. This message is
   added with no question.
+- **It failed the first time it was used for real.** "Ski/Snowboarding from 31st Dec to 4th Jan. Add that activity" was
+  answered with "your trip already has the ski hire", so the duplicate rule never ran. The prompt said not to add what the
+  trip has, but not that hire and its activity differ. It now does, and says to add when unsure, as the code asks about repeats.
+  This wording hasn't been run on the real API yet. The invented trip's hire now has the same dates and says snowboard, as the real one does.
 - **A real possible duplicate is asked about,** and nothing is added until someone says:
 
   ```

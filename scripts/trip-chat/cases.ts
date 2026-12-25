@@ -173,6 +173,22 @@ export const CASES: Case[] = [
       titled: /ski|snowboard/i,
     }),
   },
+  // The hire has the same dates and says snowboard, and is an activity too. It still isn't the snowboarding.
+  ...[
+    "We are going to be Ski/Snowboarding from 31st Dec to 4th Jan. Add that activity to the itinerary",
+    "add snowboarding 31 dec to 4 jan",
+  ].map((message, index): Case => ({
+    name: `skiing beside its hire ${index + 1}`,
+    message,
+    history: [you("Who's going?"), chat("Maya and Jonah are on this trip.")],
+    check: adds({
+      category: "activity",
+      startsLocal: "2026-12-31",
+      endsLocal: "2027-01-04",
+      people: [],
+      titled: /ski|snowboard/i,
+    }),
+  })),
   {
     name: "a meal with a time",
     message: "add lunch at Bar Fictici on new years day, 1pm",
@@ -329,6 +345,16 @@ export const CASES: Case[] = [
     name: "there already",
     message: "we've got dinner at Casa Falsa on the 2nd at 20:30",
     check: (got) => [nothing(got), !got.reply && "it says nothing"],
+  },
+  {
+    name: "the hire is there already",
+    message: "add our snowboard hire from Esports Inventats, 31 Dec to 4 Jan",
+    // Left alone, or added for the app to ask about: `duplicates.ts` matches hire with hire.
+    check: ({ resolved }) => [
+      resolved.edits.length + resolved.removals.length > 0 && "it changed something",
+      resolved.adds.some((add) => !("title" in add && /hire|rental/i.test(add.title))) &&
+        "it added something else",
+    ],
   },
   {
     name: "small talk",
