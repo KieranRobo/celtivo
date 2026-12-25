@@ -3,6 +3,8 @@
 import { XIcon } from "@phosphor-icons/react";
 import type { Ref } from "react";
 
+import { useFloorRef } from "@/features/trip-live/floor";
+
 export type Deleted = { id: string; title: string };
 
 /**
@@ -23,6 +25,7 @@ export function ChangeBar({
   onDismiss: () => void;
 }) {
   const isShown = note !== null || deleted !== undefined;
+  const floor = useFloorRef("change-bar");
   return (
     <div
       ref={ref}
@@ -31,6 +34,7 @@ export function ChangeBar({
       className="pointer-events-none fixed inset-x-3 bottom-[max(68px,calc(env(safe-area-inset-bottom)+60px))] z-30 flex justify-center outline-none"
     >
       <div
+        ref={floor}
         className={
           isShown
             ? "pointer-events-auto flex max-w-[560px] items-center gap-1 rounded-3xl border-2 border-ink bg-neutral-100 py-1 pr-1 pl-5 text-[15px] leading-[1.35] font-bold text-ink"

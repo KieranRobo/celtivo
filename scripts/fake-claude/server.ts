@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
 
+import { answerChat } from "./chat.ts";
 import { FAKE_API_KEY, FAKE_HOST } from "./env.ts";
 import { readSource, type FakeImage, type FakeSource } from "./read.ts";
 
@@ -65,6 +66,7 @@ async function reply(request: Request, slowMs: number): Promise<Reply> {
   const prompt = content.flatMap((block) => (block.type === "text" ? block.text : [])).join("\n");
   const schema = request.output_config?.format?.schema?.properties ?? {};
 
+  if ("changes" in schema) return replyToChat(request, prompt, slowMs);
   if (!("parts" in schema)) {
     return {
       status: 400,
@@ -88,6 +90,19 @@ async function reply(request: Request, slowMs: number): Promise<Reply> {
       const { flights, items } = reading.answer;
       return message(request, prompt, reading.answer, `${flights.length + items.length} item(s)`);
     }
+  }
+}
+
+async function replyToChat(request: Request, prompt: string, slowMs: number): Promise<Reply> {
+  if (/\[fake:slow\]/i.test(prompt)) await wait(slowMs);
+  const reading = answerChat(prompt, request.messages.length > 1);
+  switch (reading.result) {
+    case "error":
+      return { status: 500, body: failure("api_error", "Fake error 500"), note: "error, as asked" };
+    case "refusal":
+      return message(request, prompt, null, "refusal, as asked");
+    case "answer":
+      return message(request, prompt, reading.answer, `${reading.answer.changes.length} change(s)`);
   }
 }
 

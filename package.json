@@ -23,6 +23,7 @@
     "inbound:reread": "tsx scripts/inbound-reread.mts",
     "inbound:deploy": "wrangler deploy -c workers/inbound-email/wrangler.jsonc",
     "extract": "tsx scripts/extract-booking.mts",
+    "chat": "tsx scripts/trip-chat.mts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test:run"
   },
   "dependencies": {

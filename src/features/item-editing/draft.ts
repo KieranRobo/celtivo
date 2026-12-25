@@ -11,7 +11,8 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 export const isChanged = (opened: Draft, draft: Draft) =>
   changedFields(opened.item, draft.item).length > 0 || !isSame(opened.kept, draft.kept);
 
-const NAMES: Record<string, string> = {
+/** What each field is called when talking to people. */
+export const NAMES: Record<string, string> = {
   category: "type",
   kind: "kind",
   title: "title",

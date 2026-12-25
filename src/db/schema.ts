@@ -225,9 +225,14 @@ export const tripItems = pgTable(
     priceMinor: bigint({ mode: "number" }),
     priceCurrency: text(),
 
-    // Where it came from: one or the other.
+    // Where it came from: one of the three.
     sourceEmailId: uuid().references(() => inboundEmails.id, { onDelete: "set null" }),
     sourceUploadId: uuid().references(() => tripUploads.id, { onDelete: "set null" }),
+    // The chat message that added it, by the id the browser gave it. The message itself isn't stored, so
+    // this points at nothing: it stops one that's sent twice from adding twice.
+    sourceChatId: uuid(),
+    // Who added it by chat. For the other two, the email or upload says.
+    addedBy: uuid().references(() => travellers.id, { onDelete: "set null" }),
     extractionPath: text({ enum: extractionPathValues }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 

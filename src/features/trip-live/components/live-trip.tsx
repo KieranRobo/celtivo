@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useFloorRef } from "../floor";
 import { settle, takeSnapshot, type Changes, type Snapshot } from "../keep-place";
 import type { TripStatus } from "../schema";
 import { useTripStatus } from "../use-trip-status";
@@ -115,6 +116,7 @@ export function useHoldPage(isHeld: boolean): { isWaiting: boolean } {
 /** "Reading 1 email…", while there's something to wait for. Floats, so that nothing moves for it. */
 export function WorkLine() {
   const reading = useContext(LiveContext).status?.reading ?? 0;
+  const floor = useFloorRef("work-line");
   return (
     // Always there, or screen readers would miss the words arriving.
     <p
@@ -122,7 +124,10 @@ export function WorkLine() {
       className="pointer-events-none fixed inset-x-4 bottom-4 z-30 m-0 flex justify-center"
     >
       {reading > 0 && (
-        <span className="flex items-center gap-2.5 rounded-full border-2 border-ink bg-neutral-100 px-4 py-2 text-[15px] font-bold text-ink">
+        <span
+          ref={floor}
+          className="flex items-center gap-2.5 rounded-full border-2 border-ink bg-neutral-100 px-4 py-2 text-[15px] font-bold text-ink"
+        >
           <span
             aria-hidden
             className="size-2.5 rounded-full bg-trip-stay motion-safe:animate-pulse"

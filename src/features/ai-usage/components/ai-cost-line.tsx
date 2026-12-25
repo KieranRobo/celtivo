@@ -5,13 +5,14 @@ import type { AiSpend } from "../schema";
  * To remove it, delete this file and its one use in the trip dashboard.
  */
 export function AiCostLine({ spend }: { spend: AiSpend }) {
-  const { emailsRead, uploadsRead, unpricedModels } = spend;
+  const { emailsRead, uploadsRead, chatCalls, unpricedModels } = spend;
   const isComplete = unpricedModels.length === 0;
   return (
     <p data-live="ai-cost" className="m-0 text-[14px] text-neutral-700">
       AI cost so far: {isComplete ? "" : "at least "}
       {formatDollars(spend.dollars)} ({counted(emailsRead, "email")} and{" "}
-      {counted(uploadsRead, "upload")} read)
+      {counted(uploadsRead, "upload")} read
+      {chatCalls > 0 && `, ${counted(chatCalls, "chat call")}`})
       {!isComplete && `. Incomplete: no known price for ${unpricedModels.join(", ")}`}
     </p>
   );

@@ -203,6 +203,16 @@ describe("a ski trip", () => {
     expect(days.map(({ during }) => during.join())).toEqual(["", "", "Ski course", "", "", ""]);
   });
 
+  it("gives the last day of something with no times the same name as the first", () => {
+    const skiing = inMadrid("Skiing", "2027-01-04", "2027-01-07");
+    const { lead, days } = on("2027-01-01T12:00", [skiing]);
+    expect(lead?.title).toBe("Skiing");
+    expect(timesOf(lead!)).toBe("until Thu 7 Jan");
+    expect(byDay(days)).toEqual([["2027-01-05 to 2027-01-06"], ["2027-01-07", "Skiing"]]);
+    expect(days[0].during).toEqual(["Skiing"]);
+    expect(timesOf(days[1].entries[0])).toBe("last day");
+  });
+
   it("measures the gap between plans from instants, across time zones", () => {
     const { restOfDay } = on("2026-12-25T12:00");
     expect(gapBefore(restOfDay[0])).toBe("1 h 35 min until the coach");

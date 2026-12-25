@@ -7,7 +7,12 @@ import { MAX_CALLS_PER_READ } from "@/features/extraction/ai";
 import type { ReviewItem } from "@/features/extraction/items/schema";
 import { isOnTrip } from "@/features/travellers/repository";
 import { editedFields, logItems } from "@/features/trip-items/log";
-import { addUploadItems, matchesOnTrip, type AddedItem } from "@/features/trip-items/repository";
+import {
+  addUploadItems,
+  dismissMatches,
+  matchesOnTrip,
+  type AddedItem,
+} from "@/features/trip-items/repository";
 import { log } from "@/lib/log";
 
 import { checkReviewItems, toReviewItem } from "./review";
@@ -174,6 +179,12 @@ export async function confirmUpload(
     if (isUnseen) return { outcome: "duplicates", matches };
 
     const added = await addUploadItems(tx, { tripId, uploadId: id }, items);
+    // They've said these aren't the same, so the board shouldn't ask everyone again.
+    await dismissMatches(
+      tx,
+      tripId,
+      added.map((item, index) => ({ id: item.id, matches: matches[index].map(({ id }) => id) })),
+    );
     await tx
       .update(tripUploads)
       .set({ status: "confirmed", result: null })

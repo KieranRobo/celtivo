@@ -10,12 +10,14 @@ import {
 
 const stay = (title: string, start: string | null, reference: string | null = "TRV909131") => ({
   category: "stay" as const,
+  kind: "hotel",
   reference,
   title,
   starts: start ? [start] : [],
 });
 const flight = (reference: string | null, ...starts: string[]): Matchable => ({
   category: "flight",
+  kind: "flight",
   reference,
   title: "Flight",
   starts,
@@ -77,13 +79,30 @@ describe("likelyMatches", () => {
     ]);
   });
 
+  it("tells hire from what it's for, unless they share a reference", () => {
+    const at = (kind: string, title: string, start: string, reference: string | null) => ({
+      category: "activity" as const,
+      kind,
+      reference,
+      title,
+      starts: [start],
+    });
+    const hire = at("ski hire", "Esports Falsos ski hire", "2026-12-31T09:00", "HIRE9");
+    const skiing = at("skiing", "Skiing and snowboarding", "2026-12-31", null);
+    expect(likelyMatches(skiing, [hire])).toEqual([]);
+    expect(duplicateNote(skiing, hire)).toBeNull();
+    // The same hire told again, and one booking of both.
+    expect(likelyMatches(at("rental", "Ski rental", "2026-12-31", null), [hire])).toEqual([0]);
+    expect(likelyMatches({ ...skiing, reference: "HIRE9" }, [hire])).toEqual([0]);
+  });
+
   it("matches a similar title when a date is missing too", () => {
     const code = (title: string) => stay(title, null, null);
     expect(likelyMatches(code("Flat gate"), [code("Flat gate code"), code("Pool")])).toEqual([0]);
   });
 });
 
-const places = { kind: "", location: null, endLocation: null, airports: [] };
+const places = { location: null, endLocation: null, airports: [] };
 const possible = (a: Matchable, b: Matchable) =>
   possibleDuplicate({ ...places, ...a }, { ...places, ...b });
 const duplicateNote = (a: Matchable, b: Matchable) => possible(a, b)?.note ?? null;
@@ -116,6 +135,7 @@ describe("possibleDuplicate", () => {
 describe("a journey on two dates under one reference", () => {
   const coach = (title: string, start: string, reference = "FAKE1234"): Matchable => ({
     category: "transport",
+    kind: "coach",
     reference,
     title,
     starts: [start],

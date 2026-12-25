@@ -1,3 +1,5 @@
+import { isHire } from "@/features/trip-board/kinds";
+
 import { directionBetween, type Travelled } from "./direction";
 import type { TripItemCategory } from "./schema";
 
@@ -7,6 +9,8 @@ import type { TripItemCategory } from "./schema";
 
 export type Matchable = {
   category: TripItemCategory;
+  /** "ski hire", "flight": what `isHire` goes by, with the title. */
+  kind: string;
   reference: string | null;
   title: string;
   /** When it starts, as printed. A flight has one for each leg. */
@@ -94,13 +98,19 @@ export function likelyMatches(item: Matchable, existing: Matchable[]): number[] 
 /** With no date to go by, such as a door code in a chat, a similar title is worth asking about. */
 function isUndatedRepeat(a: Matchable, b: Matchable): boolean {
   const canCompare = (a.reference && b.reference) || (a.starts.length > 0 && b.starts.length > 0);
-  return a.category === b.category && !canCompare && titleLikeness(a, b) >= 0.5;
+  return (
+    a.category === b.category &&
+    !canCompare &&
+    isHire(a) === isHire(b) &&
+    titleLikeness(a, b) >= 0.5
+  );
 }
 
 function mayBeSame(a: Matchable, b: Matchable): boolean {
   if (a.category !== b.category) return false;
   if (a.reference && b.reference) return similarReference(a, b) && !datesDisagree(a, b);
-  return sameStart(a, b);
+  // Skis are picked up the day the skiing starts, and both are activities. Hire isn't what it's for.
+  return isHire(a) === isHire(b) && sameStart(a, b);
 }
 
 export type PossibleDuplicate = {

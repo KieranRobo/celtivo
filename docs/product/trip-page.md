@@ -173,7 +173,7 @@ has two stays under one reference, so the second would be thrown away. Instead:
    changed booking isn't lost. Both are marked "check this", unless it's
    [the way back](#the-way-there-and-the-way-back).
 3. With no reference, the same category and start is flagged as a possible duplicate, never merged
-   automatically. This will be common with screenshots. It's worked out when the page is shown, so the
+   automatically. Hire is the exception: ski hire isn't the skiing. This will be common with screenshots. It's worked out when the page is shown, so the
    flag goes when the other item does.
 4. An uploaded item is compared with everything on the trip, with look-alikes in the reference treated as
    equal (O and 0, I and 1). Without two references to compare it goes by the start, and without two dates
@@ -421,7 +421,7 @@ more than once, and each entry opens the same item. The form and checks are the 
   dropped for a flight, which has none.
 - **Saving counts as checking.** What can't be right has to be fixed first, and the "Check this" mark then goes, as
   with uploads. A possible duplicate is worked out when the page is shown, so it stays until one of them changes
-  or goes, or someone says it [looks right](#saying-it-looks-right).
+  or goes, or someone says it [looks right](#saying-it-looks-right). Adding an upload as "different" says so too.
 - **Two people at once:** the second save is refused. Their form then shows the other person's changes with their own on
   top, names any field both changed, and waits for them to save again.
 - **Deleting is immediate, with Undo** until it's dismissed or the page is closed. After that, clearing

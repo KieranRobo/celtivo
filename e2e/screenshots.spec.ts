@@ -66,6 +66,33 @@ test("editing, deleting and undoing", async ({ page, request }, info) => {
   await capture(page, info, "deleted", { fullPage: false });
 });
 
+test("the chat", async ({ page, request }, info) => {
+  await openTrip(page, await createTrip(request));
+  await addText(page, "[fake:several]");
+  const review = page.getByRole("dialog", { name: "Is this right?" });
+  await review.getByRole("button", { name: "Add to trip" }).click();
+  await expect(review).toBeHidden();
+  await capture(page, info, "chat-button", { fullPage: false });
+  await page.getByRole("button", { name: "Ask about the trip" }).click();
+  const chat = page.getByRole("dialog", { name: "Ask about the trip" });
+  await capture(page, info, "chat-empty", { fullPage: false });
+  const steps = [
+    ["chat-question", "When do we check in at Hotel Falso?"],
+    ["chat-added", "We will be ski/snowboarding from 31st Dec - 4th Jan"],
+    ["chat-edit", "edit: Hotel Falso | title=Hotel Nuevo | where=Plaza Inventada 9"],
+    ["chat-duplicate", "activity: Skiing and snowboarding | start=2026-12-31 | end=2027-01-04"],
+    ["chat-remove", "remove: Hotel Falso"],
+    ["chat-failed", "[fake:error]"],
+  ];
+  for (const [name, message] of steps) {
+    await chat.getByLabel("Your message").fill(message);
+    await chat.getByRole("button", { name: "Send" }).click();
+    await expect(chat.getByRole("log")).toContainText(message);
+    await expect(chat.getByText("Thinking…")).toHaveCount(0);
+    await capture(page, info, name, { fullPage: false });
+  }
+});
+
 async function capture(page: Page, info: TestInfo, name: string, { fullPage = true } = {}) {
   const path = info.outputPath(`${name}.png`);
   await page.screenshot({ path, fullPage, animations: "disabled" });

@@ -202,3 +202,8 @@ separate project.
 | 2026-12-25 | A dismissed duplicate returns if what was compared changes     | "Looks right" is about two items as they were, not for good                        |
 | 2026-12-25 | "Looks right" can't accept what can't be right                 | The form refuses it too, and the board couldn't use the times                      |
 | 2026-12-25 | Where a journey ends is its own column; old text isn't split   | Guessing which end a place means could send people to the wrong stop               |
+| 2026-12-25 | The chat adds at once; its edits and removals wait for a tap   | Adding is easy to undo; a forwarded email's text could ask for a change            |
+| 2026-12-25 | The chat is private to the browser and never stored            | Groups have WhatsApp for talking, and we'd be keeping people's messages            |
+| 2026-12-25 | The chat runs on Haiku; Sonnet only if the need shows          | 20 times cheaper, and no wrong date or item in the last live test                  |
+| 2026-12-25 | Up to 15¢ of real Claude calls to test the chat                | A fake can't show how well it understands people; 14.3¢ was used                   |
+| 2026-12-25 | Hire and its activity match only if they share a reference     | Ski hire and skiing often start on the same day                                    |
