@@ -1,4 +1,4 @@
-import type { Price } from "./schema";
+import type { Detail, Price } from "./schema";
 
 /** What must never appear in text the whole group reads. */
 export type Secrets = {
@@ -46,6 +46,26 @@ export function hider({ references, privateValues, prices = [] }: Secrets) {
   ];
   return (text: string): string =>
     patterns.reduce((result, pattern) => result.replace(pattern, HIDDEN), text);
+}
+
+/** The fields of an item that the whole group reads as text, besides its `details`. */
+export const sharedTextFields = ["kind", "title", "summary", "provider", "location"] as const;
+
+/** An item with `hide` run over the text the group reads. */
+export function hideInItem<T extends { details: Detail[] }>(
+  item: T,
+  hide: (text: string) => string,
+) {
+  const safe = {
+    ...item,
+    details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
+  };
+  const text = safe as Record<string, unknown>;
+  for (const field of sharedTextFields) {
+    const value = text[field];
+    if (typeof value === "string") text[field] = hide(value);
+  }
+  return safe;
 }
 
 /**

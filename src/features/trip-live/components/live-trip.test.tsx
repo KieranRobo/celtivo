@@ -103,6 +103,19 @@ describe("LiveTrip", () => {
     expect(refresh).toHaveBeenCalledTimes(2);
   });
 
+  it("follows a trip that goes back to how it was, as when a new item is deleted", async () => {
+    answer = status("b");
+    const serve = open(status("a"));
+    await wait(0);
+    // It changed again before the server read it.
+    serve(status("c"));
+    answer = status("c");
+    await wait(16_000);
+    answer = status("b");
+    await wait(16_000);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
   it("checks every 3 seconds while work is in progress, and says so", async () => {
     answer = status("a", { reading: 2 });
     open(status("a"));
@@ -157,6 +170,18 @@ describe("LiveTrip", () => {
     expect(screen.getByText("Waiting")).toBeInTheDocument();
 
     serve(status("a"), <Holder isHeld={false} />);
+    await wait(0);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays held until everything unfinished is done", async () => {
+    answer = status("b");
+    const upload = <Holder key="upload" isHeld />;
+    const serve = open(status("a"), [upload, <Holder key="edit" isHeld />]);
+    serve(status("a"), [upload, <Holder key="edit" isHeld={false} />]);
+    await wait(30_000);
+    expect(refresh).not.toHaveBeenCalled();
+    serve(status("a"), [upload].slice(1));
     await wait(0);
     expect(refresh).toHaveBeenCalledTimes(1);
   });

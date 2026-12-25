@@ -1,11 +1,13 @@
 import type { Detail, FlightLeg, LegEnd, Price } from "@/features/trip-items/schema";
-import { currencyDecimals, hider, isPriceDetail } from "@/features/trip-items/secrets";
+import { currencyDecimals, hideInItem, hider, isPriceDetail } from "@/features/trip-items/secrets";
 
 import { isTimeZone, normalizeLocalTime, zonedTimeToInstant } from "../time";
 import type { FlightItem, GeneralItem, RawFlight, RawItem, RawLegEnd, TripItem } from "./schema";
 
 // Structured outputs guarantee the shape of Claude's answer, not its sense. These checks blank
 // a field that can't be right, keep the item, and say what happened in `issues`.
+
+export const PRIVATE_IN_SHARED = "private value in shared text";
 
 /** Checks everything read from one source, then hides private values across all of it. */
 export function validateItems(flights: RawFlight[], items: RawItem[]): TripItem[] {
@@ -204,23 +206,9 @@ function hideSecrets(items: TripItem[]): TripItem[] {
   });
 
   return items.map((item) => {
-    const shared = {
-      provider: item.provider && hide(item.provider),
-      details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
-    };
-    const safe: TripItem =
-      item.category === "flight"
-        ? { ...item, ...shared }
-        : {
-            ...item,
-            ...shared,
-            kind: hide(item.kind),
-            title: hide(item.title),
-            summary: hide(item.summary),
-            location: item.location && hide(item.location),
-          };
+    const safe: TripItem = hideInItem(item, hide);
     return JSON.stringify(safe) === JSON.stringify(item)
       ? item
-      : { ...safe, issues: [...safe.issues, "private value in shared text"] };
+      : { ...safe, issues: [...safe.issues, PRIVATE_IN_SHARED] };
   });
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { WarningCircleIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import type { ReviewItem } from "@/features/extraction/items/schema";
 import type { TripItemMatch } from "@/features/trip-items/schema";
 
@@ -346,18 +346,6 @@ function Facts({ item }: { item: ReviewItem }) {
           </div>
         ))}
     </dl>
-  );
-}
-
-function Notice({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex gap-2.5 rounded-control bg-accent-200 px-4 py-3 text-[13.5px] text-accent-900">
-      <WarningCircleIcon size={18} className="mt-0.5 shrink-0" aria-hidden />
-      <div className="min-w-0 break-words">
-        <p className="m-0 font-medium">{title}</p>
-        {children}
-      </div>
-    </div>
   );
 }
 

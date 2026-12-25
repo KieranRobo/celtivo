@@ -207,6 +207,8 @@ pending booking within a minute on production, and duplicates and unknown sender
   a migration, and SQL in `scripts/rollback/` to recreate it.
 - ✅ An open page updates itself, by polling (see
   [trip-page.md](./trip-page.md#keeping-an-open-page-up-to-date)). ⬜ Not tried in Safari.
+- ✅ [Edit and delete](./trip-page.md#editing-and-deleting) anything on the trip, whoever added it, with undo.
+  ⬜ Not done: trying it on a real phone, and a list of deleted items to bring one back after Undo has gone.
 - ⬜ After about five real trips, list the clashes the board didn't make obvious, and decide whether
   [clash alerts come back](./trip-page.md#the-page-plan-tried-and-removed).
 - Done when: forwarding a new email updates the page within two minutes, and opening it makes no AI call.
@@ -214,7 +216,8 @@ pending booking within a minute on production, and duplicates and unknown sender
 
 **3b — The group features** (needs phase 1 accounts)
 
-- Review step: "check this" cards for pending bookings, every field editable, confirm or discard.
+- ~~Review step: "check this" cards for pending bookings, every field editable, confirm or discard.~~ Done in 3a, by
+  editing or deleting the item.
 - **Who arrives when**, and **who's missing** ("6 of 9 flights added") with a nudge (email; WhatsApp
   share link).
 - Map the people on items to members (fuzzy name match + confirm).
@@ -228,7 +231,7 @@ pending booking within a minute on production, and duplicates and unknown sender
 forward flights, everyone can see arrivals on their phone.
 
 **Open questions:** the four in [trip-page.md](./trip-page.md#open-questions-for-review). What does an
-empty board look like on day one? Who can edit or delete a booking — forwarder, organiser, anyone?
+empty board look like on day one?
 
 ---
 

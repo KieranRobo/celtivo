@@ -10,6 +10,7 @@ import {
   VanIcon,
 } from "@phosphor-icons/react";
 
+import { EditButton } from "@/features/item-editing/components/edit-button";
 import { ItemDetails } from "@/features/trip-items/components/item-details";
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
 import type { SharedTripItem, TripItemCategory } from "@/features/trip-items/schema";
@@ -83,12 +84,17 @@ export function TripBoard({
 
   return (
     <div className="flex flex-col gap-2">
+      {/* Keyed, or one thing's open details would pass to whatever takes its place. */}
       <div className={cn("grid gap-2", next && "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]")}>
-        {lead ? <Lead {...show(lead)} board={board} /> : done.length > 0 && <AllDone />}
+        {lead ? (
+          <Lead key={lead.key} {...show(lead)} board={board} />
+        ) : (
+          done.length > 0 && <AllDone />
+        )}
         {next && (
           <div className="grid gap-2 lg:grid-rows-[minmax(0,1fr)_auto]">
-            <Next {...show(next)} label={board.isLeadOn ? "Next" : "After that"} />
-            {then && <Then {...show(then)} />}
+            <Next key={next.key} {...show(next)} label={board.isLeadOn ? "Next" : "After that"} />
+            {then && <Then key={then.key} {...show(then)} />}
           </div>
         )}
       </div>
@@ -345,12 +351,13 @@ function Disc({ category }: { category: TripItemCategory }) {
 function CheckThis({ item }: { item: SharedTripItem }) {
   if (!item.needsCheck) return null;
   return (
-    <p className="relative m-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-[1.35]">
+    <div className="relative m-0 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-[1.35]">
       <span className="rounded-full border-2 border-current px-2 text-[13px] font-bold">
         Check this
       </span>
       {item.duplicateNote}
-    </p>
+      <EditButton item={item} />
+    </div>
   );
 }
 

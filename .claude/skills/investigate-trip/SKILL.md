@@ -73,8 +73,8 @@ from inbound_emails where trip_id = '<id>' order by received_at;
 select id, traveller_id, kind, status, failure, calls_reserved, created_at, reading_until
 from trip_uploads where trip_id = '<id>' order by created_at;
 
--- Items. An issue can quote the value it's about after the colon, so only its name is kept
-select id, category, status, source_email_id, source_upload_id, created_at,
+-- Items. One with deleted_at isn't on the page, and version counts its edits. An issue can quote the value it's about after the colon, so only its name is kept
+select id, category, status, source_email_id, source_upload_id, created_at, version, deleted_at,
        starts_local is not null as has_start, ends_local is not null as has_end,
        time_zone is not null as has_zone, location is not null as has_location,
        array(select split_part(issue, ':', 1) from jsonb_array_elements_text(issues) as issue) as issues
@@ -101,7 +101,8 @@ A flight's legs are in `flight_segments` (`item_id`, `position`, `departure_airp
 Match on ids, and look for:
 
 - **Logged but not stored:** an `item.added` with no row. Items can go legitimately, for example when an email
-  is read again (`replaced` on `email.read`).
+  is read again (`replaced` on `email.read`). Edited and deleted ones are left alone (`item.left_alone`), and people's
+  changes are `item.edited`, `item.deleted` and `item.restored`.
 - **Stored but not logged:** a row newer than the last `app.started` with no lines.
 - **Counts that differ:** `added` on `email.read` or `upload.confirmed` against the items from that source.
 - **Stuck:** `extracting` past `locked_until`, `reading` past `reading_until`, `received` with a `retry_at` long gone,

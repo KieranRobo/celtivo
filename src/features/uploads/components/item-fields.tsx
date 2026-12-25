@@ -1,6 +1,6 @@
 "use client";
 
-import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { LockSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useId, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReviewItem } from "@/features/extraction/items/schema";
+import type { Kept } from "@/features/item-editing/schema";
 import { generalItemCategories, type Detail } from "@/features/trip-items/schema";
+import { cn } from "@/lib/utils";
 
 type Flight = Extract<ReviewItem, { category: "flight" }>;
 type General = Exclude<ReviewItem, { category: "flight" }>;
@@ -26,20 +28,42 @@ const CATEGORY_LABELS: Record<General["category"], string> = {
 
 const EMPTY_END: LegEnd = { airport: null, localTime: null, timeZone: null };
 
-/** Every field of an item that was read, for the uploader to put right. */
+/**
+ * Private values an item has that this person may replace or clear, but not see. `opened` is what
+ * there was when the form opened, and `value` is what's still to be kept.
+ */
+export type HiddenValues = { opened: Kept; value: Kept; onChange: (value: Kept) => void };
+
+/** Every field of an item, to put right what was read or change it later. */
 export function ItemFields({
   item,
+  hidden,
   onChange,
 }: {
   item: ReviewItem;
+  /** Only for an item that's on the trip. An uploader sees all of their own. */
+  hidden?: HiddenValues;
   onChange: (item: ReviewItem) => void;
 }) {
+  const reference = (
+    <HiddenField label="Booking reference" name="reference" hidden={hidden}>
+      {(isReplacing) => (
+        <TextField
+          label="Booking reference"
+          hint={isReplacing ? LEAVE_EMPTY : "hidden from the group"}
+          autoFocus={isReplacing}
+          value={item.reference ?? ""}
+          onChange={(reference) => onChange({ ...item, reference: reference || null })}
+        />
+      )}
+    </HiddenField>
+  );
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 [&_input]:min-h-11 [&_select]:min-h-11 [&_textarea]:min-h-11">
       {item.category === "flight" ? (
-        <FlightFields item={item} onChange={onChange} />
+        <FlightFields item={item} reference={reference} onChange={onChange} />
       ) : (
-        <GeneralFields item={item} onChange={onChange} />
+        <GeneralFields item={item} reference={reference} onChange={onChange} />
       )}
       <LinesField
         label="People"
@@ -58,19 +82,131 @@ export function ItemFields({
           hint="door codes, PINs and passwords; hidden from the group"
           value={item.privateDetails}
           onChange={(privateDetails) => onChange({ ...item, privateDetails })}
-        />
+        >
+          {hidden && <HiddenDetails {...hidden} />}
+        </DetailsField>
       )}
-      <TextField
-        label="Price"
-        hint="hidden from the group, e.g. 312.40 GBP"
-        value={item.price}
-        onChange={(price) => onChange({ ...item, price })}
-      />
+      <HiddenField label="Price" name="price" hidden={hidden}>
+        {(isReplacing) => (
+          <TextField
+            label="Price"
+            hint={isReplacing ? LEAVE_EMPTY : "hidden from the group, e.g. 312.40 GBP"}
+            autoFocus={isReplacing}
+            value={item.price}
+            onChange={(price) => onChange({ ...item, price })}
+          />
+        )}
+      </HiddenField>
     </div>
   );
 }
 
-function GeneralFields({ item, onChange }: { item: General; onChange: (item: General) => void }) {
+const LEAVE_EMPTY = "leave empty to remove it";
+
+/** A stored value that's never sent here: says there is one, until they choose to replace it. */
+function HiddenField({
+  label,
+  name,
+  hidden,
+  children,
+}: {
+  label: string;
+  name: "reference" | "price";
+  hidden?: HiddenValues;
+  children: (isReplacing: boolean) => ReactNode;
+}) {
+  if (!hidden?.opened[name]) return children(false);
+  const { value, onChange } = hidden;
+  if (!value[name]) {
+    return (
+      <div className="flex flex-col">
+        {children(true)}
+        <Button
+          variant="ghost"
+          className="min-h-11 self-start"
+          onClick={() => onChange({ ...value, [name]: true })}
+        >
+          Keep the hidden {label.toLowerCase()}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <p className="m-0 mb-[5px] text-xs text-neutral-700">
+        {label}
+        <span className="text-neutral-600"> — hidden from the group</span>
+      </p>
+      <HiddenValue label={label} onReplace={() => onChange({ ...value, [name]: false })} />
+    </div>
+  );
+}
+
+function HiddenValue({
+  label,
+  isNamed = false,
+  onReplace,
+}: {
+  label: string;
+  /** Whether to say which value it is, when nothing above it does. */
+  isNamed?: boolean;
+  onReplace: () => void;
+}) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 rounded-control border border-neutral-300 bg-neutral-200 pr-1.5 pl-3.5 text-[15px] text-neutral-700">
+      <span className="flex min-w-0 items-center gap-2">
+        <LockSimpleIcon size={16} className="shrink-0" aria-hidden />
+        {isNamed ? `${label}: hidden` : "Hidden"}
+      </span>
+      <Button
+        variant="ghost"
+        className="min-h-11 px-3"
+        aria-label={`Change ${label.toLowerCase()}`}
+        onClick={onReplace}
+      >
+        Change
+      </Button>
+    </div>
+  );
+}
+
+function HiddenDetails({ value, onChange }: HiddenValues) {
+  const set = (index: number, replacement: string | null) =>
+    onChange({
+      ...value,
+      privateDetails: value.privateDetails.map((detail) =>
+        detail.index === index ? { ...detail, value: replacement } : detail,
+      ),
+    });
+  return value.privateDetails.map(({ index, kind, value: replacement }) =>
+    replacement === null ? (
+      <HiddenValue key={index} label={kind} isNamed onReplace={() => set(index, "")} />
+    ) : (
+      <div key={index} className="flex flex-col">
+        <TextField
+          label={`New ${kind === "Wifi" || kind === "PIN" ? kind : kind.toLowerCase()}`}
+          hint={LEAVE_EMPTY}
+          autoFocus
+          value={replacement}
+          onChange={(typed) => set(index, typed)}
+        />
+        <Button variant="ghost" className="min-h-11 self-start" onClick={() => set(index, null)}>
+          Keep the hidden one
+        </Button>
+      </div>
+    ),
+  );
+}
+
+function GeneralFields({
+  item,
+  reference,
+  onChange,
+}: {
+  item: General;
+  reference: ReactNode;
+  onChange: (item: General) => void;
+}) {
   const id = useId();
   const set = (changes: Partial<General>) => onChange({ ...item, ...changes });
   return (
@@ -121,13 +257,13 @@ function GeneralFields({ item, onChange }: { item: General; onChange: (item: Gen
         value={item.location}
         onChange={(location) => set({ location })}
       />
-      <Row>
+      <Row isTopAligned>
         <TextField
           label="Booked with"
           value={item.provider}
           onChange={(provider) => set({ provider })}
         />
-        <ReferenceField value={item.reference} onChange={(reference) => set({ reference })} />
+        {reference}
       </Row>
       <TextField
         label="Summary"
@@ -139,7 +275,15 @@ function GeneralFields({ item, onChange }: { item: General; onChange: (item: Gen
   );
 }
 
-function FlightFields({ item, onChange }: { item: Flight; onChange: (item: Flight) => void }) {
+function FlightFields({
+  item,
+  reference,
+  onChange,
+}: {
+  item: Flight;
+  reference: ReactNode;
+  onChange: (item: Flight) => void;
+}) {
   const set = (changes: Partial<Flight>) => onChange({ ...item, ...changes });
   const setLeg = (changed: number, changes: Partial<Leg>) =>
     set({
@@ -149,13 +293,13 @@ function FlightFields({ item, onChange }: { item: Flight; onChange: (item: Fligh
     });
   return (
     <>
-      <Row>
+      <Row isTopAligned>
         <TextField
           label="Booked with"
           value={item.provider}
           onChange={(provider) => set({ provider })}
         />
-        <ReferenceField value={item.reference} onChange={(reference) => set({ reference })} />
+        {reference}
       </Row>
       {item.segments.map((leg, index) => (
         <Group
@@ -236,8 +380,10 @@ function LegEndFields({
   );
 }
 
-const Row = ({ children }: { children: ReactNode }) => (
-  <div className="grid items-end gap-4 sm:grid-cols-2">{children}</div>
+const Row = ({ children, isTopAligned }: { children: ReactNode; isTopAligned?: boolean }) => (
+  <div className={cn("grid gap-4 sm:grid-cols-2", isTopAligned ? "items-start" : "items-end")}>
+    {children}
+  </div>
 );
 
 function Group({
@@ -279,17 +425,20 @@ function TextField({
   value,
   onChange,
   isLong,
+  autoFocus,
 }: {
   label: string;
   hint?: string;
   value: string;
   onChange: (value: string) => void;
   isLong?: boolean;
+  autoFocus?: boolean;
 }) {
   const id = useId();
   const props = {
     id,
     value,
+    autoFocus,
     autoComplete: "off",
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
   };
@@ -297,23 +446,6 @@ function TextField({
     <Field label={label} hint={hint} htmlFor={id}>
       {isLong ? <Textarea rows={3} {...props} /> : <Input {...props} />}
     </Field>
-  );
-}
-
-function ReferenceField({
-  value,
-  onChange,
-}: {
-  value: string | null;
-  onChange: (value: string | null) => void;
-}) {
-  return (
-    <TextField
-      label="Booking reference"
-      hint="hidden from the group"
-      value={value ?? ""}
-      onChange={(reference) => onChange(reference || null)}
-    />
   );
 }
 
@@ -419,16 +551,20 @@ function DetailsField({
   hint,
   value,
   onChange,
+  children,
 }: {
   legend: string;
   hint?: string;
   value: Detail[];
   onChange: (value: Detail[]) => void;
+  /** Shown above the details that can be typed over. */
+  children?: ReactNode;
 }) {
   const set = (changed: number, changes: Partial<Detail>) =>
     onChange(value.map((pair, index) => (index === changed ? { ...pair, ...changes } : pair)));
   return (
     <Group legend={legend} hint={hint}>
+      {children}
       {value.map((pair, index) => (
         <div
           key={index}

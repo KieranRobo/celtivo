@@ -2,8 +2,9 @@
 
 _Proposed 2026-12-23. Built: reading emails, storage and duplicate matching (`src/features/extraction/items/`,
 `src/features/trip-items/`), screenshots and pasted text (`src/features/uploads/`), the board
-(`src/features/trip-board/`), and keeping an open page up to date (`src/features/trip-live/`). Tried and
-removed: [Claude's page plan](#the-page-plan-tried-and-removed). Not built: editing items on the trip. It has
+(`src/features/trip-board/`), [editing and deleting](#editing-and-deleting) (`src/features/item-editing/`), and
+keeping an open page up to date (`src/features/trip-live/`). Tried and
+removed: [Claude's page plan](#the-page-plan-tried-and-removed). It has
 not been tried on real bookings or a real phone._
 
 ## The board
@@ -83,6 +84,9 @@ open-ended remainder.
 | `price_minor`, `price_currency`       | What the booking cost, in pence or cents. Private: for expense splitting later   |
 | `source_email_id`, `source_upload_id` | Where the item came from: one or the other                                       |
 | `extraction_path`                     | As now                                                                           |
+| `version`                             | Goes up with every edit, so a save over a newer version is refused               |
+| `read_as`                             | Category, title and dates as first read. Set once someone has edited the item    |
+| `deleted_at`                          | When it was taken off the trip. The row stays                                    |
 
 - **Flights** keep `flight_segments`, because legs, airports and two time zones per leg need real
   columns. Nothing else gets its own table until a feature needs one.
@@ -108,8 +112,9 @@ The migration (`0003_trip_items.sql`) drops `bookings`, `booking_travellers` and
 A unique key can't do this. `kind` is free text ("car hire" and "car rental"), and a two-hotel package
 has two stays under one reference, so the second would be thrown away. Instead:
 
-1. Reprocessing an email replaces the items that came from that email, unless someone has edited them.
-   (Editing isn't built, so today it replaces them all.)
+1. Reprocessing an email replaces the items that came from that email, unless someone has edited or deleted
+   them. Those stay as they are, and what was read is matched to them by what they said when first read
+   (`readBefore`), so nothing is added twice and nothing deleted comes back.
 2. An item from another email matches an existing one with the same reference and category. If several
    match, compare start date and title. A match adds nothing: the first copy stays as it was. If both
    have dates and none agree, it isn't a match. The item is added, and both are marked "check this", so
@@ -124,6 +129,10 @@ has two stays under one reference, so the second would be thrown away. Instead:
 5. Reading an email again never touches items from an upload. An email that arrives after an upload of the
    same booking, with exactly the same reference, adds nothing, as in rule 2. If the references only look
    alike, it's added and both are flagged.
+6. Deleted items match nothing, so a new email or upload of the same booking is added: someone sent it on
+   purpose, and it mustn't vanish. From an email, it's marked "Matches something deleted from the trip",
+   because a mail rule can forward things nobody chose to. An uploader has just confirmed theirs, so it isn't
+   marked. Only a new email does this: reading an older one again adds nothing that was deleted since.
 
 ### What reading costs
 
@@ -273,6 +282,33 @@ the database or in the logs.
 - Images and PDFs attached to forwarded emails, which we ignore today, could use the same extraction next.
   PDFs are untested.
 
+## Editing and deleting
+
+_Built 2026-12-25 in `src/features/item-editing/`._
+
+**Edit** is inside an item's details on the board, and beside "Check this". A stay or a flight is on the board
+more than once, and each entry opens the same item. The form and checks are the ones uploads use.
+
+- **Anyone who has picked a name can edit or delete anything.** Someone just looking isn't offered it. The name
+  is checked against the trip's list and logged, but it's a label, not a login.
+- **Private values never reach the editor.** The form says there is a reference, a price or a door code, and
+  offers to change it. Left alone, it stays as it is. For private details it gives a word of ours ("Wifi", "PIN"),
+  not the stored label, which can hold the code itself.
+- **The hider still runs.** Text someone types is searched for every private value on the trip, and they're told
+  when something was hidden. A field showing "[hidden]" that's left alone keeps its stored text. If it's edited, the
+  word is saved as it stands.
+- **Clearing a private value doesn't reveal it.** The page hides a value only while an item still has it, so on
+  replacing or clearing one we first hide it for good in the trip's other text and email subjects.
+- **Saving counts as checking.** What can't be right has to be fixed first, and the "Check this" mark then goes, as
+  with uploads. A possible duplicate is worked out when the page is shown, so it stays until one of them changes
+  or goes.
+- **Two people at once:** the second save is refused. Their form then shows the other person's changes with their own on
+  top, names any field both changed, and waits for them to save again.
+- **Deleting is immediate, with Undo** until it's dismissed or the page is closed. After that, clearing
+  `deleted_at` in the database brings an item back. Nothing removes deleted items for good yet, and their private
+  values are still hidden everywhere.
+- **The page is held while the form is open,** as for uploads.
+
 ## The page plan, tried and removed
 
 _Built and removed on 2026-12-24. No real group had used it._
@@ -330,7 +366,7 @@ Built in `src/features/trip-live/`. An open page polls `GET /api/trips/<slug>/st
 
 - **The answer is a fingerprint and whether work is in progress,** never trip content. It's one query, about
   1 ms, never cached, with no Claude call.
-- **The fingerprint covers everything the page shows.** Travellers, items, people and flight legs go in by
+- **The fingerprint covers everything the page shows,** and so leaves out deleted items. Travellers, items, people and flight legs go in by
   row version, so no reference, door code or forwarding address is hashed. **Anything new on the page has to be added to that query**
   (`repository.ts`), or open pages won't notice it.
 - **Pending uploads aren't in it.** Reading one changes the AI cost, which the page already shows everyone.
@@ -344,7 +380,7 @@ Built in `src/features/trip-live/`. An open page polls `GET /api/trips/<slug>/st
 - **The reader's place is kept.** The topmost thing on screen stays where it was, even when it moves to
   another card, and open details stay open. New items fade in, unless reduced motion is on. Screen
   readers hear "1 new item on the trip" politely.
-- **The page is held while an upload is unfinished:** the dialog is open, an upload is still being read or
+- **The page is held while an edit or an upload is unfinished:** a dialog is open, an upload is still being read or
   failed to send, or it has unsaved edits. `router.refresh()` becomes a full page load when the server is down
   or was just deployed, which would lose what's typed. If the trip changes meanwhile, the page says so.
 - After a deploy, the next change therefore reloads open pages in full, once.

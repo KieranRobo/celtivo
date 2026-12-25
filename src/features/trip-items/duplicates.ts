@@ -29,8 +29,43 @@ export function alreadyOnTrip(incoming: Matchable[], existing: Matchable[]): Map
       return [{ index, candidateIndex, score }];
     }),
   );
-  pairs.sort((a, b) => b.score - a.score);
+  return bestPairs(pairs);
+}
 
+/**
+ * The positions in `read` of what an email said before, on reading it again, each with its position in
+ * `before`. It's the same email, so less will do than between two: the wording, a category or a
+ * misread date can change from one reading to the next. `before` must hold everything it yielded, or what's
+ * left would be taken for the wrong one.
+ */
+export function readBefore(read: Matchable[], before: Matchable[]): Map<number, number> {
+  const pairs = read.flatMap((item, index) =>
+    before.flatMap((candidate, candidateIndex) => {
+      const isSameCategory = item.category === candidate.category;
+      const likeness = titleLikeness(item, candidate);
+      const isSame = isSameCategory
+        ? likeness >= 0.5 ||
+          sameStart(item, candidate) ||
+          (sameReference(item, candidate) && !datesDisagree(item, candidate))
+        : likeness >= 0.5 && shareDate(item, candidate);
+      if (!isSame) return [];
+      const score =
+        (sameReference(item, candidate) ? 1 : 0) +
+        (shareDate(item, candidate) ? 2 : 0) +
+        (sameStart(item, candidate) ? 1 : 0) +
+        (isSameCategory ? 1 : 0) +
+        2 * likeness;
+      return [{ index, candidateIndex, score }];
+    }),
+  );
+  return bestPairs(pairs);
+}
+
+/** Takes the best matches first, using each side once. */
+function bestPairs(
+  pairs: { index: number; candidateIndex: number; score: number }[],
+): Map<number, number> {
+  pairs.sort((a, b) => b.score - a.score);
   const matched = new Map<number, number>();
   const used = new Set<number>();
   for (const { index, candidateIndex } of pairs) {

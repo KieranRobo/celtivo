@@ -1,14 +1,7 @@
-import { execFile } from "node:child_process";
-import { writeFile } from "node:fs/promises";
-import { promisify } from "node:util";
+import { expect, test } from "@playwright/test";
 
-import { expect, test, type Page } from "@playwright/test";
-
-import { APP_URL, e2eEnv } from "./settings";
+import { addressOn, emailSaying, forward, NEXT_CHECK } from "./email";
 import { createTrip, openTrip } from "./trip";
-
-/** An open page can take 15 seconds to look for changes. */
-const NEXT_CHECK = { timeout: 30_000 };
 
 test("a forwarded email arrives on the open page", async ({ page, request }) => {
   await openTrip(page, await createTrip(request));
@@ -49,21 +42,3 @@ test("an email Claude can't read says so", async ({ page, request }, info) => {
   await expect(emails.getByText("Couldn't read")).toBeVisible(NEXT_CHECK);
   await expect(page.getByRole("heading", { name: "Nothing booked yet" })).toBeVisible();
 });
-
-const addressOn = (page: Page) =>
-  page.getByText(/^lisbon-sam-[a-z0-9]{8}@celtivo\.space$/).innerText();
-
-/** `pnpm inbound:send`, which does what the Email Worker does. */
-async function forward(file: string, address: string) {
-  const { stdout } = await promisify(execFile)(
-    process.execPath,
-    ["scripts/inbound-send.ts", file, address],
-    { env: { ...process.env, ...e2eEnv(), APP_URL } },
-  );
-  expect(stdout.trim()).toBe("stored");
-}
-
-async function emailSaying(body: string, file: string) {
-  await writeFile(file, `From: Sam <sam@example.com>\nSubject: Fwd: Booking\n\n${body}\n`);
-  return file;
-}

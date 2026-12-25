@@ -81,7 +81,7 @@ An email that gets a 500 is tried again after a minute; a 400 fails at once.
 copies need their own of all three. `.env.local` can't override any setting that matters here, including the key.
 
 **Data.** It uses its own database, `celtivo_fake`, so `pnpm dev` with a real key never picks up what it leaves behind.
-Each start moves the sample trips' dates to today and keeps what you added. To start again, stop it and run
+Each start moves the sample trips' dates to today and keeps what you added, edited or deleted. To start again, stop it and run
 `docker compose exec db dropdb -U celtivo celtivo_fake`. It refuses a database that isn't on this machine, or whose
 name doesn't end in `_fake`.
 
@@ -201,7 +201,8 @@ wakes it through Postgres `NOTIFY`, and it also polls every minute. Design:
 **Locally** it reads raw mail from `.inbound/` (where `pnpm inbound:send` writes).
 
 To read a stored email again, for example after changing the prompt, use its `inbound_emails` id. The
-running app does the reading, and the new items replace the old ones. Each reading adds to the trip's AI
+running app does the reading, and the new items replace the old ones, except any that someone has edited or
+deleted on the trip: those stay as they are. Each reading adds to the trip's AI
 cost. Raw emails are deleted after 30 days and can't be read again after that.
 
 ```bash
@@ -242,6 +243,10 @@ the result before it reaches the trip. Design:
 **The trip page** is a board led by what's on now and next, worked out in code (`src/features/trip-board/`).
 It makes no Claude call. Design: [trip-page.md](./docs/product/trip-page.md#the-board).
 
+**Editing and deleting** what's on the trip is in `src/features/item-editing/`. A deleted item keeps its row, with
+`trip_items.deleted_at` set, so a query that lists items for people has to leave those out. Design:
+[trip-page.md](./docs/product/trip-page.md#editing-and-deleting).
+
 **An open trip page** updates itself by polling `GET /api/trips/<slug>/status` (`src/features/trip-live/`).
 Anything new shown on the page must be added to the query there. Design:
 [trip-page.md](./docs/product/trip-page.md#keeping-an-open-page-up-to-date).
@@ -263,6 +268,7 @@ claude.call req=91c8… trip=9f27… upload=49b3… reading=text in=4210 out=890
 item.read req=91c8… trip=9f27… upload=49b3… category=stay has=provider,location,start lacks=end issues=end
 upload.confirmed req=7245… trip=9f27… upload=49b3… read=1 added=1 edited=endsLocal
 item.added req=7245… trip=9f27… upload=49b3… item=7c5d… category=stay
+item.edited req=c01a… trip=9f27… item=7c5d… traveller=51e0… edited=startsLocal
 ```
 
 - **Finding the id:** logs never hold the trip's link, because it opens the trip. Look it up with
@@ -355,7 +361,7 @@ start with [direction.md](./docs/product/direction.md) and
 
 ## Not built yet
 
-- Auth — anyone can create a trip, and anyone with its link can pick any traveller's name or edit the
-  list. Until then, the
+- Auth — anyone can create a trip, and anyone with its link can pick any traveller's name, edit the
+  list, and edit or delete any item. Until then, the
   extraction job reads mail from any sender who has a trip or traveller address.
 - `/sign-in` and `/support` (currently fall through to the 404 page).

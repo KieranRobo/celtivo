@@ -5,6 +5,7 @@ import {
   Component,
   createContext,
   createRef,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -25,10 +26,11 @@ type Live = {
   status: TripStatus | null;
   /** The trip has changed, but the page is being held as it is. */
   isWaiting: boolean;
-  setIsHeld: (isHeld: boolean) => void;
+  /** Holds the page until the function it returns is called. */
+  hold: () => () => void;
 };
 
-const LiveContext = createContext<Live>({ status: null, isWaiting: false, setIsHeld: () => {} });
+const LiveContext = createContext<Live>({ status: null, isWaiting: false, hold: () => () => {} });
 
 /** Keeps the trip page up to date while it's open. The design is in docs/product/trip-page.md. */
 export function LiveTrip({
@@ -43,24 +45,33 @@ export function LiveTrip({
 }) {
   const router = useRouter();
   const { data, dataUpdatedAt, isFetchedAfterMount, isError } = useTripStatus(slug);
-  const [isHeld, setIsHeld] = useState(false);
+  // A count, because an upload and an edit can both be unfinished.
+  const [holders, setHolders] = useState(0);
+  const isHeld = holders > 0;
+  const hold = useCallback(() => {
+    setHolders((count) => count + 1);
+    return () => setHolders((count) => count - 1);
+  }, []);
   const [isRefreshing, startRefresh] = useTransition();
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 });
-  /** The last refresh: which answer it was for, so that each causes one at most. */
-  const last = useRef({ answer: 0, fingerprint: "", at: 0 });
+  /** The last refresh: which answer it was for, so that each causes one at most, and what the page showed. */
+  const last = useRef({ answer: 0, fingerprint: "", from: "", at: 0 });
 
   // An answer left from an earlier visit is older than the page.
   const latest = isFetchedAfterMount ? data : undefined;
   const fingerprint = latest?.fingerprint ?? rendered.fingerprint;
-  const isBehind = fingerprint !== rendered.fingerprint;
+  const from = rendered.fingerprint;
+  const isBehind = fingerprint !== from;
 
   useEffect(() => {
     if (!isBehind || isHeld || isRefreshing || last.current.answer === dataUpdatedAt) return;
     const now = Date.now();
-    if (last.current.fingerprint === fingerprint && now - last.current.at < TRY_AGAIN_MS) return;
-    last.current = { answer: dataUpdatedAt, fingerprint, at: now };
+    // Only if the page hasn't changed since: a trip can go back to how it was, when an item is deleted.
+    const isRepeat = last.current.fingerprint === fingerprint && last.current.from === from;
+    if (isRepeat && now - last.current.at < TRY_AGAIN_MS) return;
+    last.current = { answer: dataUpdatedAt, fingerprint, from, at: now };
     startRefresh(() => router.refresh());
-  }, [isBehind, isHeld, isRefreshing, dataUpdatedAt, fingerprint, router]);
+  }, [isBehind, isHeld, isRefreshing, dataUpdatedAt, fingerprint, from, router]);
 
   const announce = ({ newItems, isDifferent }: Changes) => {
     if (!isDifferent) return;
@@ -76,7 +87,7 @@ export function LiveTrip({
       value={{
         status: isError ? null : (latest ?? rendered),
         isWaiting: isBehind && isHeld,
-        setIsHeld,
+        hold,
       }}
     >
       <KeepPlace version={rendered.fingerprint} onChange={announce}>
@@ -96,11 +107,8 @@ export function LiveTrip({
  * page again, and anything unfinished on it is lost.
  */
 export function useHoldPage(isHeld: boolean): { isWaiting: boolean } {
-  const { isWaiting, setIsHeld } = useContext(LiveContext);
-  useEffect(() => {
-    setIsHeld(isHeld);
-    return () => setIsHeld(false);
-  }, [isHeld, setIsHeld]);
+  const { isWaiting, hold } = useContext(LiveContext);
+  useEffect(() => (isHeld ? hold() : undefined), [isHeld, hold]);
   return { isWaiting };
 }
 

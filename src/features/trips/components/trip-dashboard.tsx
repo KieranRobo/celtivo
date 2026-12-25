@@ -4,6 +4,7 @@ import { AiCostLine } from "@/features/ai-usage/components/ai-cost-line";
 import type { AiSpend } from "@/features/ai-usage/schema";
 import { InboundEmailList } from "@/features/inbound/components/inbound-email-list";
 import type { InboundEmail } from "@/features/inbound/schema";
+import { ItemEditor } from "@/features/item-editing/components/item-editor";
 import { TripBoard } from "@/features/trip-board/components/trip-board";
 import { TripDay } from "@/features/trip-board/components/trip-day";
 import type { SharedTripItem } from "@/features/trip-items/schema";
@@ -75,7 +76,9 @@ export function TripDashboard({
           {addSomething}
         </header>
 
-        <TripBoard items={items} now={now} />
+        <ItemEditor>
+          <TripBoard items={items} now={now} />
+        </ItemEditor>
 
         <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 font-sans lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
           <section
