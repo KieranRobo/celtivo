@@ -1,4 +1,5 @@
-import type { Price } from "./schema";
+import { findBookingNumbers } from "./booking-numbers";
+import type { Detail, Price } from "./schema";
 
 /** What must never appear in text the whole group reads. */
 export type Secrets = {
@@ -10,9 +11,10 @@ export type Secrets = {
 const HIDDEN = "[hidden]";
 
 /**
- * Returns a function that hides the given values wherever they turn up in a text. The prompt
- * forbids putting them in shared text, but Haiku still slips now and then, and some senders put
- * the reference in the subject line.
+ * Returns a function that hides the given values wherever they turn up in a text, and any other ticket
+ * or booking number that the words around it give away. The prompt forbids putting them in shared
+ * text, but Haiku still slips now and then, and some senders put the reference in the subject line.
+ * For a whole item, use `hideInItem`.
  */
 export function hider({ references, privateValues, prices = [] }: Secrets) {
   const anyCase = new Set<string>();
@@ -23,6 +25,9 @@ export function hider({ references, privateValues, prices = [] }: Secrets) {
     if (characters.length < 4) continue;
     // Longer references may be printed in groups: "4839 201 176", "CC-88213".
     const pattern = [...characters].join(characters.length >= 6 ? "[\\s-]?" : "-?");
+    // A booking for three has three tickets, often numbered in a row: hide 01 to 99 of the same series.
+    if (/^\p{L}.{4,}\d{2}$/u.test(characters))
+      anyCase.add(pattern.replace(/\d(\D*)\d$/, "\\d$1\\d"));
     // One with no digits, like QWERTY, could be a word or a name: match it only as printed.
     if (/\d/.test(characters)) anyCase.add(pattern);
     else if (characters.length >= 5) exactCase.add(escape(reference!.trim()));
@@ -45,8 +50,78 @@ export function hider({ references, privateValues, prices = [] }: Secrets) {
     ...wholeWords(exactCase, "gu"),
   ];
   return (text: string): string =>
-    patterns.reduce((result, pattern) => result.replace(pattern, HIDDEN), text);
+    patterns.reduce((result, pattern) => result.replace(pattern, HIDDEN), hideBookingNumbers(text));
 }
+
+/** What an item says to the whole group. A flight that's still being read has only some of it. */
+export type GroupText = {
+  kind?: string;
+  title?: string;
+  summary?: string | null;
+  provider: string | null;
+  location?: string | null;
+  details: Detail[];
+};
+
+/**
+ * An item as the group may see it: `hide`, from `hider`, applied to all its text. A detail with nothing
+ * left to say, such as "Voucher: [hidden]", is dropped.
+ */
+export function hideInItem<T extends GroupText>(item: T, hide: (text: string) => string): T {
+  const safe = { ...item };
+  for (const field of ["kind", "title", "summary", "provider", "location"] as const) {
+    const text = item[field];
+    if (text) Object.assign(safe, { [field]: hide(text) });
+  }
+  safe.details = item.details.flatMap((detail) => {
+    // The label can be what says the value is a ticket number.
+    const value = hide(replaceNumbers(detail.value, numbersInValue(detail)));
+    return saysNothing(value) ? [] : { label: hide(detail.label), value };
+  });
+  return safe;
+}
+
+/**
+ * The ticket, voucher and other booking numbers in an item's shared text. Hide them in the trip's other
+ * items too, and keep them in `privateDetails`: whoever booked may need them.
+ */
+export function bookingNumbersIn(item: GroupText): Detail[] {
+  const texts = [item.kind, item.title, item.summary, item.provider, item.location];
+  const found = [
+    ...texts.flatMap((text) => (text ? findBookingNumbers(text) : [])),
+    ...item.details.flatMap((detail) => [
+      ...findBookingNumbers(detail.label),
+      ...numbersInValue(detail).map((number) => ({ ...number, label: detail.label })),
+    ]),
+  ];
+  return [...new Map(found.map(({ label, value }) => [value, { label, value }])).values()];
+}
+
+function numbersInValue({ label, value }: Detail) {
+  const start = label.length + 2;
+  return findBookingNumbers(`${label}: ${value}`)
+    .filter((number) => number.start >= start)
+    .map((number) => ({ ...number, start: number.start - start, end: number.end - start }));
+}
+
+const hideBookingNumbers = (text: string) => replaceNumbers(text, findBookingNumbers(text));
+
+function replaceNumbers(text: string, numbers: { start: number; end: number }[]): string {
+  if (numbers.length === 0) return text;
+  const hidden = numbers.reduceRight(
+    (result, { start, end }) => result.slice(0, start) + HIDDEN + result.slice(end),
+    text,
+  );
+  // "[hidden], [hidden] and [hidden]" says no more than one does.
+  return hidden.replace(
+    /\[hidden\](?:[\s,;/&+]*(?:(?:and|y|i|et|und|e)\s+)?\[hidden\])+/gi,
+    HIDDEN,
+  );
+}
+
+const saysNothing = (value: string) =>
+  value.includes(HIDDEN) &&
+  !/[\p{L}\p{N}]/u.test(value.replaceAll(HIDDEN, "").replace(/\b(?:and|y|i|et|und|e)\b/gi, ""));
 
 /**
  * Hides anything in an email's subject that looks like a booking reference. Subjects are listed
