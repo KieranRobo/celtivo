@@ -1,20 +1,26 @@
+import { ChatAnswers } from "@/features/marketing/components/chat-answers";
 import { ClosingCta } from "@/features/marketing/components/closing-cta";
+import { ExampleTrips } from "@/features/marketing/components/example-trips";
 import { Hero } from "@/features/marketing/components/hero";
 import { HowItWorks } from "@/features/marketing/components/how-it-works";
+import { Privacy } from "@/features/marketing/components/privacy";
 import { SiteFooter } from "@/features/marketing/components/site-footer";
 import { SiteHeader } from "@/features/marketing/components/site-header";
-import { Testimonial } from "@/features/marketing/components/testimonial";
-import { WhatYouGet } from "@/features/marketing/components/what-you-get";
+import { WaysIn } from "@/features/marketing/components/ways-in";
+import { exampleTrips } from "@/features/marketing/example-trips";
+import { airportNames } from "@/features/trip-items/airports";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-neutral-100 bg-[radial-gradient(1000px_560px_at_86%_-140px,var(--color-accent-300),transparent_60%),radial-gradient(760px_620px_at_-6%_14%,var(--color-accent-2-300),transparent_56%),radial-gradient(900px_500px_at_50%_100%,var(--color-accent-2-200),transparent_62%)]">
+    <div className="page-ground">
       <SiteHeader />
       <main>
         <Hero />
+        <ChatAnswers />
+        <ExampleTrips airports={airportNames(exampleTrips.flatMap(({ items }) => items))} />
+        <WaysIn />
         <HowItWorks />
-        <WhatYouGet />
-        <Testimonial />
+        <Privacy />
         <ClosingCta />
       </main>
       <SiteFooter />

@@ -2,9 +2,7 @@
 
 import { Dialog } from "radix-ui";
 
-import { boardFont } from "@/components/brand/board-font";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 import type { Traveller } from "../schema";
 import { AddNameForm } from "./add-name-form";
@@ -32,11 +30,7 @@ export function WhoAreYou({
         <Dialog.Content
           // A stray tap shouldn't count as "just looking".
           onInteractOutside={(event) => event.preventDefault()}
-          // Outside the page's own element, so it needs the typeface again.
-          className={cn(
-            boardFont.variable,
-            "fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[88dvh] max-w-[440px] -translate-y-1/2 flex-col gap-5 overflow-y-auto overscroll-contain rounded-[30px] bg-neutral-100 p-6 font-board text-ink shadow-card-lg sm:p-8",
-          )}
+          className="fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[88dvh] max-w-[440px] -translate-y-1/2 flex-col gap-5 overflow-y-auto overscroll-contain rounded-[30px] bg-neutral-100 p-6 text-ink shadow-card-lg sm:p-8"
         >
           <div>
             <Dialog.Title className="m-0 mb-2 text-[40px] leading-none font-extrabold tracking-[-0.03em]">
@@ -73,7 +67,7 @@ export function WhoAreYou({
           />
 
           <Dialog.Close asChild>
-            <Button variant="ghost" className="min-h-11 self-center px-4">
+            <Button variant="ghost" className="self-center px-4">
               {closeLabel}
             </Button>
           </Dialog.Close>

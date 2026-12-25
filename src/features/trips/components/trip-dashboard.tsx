@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { CopyButton } from "@/components/ui/copy-button";
 import { AiCostLine } from "@/features/ai-usage/components/ai-cost-line";
 import type { AiSpend } from "@/features/ai-usage/schema";
 import { InboundEmailList } from "@/features/inbound/components/inbound-email-list";
@@ -14,10 +15,11 @@ import { YouLine } from "@/features/travellers/components/you-line";
 import { YourAddress } from "@/features/travellers/components/your-address";
 import type { Traveller } from "@/features/travellers/schema";
 import { WorkLine } from "@/features/trip-live/components/live-trip";
+import { cn } from "@/lib/utils";
 
 import { aboutTrip } from "../about";
 import type { Trip } from "../schema";
-import { CopyLink } from "./copy-link";
+import { FirstSteps } from "./first-steps";
 
 const createdDate = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -48,8 +50,12 @@ export function TripDashboard({
 }) {
   const details = aboutTrip(trip, items);
 
+  const isEmpty = items.length === 0;
+  // All there is to go on until a booking has a date.
+  const place = [trip.destination, trip.roughDates].filter(Boolean).join(", ");
+
   return (
-    <div className="font-board">
+    <div>
       <TravellerProvider slug={trip.slug} travellers={travellers}>
         <header className="flex flex-wrap items-center gap-2 px-2 pt-3.5 pb-3 sm:px-3 sm:pt-5">
           <div className="mr-auto min-w-0 flex-[1_1_100px]">
@@ -60,7 +66,7 @@ export function TripDashboard({
               {trip.name}
             </h1>
             <div className="flex flex-wrap items-center gap-x-2.5 text-[14px] leading-[1.35]">
-              <TripDay items={items} now={now} />
+              {(isEmpty && place) || <TripDay items={items} now={now} />}
               <YouLine />
             </div>
           </div>
@@ -73,60 +79,80 @@ export function TripDashboard({
           {addSomething}
         </header>
 
-        <TripBoard
-          items={items}
-          now={now}
-          travellers={travellers.map(({ name }) => name)}
-          airports={airportNames(items)}
-        />
+        {isEmpty ? (
+          <FirstSteps name={trip.name} url={trip.url} />
+        ) : (
+          <TripBoard
+            items={items}
+            now={now}
+            travellers={travellers.map(({ name }) => name)}
+            airports={airportNames(items)}
+          />
+        )}
 
-        <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 font-sans lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+        <div
+          className={cn(
+            "mt-2 grid grid-cols-[minmax(0,1fr)] gap-2",
+            !isEmpty && "lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]",
+          )}
+        >
           <section
             aria-label="About this trip"
-            className="rounded-[30px] bg-neutral-100 px-[clamp(20px,3vw,40px)] pt-7 pb-8 text-neutral-900"
+            className="rounded-[30px] bg-neutral-100 px-[clamp(20px,3vw,40px)] pt-6 pb-7 text-ink"
           >
-            <p className="m-0 mb-3 text-xs text-neutral-700 tabular-nums">
-              Created {createdDate.format(new Date(trip.createdAt))}
-            </p>
+            <TravellerList />
+            <InboundEmailList emails={emails} />
             <dl
               data-live="details"
-              className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 empty:hidden sm:grid-cols-2"
+              className="m-0 mb-7 grid gap-x-8 gap-y-3 empty:hidden sm:grid-cols-2"
             >
               {details.map((detail) => (
-                <div key={detail.label} className="min-w-0 bg-neutral-100 px-4 py-3.5">
-                  <dt className="mb-1 text-xs text-neutral-600">{detail.label}</dt>
-                  <dd className="m-0 text-[15px] break-words text-neutral-900">{detail.value}</dd>
+                <div key={detail.label} className="min-w-0">
+                  <dt className="text-[15px]">{detail.label}</dt>
+                  <dd className="m-0 text-[18px] leading-[1.3] font-bold break-words">
+                    {detail.value}
+                  </dd>
                 </div>
               ))}
             </dl>
-
-            <TravellerList />
-            <InboundEmailList emails={emails} />
+            <p className="m-0 text-[14px] text-neutral-700">
+              Created {createdDate.format(new Date(trip.createdAt))}
+            </p>
             <AiCostLine spend={aiSpend} />
           </section>
 
-          <aside
-            id="share"
-            data-live="share"
-            className="rounded-[30px] bg-section bg-[radial-gradient(600px_300px_at_90%_-10%,var(--color-section-glow),transparent_66%)] px-[clamp(24px,3vw,40px)] py-8"
-          >
-            <h2 className="mb-3 block font-sans text-[11px] font-normal tracking-[0.1em] text-accent-300 uppercase">
-              Share the trip
-            </h2>
-            <p className="m-0 mb-5 text-[13px] leading-5 text-[color-mix(in_srgb,var(--color-neutral-100)_74%,transparent)]">
-              Drop this link in the group chat so everyone lands on this page.
-            </p>
-            <CopyLink url={trip.url} />
-
-            <h2 className="mt-9 mb-3 block font-sans text-[11px] font-normal tracking-[0.1em] text-accent-300 uppercase">
-              Forward your bookings
-            </h2>
-            <p className="m-0 mb-5 text-[13px] leading-5 text-[color-mix(in_srgb,var(--color-neutral-100)_74%,transparent)]">
-              Flights, stays, tickets: forward the confirmation email to this address and it lands
-              on the trip.
-            </p>
-            <YourAddress />
-          </aside>
+          {/* An empty trip leads with both of these instead. */}
+          {!isEmpty && (
+            <aside className="flex flex-col gap-2">
+              <section
+                id="share"
+                data-live="share"
+                className="rounded-[30px] bg-ink-raised px-[clamp(20px,2.4vw,30px)] py-[26px]"
+              >
+                <h2 className="m-0 mb-2.5 text-[30px] tracking-[-0.03em]">Share the trip</h2>
+                <p className="m-0 mb-4 text-[16px] leading-[1.4]">
+                  Drop this link in the group chat so everyone lands on this page.
+                </p>
+                <p className="m-0 mb-3 text-[17px] font-bold break-all">{trip.url}</p>
+                <CopyButton
+                  text={trip.url}
+                  copiedMessage="Trip link copied"
+                  size="lg"
+                  className="w-full"
+                >
+                  Copy link
+                </CopyButton>
+              </section>
+              <section className="flex-1 rounded-[30px] bg-ink-raised px-[clamp(20px,2.4vw,30px)] py-[26px]">
+                <h2 className="m-0 mb-2.5 text-[30px] tracking-[-0.03em]">Forward your bookings</h2>
+                <p className="m-0 mb-4 text-[16px] leading-[1.4]">
+                  Flights, stays, tickets: forward the confirmation email to this address and it
+                  lands on the trip.
+                </p>
+                <YourAddress />
+              </section>
+            </aside>
+          )}
         </div>
         <WorkLine />
       </TravellerProvider>

@@ -252,8 +252,8 @@ function Group({
   children: ReactNode;
 }) {
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-3 rounded-control border border-neutral-300 p-4">
-      <legend className="px-1 text-xs text-neutral-700">
+    <fieldset className="m-0 flex min-w-0 flex-col gap-3 rounded-2xl border border-neutral-300 p-4">
+      <legend className="px-1 text-[14px] text-neutral-700">
         {legend}
         {hint && <span className="text-neutral-600"> — {hint}</span>}
       </legend>

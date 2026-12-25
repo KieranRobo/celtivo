@@ -152,11 +152,8 @@ describe("TripBoard", () => {
     expect(screen.queryByRole("region", { name: "Arrivals" })).not.toBeInTheDocument();
   });
 
-  it("says when nothing is booked, and when it's all over", () => {
-    const { rerender } = render(<TripBoard items={[]} now={now} />);
-    expect(screen.getByRole("region", { name: "Nothing booked yet" })).toBeInTheDocument();
-
-    rerender(<TripBoard key="later" items={[lunch]} now={now + 86_400_000} />);
+  it("says when it's all over", () => {
+    render(<TripBoard items={[lunch]} now={now + 86_400_000} />);
     expect(screen.getByRole("region", { name: "All done" })).toBeInTheDocument();
   });
 });

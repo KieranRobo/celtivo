@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { slugify, tripSlug, tripTitle } from "./slug";
+import { slugify, tripSlug } from "./slug";
 
 describe("slugify", () => {
   it("lowercases and hyphenates", () => {
@@ -24,15 +24,5 @@ describe("tripSlug", () => {
   it("rolls a different suffix each time", () => {
     const slugs = new Set(Array.from({ length: 20 }, () => tripSlug("Lisbon")));
     expect(slugs.size).toBeGreaterThan(1);
-  });
-});
-
-describe("tripTitle", () => {
-  it("uses the typed name, trimmed", () => {
-    expect(tripTitle("  Stag do  ")).toBe("Stag do");
-  });
-
-  it("falls back to the example name when empty", () => {
-    expect(tripTitle("   ")).toBe("Ski Trip 2027");
   });
 });

@@ -113,9 +113,9 @@ export function ReviewForm({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
       {original && (
         <div className="min-w-0 lg:order-2">
-          <h3 className="m-0 mb-2 text-[14px] text-neutral-900">What you added</h3>
+          <h3 className="m-0 mb-2 text-[16px] text-neutral-900">What you added</h3>
           {original.type === "text" ? (
-            <p className="m-0 max-h-60 overflow-y-auto rounded-control border border-neutral-300 bg-neutral-200 p-3 text-[13px] break-words whitespace-pre-wrap text-neutral-800 lg:max-h-[60vh]">
+            <p className="m-0 max-h-60 overflow-y-auto rounded-2xl border border-neutral-300 bg-neutral-200 p-3 text-[15px] break-words whitespace-pre-wrap text-neutral-800 lg:max-h-[60vh]">
               {original.text}
             </p>
           ) : (
@@ -146,11 +146,11 @@ export function ReviewForm({
         ))}
 
         <div className="sticky bottom-0 -mx-1 flex flex-col gap-3 border-t border-neutral-300 bg-neutral-100 px-1 pt-4 pb-[max(20px,env(safe-area-inset-bottom))]">
-          <p role="alert" className="m-0 text-[13px] text-danger-600 empty:hidden">
+          <p role="alert" className="m-0 text-[15px] text-danger-600 empty:hidden">
             {problem}
           </p>
           {isUndecided && (
-            <p className="m-0 text-[13px] text-neutral-700">
+            <p className="m-0 text-[15px] text-neutral-700">
               Say whether it&apos;s already on the trip before adding it.
             </p>
           )}
@@ -165,7 +165,7 @@ export function ReviewForm({
                 Add to trip
               </Button>
             ) : (
-              <p className="m-0 self-center text-[13px] text-neutral-700">Nothing left to add.</p>
+              <p className="m-0 self-center text-[15px] text-neutral-700">Nothing left to add.</p>
             )}
             <Button size="lg" variant="secondary" disabled={isBusy} onClick={discard}>
               Discard
@@ -192,13 +192,13 @@ function Entry({
   return (
     <section
       aria-label={title}
-      className="flex flex-col gap-4 rounded-control border border-neutral-300 p-4"
+      className="flex flex-col gap-4 rounded-2xl border border-neutral-300 p-4"
     >
       <div className="flex items-start justify-between gap-3">
         <h3 className="m-0 min-w-0 text-[17px] leading-6 break-words text-neutral-900">{title}</h3>
         <Button
           variant="secondary"
-          className="min-h-11 shrink-0 px-4"
+          className="shrink-0"
           aria-expanded={isEditing}
           onClick={() => onChange({ isEditing: !isEditing })}
         >
@@ -223,7 +223,7 @@ function Entry({
       )}
 
       {isFromImage && (
-        <p className="m-0 text-[13px] text-neutral-700">
+        <p className="m-0 text-[15px] text-neutral-700">
           {item.reference ? (
             <>
               <strong className="font-medium">Check the reference</strong> against your image.
@@ -243,10 +243,10 @@ function Entry({
         />
       )}
       {matches.length === 0 && isOneOfSeveral && (
-        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px]">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[16px]">
           <input
             type="checkbox"
-            className="size-5 accent-accent-600"
+            className="size-5 accent-trip-stay"
             checked={isAdding ?? false}
             onChange={(event) => onChange({ isAdding: event.target.checked })}
           />
@@ -271,11 +271,11 @@ function Duplicate({
     { value: true, label: "It's different, so add it too" },
   ];
   return (
-    <fieldset className="m-0 rounded-control border border-accent-400 bg-accent-100 px-4 pt-2 pb-3">
-      <legend className="px-1 text-[13px] font-medium text-accent-800">
+    <fieldset className="m-0 rounded-2xl border border-accent-400 bg-accent-100 px-4 pt-2 pb-3">
+      <legend className="px-1 text-[15px] font-medium text-accent-800">
         Is this already on the trip?
       </legend>
-      <ul className="m-0 mb-1 list-none p-0 text-[14px]">
+      <ul className="m-0 mb-1 list-none p-0 text-[16px]">
         {matches.map((match) => (
           <li key={match.id}>
             {[match.title, match.startsLocal && formatTime(match.startsLocal)]
@@ -287,11 +287,11 @@ function Duplicate({
       {choices.map(({ value, label }) => (
         <label
           key={label}
-          className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[14px]"
+          className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[16px]"
         >
           <input
             type="radio"
-            className="size-5 shrink-0 accent-accent-600"
+            className="size-5 shrink-0 accent-trip-stay"
             checked={isAdding === value}
             onChange={() => onChoose(value)}
           />
@@ -336,7 +336,7 @@ function Facts({ item }: { item: ReviewItem }) {
     ["Summary", isFlight ? null : item.summary],
   );
   return (
-    <dl className="m-0 grid grid-cols-[minmax(0,2fr)_minmax(0,5fr)] gap-x-4 gap-y-1.5 text-[14px]">
+    <dl className="m-0 grid grid-cols-[minmax(0,2fr)_minmax(0,5fr)] gap-x-4 gap-y-1.5 text-[16px]">
       {facts
         .filter(([, value]) => value)
         .map(([label, value], index) => (
@@ -351,7 +351,7 @@ function Facts({ item }: { item: ReviewItem }) {
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex gap-2.5 rounded-control bg-accent-200 px-4 py-3 text-[13.5px] text-accent-900">
+    <div className="flex gap-2.5 rounded-2xl bg-accent-200 px-4 py-3 text-[15px] text-accent-900">
       <WarningCircleIcon size={18} className="mt-0.5 shrink-0" aria-hidden />
       <div className="min-w-0 break-words">
         <p className="m-0 font-medium">{title}</p>

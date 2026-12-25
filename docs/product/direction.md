@@ -182,6 +182,10 @@ separate project.
 | 2026-12-24 | Clash alerts return only if real trips show the need           | Two of five trips with a missed clash, then 19 of 20 found with no wrong facts   |
 | 2026-12-24 | Keep the unused `trip_pages` table for one release             | Dropping it in the same deploy would break the old version and rollback          |
 | 2026-12-25 | Logs follow a trip by its id; `LOG_CONTENT=on` adds content    | Shows each step while testing, without private data unless asked for             |
+| 2026-12-25 | One look everywhere, taken from the trip page                  | The landing page and forms looked like a different product                       |
+| 2026-12-25 | The landing page only promises what works today                | It pitched polls, booking and payments, which don't exist                        |
+| 2026-12-25 | Create a trip one question at a time                           | Only two answers are needed; the rest can be skipped                             |
+| 2026-12-25 | An empty trip leads with its link, then ways to add a booking  | The board had nothing to show on day one                                         |
 | 2026-12-25 | Hide every ticket number, found by the words around it         | One booking can hold several, and hiding all codes would lose flights and stops  |
 | 2026-12-25 | The board is a day-by-day timeline, empty days included        | A day of travel read as unrelated cards, with no sign of the gaps between them   |
 | 2026-12-25 | On a free day the board leads with today                       | "Check out in 4 days" isn't what anyone opens the page for                       |
