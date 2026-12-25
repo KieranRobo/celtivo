@@ -87,12 +87,31 @@ name doesn't end in `_fake`.
 
 **Only the fake,** for tests that start the app themselves: run `pnpm fake:claude`, wait for
 `http://127.0.0.1:4010/health`, and start the app with `ANTHROPIC_BASE_URL=http://127.0.0.1:4010` and
-`ANTHROPIC_API_KEY=fake-key-for-local-use`. The fake refuses any other key. Forwarded emails need `next dev`: a production
-build reads them only from R2.
+`ANTHROPIC_API_KEY=fake-key-for-local-use`. The fake refuses any other key. Forwarded emails need
+`next dev`, or a stand-in for R2 like the one in `e2e/start-fakes.ts`: a production build reads them only from R2.
 
 The answers must fit the schema in `src/features/extraction/items/schema.ts`, and
 `scripts/fake-claude/fake-claude.test.ts` checks that with the app's own code. It can't show whether the real API accepts
 a schema, or how well Claude reads something: that still takes `pnpm extract`.
+
+## End-to-end tests
+
+```bash
+pnpm exec playwright install chromium   # once
+pnpm test:e2e
+```
+
+This builds the app and runs that production build, on a desktop and a phone screen, with the
+[fake Claude](#running-without-claude) and a stand-in for R2. Nothing real is used, whatever is in `.env.local`.
+
+- **Database:** `celtivo_e2e_fake` on the local Postgres, emptied at the start of every run. `E2E_DATABASE_URL` changes
+  it; the name must end in `_e2e_fake`.
+- **Ports:** 3100 to 3102. `E2E_PORT` changes the first. It stops if one is taken, rather than test whatever is there.
+- **Screenshots** of the trip page are in `test-results/`, for looking through. Nothing compares them.
+- To run some of the tests: `pnpm test:e2e email --project mobile`. Running `playwright test` directly skips making the
+  database.
+- **A new test** makes its own trip (`e2e/trip.ts`), so tests can run in any order. Only the screenshots use the sample
+  trips.
 
 ## Docker
 
