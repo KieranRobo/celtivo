@@ -14,7 +14,7 @@ import type { TripItem } from "@/features/extraction/items/schema";
 
 import { alreadyOnTrip, duplicateNote, likelyMatches, type Matchable } from "./duplicates";
 import type { FlightLeg, SharedTripItem, TripItemMatch } from "./schema";
-import { hider, type Secrets } from "./secrets";
+import { bookingNumbersIn, hideInItem, hider, type Secrets } from "./secrets";
 
 /** What was saved, for the log. That has to wait until the transaction commits. */
 export type AddedItem = { id: string; item: TripItem };
@@ -78,10 +78,11 @@ export async function matchesOnTrip(
   items: TripItem[],
 ): Promise<TripItemMatch[][]> {
   const onTrip = await itemsOnTrip(tx, tripId);
+  const hide = hider(await listTripSecrets(tripId, tx));
   return items.map((item) =>
     likelyMatches(matchable(item), onTrip).map((index) => {
       const { id, title, starts } = onTrip[index];
-      return { id, title, startsLocal: starts.at(0) ?? null };
+      return { id, title: hide(title), startsLocal: starts.at(0) ?? null };
     }),
   );
 }
@@ -325,36 +326,47 @@ function toLeg(segment: typeof flightSegments.$inferSelect): FlightLeg {
   };
 }
 
-/** The trip's items with its private values hidden, wherever another booking repeats them. */
+/**
+ * The trip's items with its private values hidden, wherever another booking repeats them. This also
+ * covers items stored before ticket numbers were kept out of their text.
+ */
 export async function listSharedItems(tripId: string): Promise<SharedTripItem[]> {
   const [items, secrets] = await Promise.all([listTripItems(tripId), listTripSecrets(tripId)]);
   const hide = hider(secrets);
-  const text = (value: string | null) => value && hide(value);
+  // A private value can be the name a booking is under, which isn't a secret here.
+  const hideInName = hider({ ...secrets, privateValues: [] });
   return items.map((item) => ({
-    ...item,
-    kind: hide(item.kind),
-    title: hide(item.title),
-    summary: text(item.summary),
-    provider: text(item.provider),
-    location: text(item.location),
-    duplicateNote: text(item.duplicateNote),
-    details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
+    ...hideInItem(item, hide),
+    people: item.people.map(hideInName),
+    legs: item.legs.map((leg) => ({ ...leg, airline: leg.airline && hide(leg.airline) })),
   }));
 }
 
 /** Everything about the trip's items that must not appear in text the group reads. */
-export async function listTripSecrets(tripId: string): Promise<Secrets> {
-  const rows = await db
+export async function listTripSecrets(
+  tripId: string,
+  tx: Transaction | typeof db = db,
+): Promise<Secrets> {
+  const rows = await tx
     .select({
       reference: tripItems.reference,
       privateDetails: tripItems.privateDetails,
       minor: tripItems.priceMinor,
       currency: tripItems.priceCurrency,
+      kind: tripItems.kind,
+      title: tripItems.title,
+      summary: tripItems.summary,
+      provider: tripItems.provider,
+      location: tripItems.location,
+      details: tripItems.details,
     })
     .from(tripItems)
     .where(eq(tripItems.tripId, tripId));
   return {
-    references: rows.map((row) => row.reference),
+    references: rows.flatMap((row) => [
+      row.reference,
+      ...bookingNumbersIn(row).map(({ value }) => value),
+    ]),
     privateValues: rows.flatMap((row) => row.privateDetails.map(({ value }) => value)),
     prices: rows.map(({ minor, currency }) =>
       minor !== null && currency ? { minor, currency } : null,
