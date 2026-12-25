@@ -1,6 +1,6 @@
 import type { RawFlight, RawItem, ReviewItem, TripItem } from "@/features/extraction/items/schema";
 import { validateItems } from "@/features/extraction/items/validate";
-import type { Price } from "@/features/trip-items/schema";
+import { isContradiction, type Price } from "@/features/trip-items/schema";
 import { currencyDecimals } from "@/features/trip-items/secrets";
 
 import type { EntryProblem } from "./schema";
@@ -37,6 +37,8 @@ export function toReviewItem(item: TripItem): ReviewItem {
     timeZone: item.timeZone,
     endTimeZone: item.endTimeZone,
     location: item.location ?? "",
+    // Uploads read before there was one don't have it.
+    endLocation: item.endLocation ?? "",
     people: item.people,
     details: item.details,
     privateDetails: item.privateDetails,
@@ -63,7 +65,9 @@ export function checkReviewItems(reviewed: ReviewItem[]): {
   const checked = validateItems(flights, general);
   const items = order.map(({ list, at }) => checked[list === "flights" ? at : flights.length + at]);
   const problems = items.flatMap((item, index) => {
-    const messages = item.issues.filter((issue) => /can't use|before it/.test(issue));
+    const messages = item.issues.filter(
+      (issue) => /can't use/.test(issue) || isContradiction(issue),
+    );
     if (item.category !== "flight" && !item.title) messages.push("title: it needs one");
     return messages.length > 0 ? [{ index, messages }] : [];
   });

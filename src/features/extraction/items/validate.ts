@@ -1,3 +1,4 @@
+import { isJourney } from "@/features/trip-board/kinds";
 import type { Detail, FlightLeg, LegEnd, Price } from "@/features/trip-items/schema";
 import {
   bookingNumbersIn,
@@ -82,6 +83,8 @@ function validateItem(raw: RawItem): GeneralItem {
     provider: clean(raw.provider),
     reference: clean(raw.reference),
     location: clean(raw.location),
+    // Only a journey ends somewhere else. The forms don't offer it for anything else either.
+    endLocation: isJourney(raw) ? clean(raw.endLocation) : null,
     startsLocal: starts.localTime,
     endsLocal: ends.localTime,
     timeZone,

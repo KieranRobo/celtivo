@@ -198,3 +198,7 @@ separate project.
 | 2026-12-25 | Editors see that a private value exists, never what it is      | A picked name isn't a login; they can still replace or clear it                    |
 | 2026-12-25 | A deleted booking that's sent again is added and marked        | It must not vanish, and must not slip back in unnoticed                            |
 | 2026-12-25 | A second save over someone's edit is refused, then merged      | Neither person's change is lost without them knowing                               |
+| 2026-12-25 | A journey the other way isn't a duplicate; unclear ones are    | A return often shares its reference; a changed booking must still be noticed       |
+| 2026-12-25 | A dismissed duplicate returns if what was compared changes     | "Looks right" is about two items as they were, not for good                        |
+| 2026-12-25 | "Looks right" can't accept what can't be right                 | The form refuses it too, and the board couldn't use the times                      |
+| 2026-12-25 | Where a journey ends is its own column; old text isn't split   | Guessing which end a place means could send people to the wrong stop               |

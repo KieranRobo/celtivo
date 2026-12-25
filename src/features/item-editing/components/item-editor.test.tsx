@@ -39,6 +39,7 @@ const view: EditView = {
     timeZone: "Europe/Madrid",
     endTimeZone: null,
     location: "",
+    endLocation: "",
     people: [],
     details: [],
     privateDetails: [],
@@ -68,12 +69,12 @@ beforeEach(() => {
   });
 });
 
-const page = () => (
+const page = (items = [dinner]) => (
   <QueryClientProvider client={new QueryClient()}>
     <LiveTrip slug={slug} rendered={{ fingerprint: "a", reading: 0 }}>
       <TravellerProvider slug={slug} travellers={travellers}>
         <ItemEditor>
-          <TripBoard items={[dinner]} now={Date.parse("2027-06-12T12:00:00Z")} />
+          <TripBoard items={items} now={Date.parse("2027-06-12T12:00:00Z")} />
         </ItemEditor>
       </TravellerProvider>
     </LiveTrip>
@@ -95,6 +96,8 @@ it("isn't offered to someone who is just looking", async () => {
   render(page());
   await user.click(await screen.findByRole("button", { name: "Just looking" }));
   expect(screen.queryByRole("button", { name: /^Edit/, hidden: true })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Looks right/ })).not.toBeInTheDocument();
+  expect(screen.getByText("Check this")).toBeInTheDocument();
 });
 
 it("saves an edit with a hidden reference left as it is, and holds the page meanwhile", async () => {
@@ -191,4 +194,66 @@ it("deletes, and undoes it", async () => {
     `DELETE /api/trips/${slug}/items/i1`,
     `POST /api/trips/${slug}/items/i1/restore`,
   ]);
+});
+
+const coach = item("i2", {
+  category: "transport",
+  kind: "coach",
+  title: "Coach",
+  startsLocal: "2027-06-13T10:00",
+  timeZone: "Europe/Madrid",
+  version: 2,
+  needsCheck: true,
+  duplicateNote: "Same booking as another item, but on a different date",
+  duplicate: { id: "i3", version: 5 },
+});
+const coachLater = {
+  ...coach,
+  id: "i3",
+  title: "Later coach",
+  startsLocal: "2027-06-15T10:00",
+  version: 5,
+  duplicate: { id: "i2", version: 2 },
+};
+
+it("accepts a possible duplicate for both items, and carries on from the same card", async () => {
+  const user = userEvent.setup();
+  render(page([coach, coachLater, dinner]));
+  answers = [Response.json({ outcome: "accepted" })];
+  await user.click(await screen.findByRole("button", { name: "Looks right: Coach" }));
+  expect(await screen.findByText("Marked Coach as right, and the item it matched.")).toBeVisible();
+  expect(calls).toEqual([
+    {
+      method: "POST",
+      url: `/api/trips/${slug}/items/i2/accept`,
+      body: { travellerId: "t1", version: 2, other: { id: "i3", version: 5 } },
+    },
+  ]);
+  // Only the dinner still has its mark, before the page has even caught up.
+  expect(screen.getAllByText("Check this")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Edit Coach" })).toHaveFocus();
+  expect(screen.queryByRole("button", { name: "Looks right: Later coach" })).toBeNull();
+});
+
+it("leaves the mark when it wasn't accepted, and says why", async () => {
+  const user = userEvent.setup();
+  render(page());
+  const press = async () =>
+    user.click(await screen.findByRole("button", { name: "Looks right: Casa Falsa" }));
+  answers = [
+    Response.json({ outcome: "changed" }, { status: 409 }),
+    Response.json(
+      { outcome: "check-fields", problems: ["ends before it starts"] },
+      { status: 422 },
+    ),
+    new Response("oops", { status: 502 }),
+  ];
+  await press();
+  expect(await screen.findByText(/Casa Falsa has just changed/)).toBeVisible();
+  expect(calls[0].body).toEqual({ travellerId: "t1", version: 0, other: null });
+  await press();
+  expect(await screen.findByText(/put this right first. Ends before it starts\./)).toBeVisible();
+  await press();
+  expect(await screen.findByText(/didn't get through/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Looks right: Casa Falsa" })).toHaveFocus();
 });

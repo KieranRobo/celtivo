@@ -21,9 +21,9 @@ The page answers "what's on now, and what's next?", and the sooner something is,
   whose next plan is on another day and over 12 hours off, so an early flight still leads the night before.
 - **Days with nothing booked are shown too,** so the trip reads as a whole. Days in a row share one line, however
   long the trip is.
-- **A journey shows where it leaves and arrives as two rows.** Flights fill it from their legs. A coach or train has one
-  free-text `location`, which is shown as it is: we don't guess which end it means. `JourneyShape` in `journey.ts`
-  is the general shape, ready for real "from" and "to" fields.
+- **A journey shows where it leaves and arrives as two rows.** Flights fill it from their legs, and coaches, trains and
+  ferries from [`location` and `end_location`](#where-a-journey-starts-and-ends). `JourneyShape` in `journey.ts` is the
+  general shape.
 - **Airport names** come from [OurAirports](https://ourairports.com/data/) (public domain), kept in
   `trip-items/airport-names.json` and rewritten by `scripts/airport-names.mts`. An unknown one shows its code.
 - **The gap between plans** ("1 h 35 min until the coach") is worked out from instants, and shown only when the booking
@@ -112,6 +112,7 @@ open-ended remainder.
 | `category`                            | Fixed list: `flight`, `stay`, `transport`, `food`, `activity`, `other`           |
 | `kind`                                | Free text label: "car rental", "ski lesson"                                      |
 | `title`, `summary`, `location`        | What the group reads                                                             |
+| `end_location`                        | Where a journey ends, when that's known apart from where it starts               |
 | `starts_local`, `ends_local`          | As printed. A date with no time stays a date; we never invent a time             |
 | `time_zone`, `end_time_zone`          | IANA zones. The second only when it ends somewhere else, like a ferry to Morocco |
 | `starts_at`, `ends_at`                | The instants used for sorting (null when only a date)                            |
@@ -134,6 +135,20 @@ open-ended remainder.
   keys that aren't in the schema. Code must not depend on a particular label. If a feature needs one,
   promote it to a column.
 
+### Where a journey starts and ends
+
+_Built 2026-12-25._ A coach used to have one `location` for both its stops. Now, for a journey that isn't a flight,
+`location` is where it leaves from and `end_location` where it arrives.
+
+- **An item without an `end_location` looks as it did.** Its `location` may name either end or both, so it's shown
+  as it is and never split. Someone can fill in "From" and "To" with Edit.
+- **Each is one text, place first, then the exact stop:** "Barcelona Airport, T1 stop 5". The board shows what's before
+  the first comma beside the time and the rest under it. An address that starts with its street is split there too, but
+  every word is still the booking's.
+- **Only journeys have one.** Hire is picked up and returned, so the forms don't offer it and our checks clear it, and
+  changing a coach to a hire car drops it. If Claude gives a return place for a hire car, it goes in the details.
+- **It's shared text,** so references, codes and ticket numbers are hidden in it as in any other.
+
 ### Moving from the old tables
 
 The migration (`0003_trip_items.sql`) drops `bookings`, `booking_travellers` and the old
@@ -154,8 +169,9 @@ has two stays under one reference, so the second would be thrown away. Instead:
    (`readBefore`), so nothing is added twice and nothing deleted comes back.
 2. An item from another email matches an existing one with the same reference and category. If several
    match, compare start date and title. A match adds nothing: the first copy stays as it was. If both
-   have dates and none agree, it isn't a match. The item is added, and both are marked "check this", so
-   a return ticket sent separately or a changed booking isn't lost.
+   have dates and none agree, it isn't a match. The item is added, so a return ticket sent separately or a
+   changed booking isn't lost. Both are marked "check this", unless it's
+   [the way back](#the-way-there-and-the-way-back).
 3. With no reference, the same category and start is flagged as a possible duplicate, never merged
    automatically. This will be common with screenshots. It's worked out when the page is shown, so the
    flag goes when the other item does.
@@ -170,6 +186,42 @@ has two stays under one reference, so the second would be thrown away. Instead:
    purpose, and it mustn't vanish. From an email, it's marked "Matches something deleted from the trip",
    because a mail rule can forward things nobody chose to. An uploader has just confirmed theirs, so it isn't
    marked. Only a new email does this: reading an older one again adds nothing that was deleted since.
+
+### The way there and the way back
+
+A return trip often has one reference for both ways, and so does a booking moved to another day. Only the second is
+worth a warning, so two journeys on different dates aren't flagged when they clearly go opposite ways
+(`src/features/trip-items/direction.ts`).
+
+- **Flights** go by the first airport and the last. A round trip in one booking, a return to another airport or a missing
+  code isn't clear.
+- **Other journeys** go by `location` and `end_location`, and by the title where those are missing or don't settle it:
+  "Company transfer, A to B" and "Company coach, B to A". Case, accents, "airport" in other languages and words such as
+  "coach" don't matter.
+- **Both ends have to match, crossed over,** and the two can't end at the same place. Anything less keeps the warning: a
+  needless one takes a tap, and a missed change of plan could cost someone their seat.
+- It's worked out when the page is shown, so it covers items that were already stored.
+
+### Saying it looks right
+
+"Looks right" beside "Check this" clears the mark for everyone. Anyone who can edit can use it, with the same checks on the server.
+
+- **It answers what's shown, and nothing else.** An item with two possible duplicates asks about them one at a time, and
+  what our checks found comes after. The board now says what they found, since nobody can vouch for what they can't see.
+- **A possible duplicate is dismissed for the two items,** in `trip_item_dismissals`, and goes from both. The row
+  holds a hash of what they were compared on: the reason, categories, references, and the days, or for the same start, the
+  exact times. When that changes the hash no longer matches and the warning is back. A new title or summary doesn't
+  change it, unless it settles which way a journey goes.
+- **Deleting, restoring and reading an email again** don't forget it. Rows go by item id without a foreign key, because
+  reading an email again deletes its items and adds them back under the same ids. A row whose item is gone does nothing.
+- **For what our checks found, it's the same as opening the form and saving it untouched.** The item then counts as edited, so
+  reading its email again leaves it alone. Nothing says so on the page, as with an edit.
+- **What can't be right isn't offered it.** Something that ends before it starts can't be saved from the form either, and
+  accepting it would leave the board with times it can't use. It only offers Edit, and the server refuses too.
+- **Two people at once:** the second is told it's done, because it is. If either item changed after the page was loaded, nothing
+  is accepted and they're asked to look again. It goes by `version`, which gives nothing away.
+- **The mark goes at once** on the page that did it, a line says so, and the focus moves to the next control on the same card.
+  Other pages follow at their next check.
 
 ### What reading costs
 
@@ -200,7 +252,8 @@ reference, so the email list hides those too, along with anything that looks lik
 
 ### Ticket numbers in shared text
 
-_Built 2026-12-25. The prompt's new wording hasn't been tried on the live model._
+_Built 2026-12-25. The prompt's new wording has been tried once on the live model, on a made-up coach booking with two
+ticket numbers. Both went to the private details._
 
 A booking has one `reference`, but a coach for three can have three ticket numbers and a voucher. The prompt
 sends the extra ones to `privateDetails`, and code finds any that still land in shared text
@@ -228,7 +281,7 @@ after a bare "booking" ("Booking AB1234"). **It can hide too much:** "Order 1234
 [16 nullable or union fields](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models)
 per request, and the API also refuses a schema whose compiled form is too large, which can only be
 found out by sending it. The first live call failed on this: the prototype had 17 nullable fields, not
-the 14 we had counted. Provider, airline and location are now plain strings, empty when unknown,
+the 14 we had counted. Provider, airline and both locations are now plain strings, empty when unknown,
 which leaves 13. Adding the price hit the second limit: `{ amount, currency }` on each entry was refused,
 and so was a separate list of prices. One string per entry ("312.40 GBP") was accepted, and our code
 parses it. A strict schema per booking kind would soon stop working, which is another reason to
@@ -349,7 +402,7 @@ the database or in the logs.
 
 _Built 2026-12-25 in `src/features/item-editing/`._
 
-**Edit** is inside an item's details on the board, and beside "Check this". An item with nothing else to say has no details to
+**Edit** is inside an item's details on the board, and under "Check this", next to "Looks right". An item with nothing else to say has no details to
 open, so its Edit is in plain view. A stay or a flight is on the board
 more than once, and each entry opens the same item. The form and checks are the ones uploads use.
 
@@ -368,7 +421,7 @@ more than once, and each entry opens the same item. The form and checks are the 
   dropped for a flight, which has none.
 - **Saving counts as checking.** What can't be right has to be fixed first, and the "Check this" mark then goes, as
   with uploads. A possible duplicate is worked out when the page is shown, so it stays until one of them changes
-  or goes.
+  or goes, or someone says it [looks right](#saying-it-looks-right).
 - **Two people at once:** the second save is refused. Their form then shows the other person's changes with their own on
   top, names any field both changed, and waits for them to save again.
 - **Deleting is immediate, with Undo** until it's dismissed or the page is closed. After that, clearing
@@ -530,6 +583,16 @@ Run on 2026-12-23 after adding the price to the schema and prompt, three runs pe
 - **The nine emails, and one with flight markup, were also sent through the app** on an empty database.
   All were read and shown, and no reference, private value or price was in the page's HTML.
 
+### Where a ride starts and ends
+
+Run on 2026-12-25 with `pnpm extract` after adding `endLocation`: two calls, both made up. That shows the API accepts the
+schema, and little about accuracy.
+
+- **An email with a coach there, a coach back and a hotel** (4.4k / 2.7k tokens, 0.18¢): each coach had its own two stops, place
+  first, and the hotel started at the earliest check-in and ended at the latest check-out (11:30, from "07:30 - 11:30").
+- **A pasted chat** (4.2k / 1.8k tokens, 0.13¢): a minibus that gave no drop-off had none, a ferry had both ends, and a hire car
+  returned to another airport kept that in its details.
+
 ### Uploads through the app
 
 Run on 2026-12-24 in Chromium, at desktop and phone widths: the 11 screenshot uploads and 3 pasted texts,
@@ -611,8 +674,8 @@ A 20-email trip comes to about 2¢, or roughly $20 per 1,000 trips.
 
 ## Appendix: schemas and prompts
 
-The schemas and prompts are as built. The rule about a stay's check-in and check-out times was added on 2026-12-25 and
-**hasn't been tried on the live API**: it came after every result under [Validation](#validation). Most field descriptions are
+The schemas and prompts are as built. The rules about a stay's check-in and check-out times and a ride's two ends were added
+on 2026-12-25, and have only been through [two live calls](#where-a-ride-starts-and-ends). Most field descriptions are
 left out for length. One matters when rebuilding them: times are "local date and time exactly as printed, ISO 8601 without an offset;
 date only when the email gives no time; null when there is no date".
 
@@ -661,7 +724,8 @@ const extraction = z.object({
       endsLocal: z.string().nullable(),
       timeZone: z.string().nullable(),
       endTimeZone: z.string().nullable(), // only when it differs
-      location: z.string(), // "" when unknown
+      location: z.string(), // "" when unknown; for a ride, where it leaves from
+      endLocation: z.string(), // where a ride arrives, otherwise ""
       people: z.array(z.string()),
       details: z.array(pair),
       privateDetails: z.array(pair),
@@ -694,6 +758,8 @@ three lists empty when the email holds no confirmed plan, such as an offer or a 
   and nothing more: a day with no date, such as the Saturday you arrive, is null.
 - A stay starts at the earliest check-in time and ends at the latest check-out time: check-in 15:00 - 23:00 and
   check-out 07:30 - 11:30 mean it starts at 15:00 and ends at 11:30. Put the full hours in details.
+- For a train, ferry, coach or transfer, location is only where it leaves from and endLocation only where it
+  arrives. In each, put the place first, then the exact stop if it's given: Barcelona Airport, T1 stop 5.
 - Use null when the email doesn't say. Never guess.
 - Put useful facts with no field of their own in details. Leave out marketing and legal text.
 - What the booking costs goes only in price, never in title, details or summary. When one total covers
@@ -702,7 +768,7 @@ three lists empty when the email holds no confirmed plan, such as an offer or a 
   package, repeat it on each. Every other ticket, e-ticket, voucher, order, confirmation or booking
   number goes only in privateDetails, one entry each, even when there is one per person; for a flight,
   leave them out. Door codes, passwords and PINs go only in privateDetails too. The whole group reads
-  title, kind, provider, location, details and summary, so never repeat any of those values there.
+  title, kind, provider, location, endLocation, details and summary, so never repeat any of those values there.
   Flight, train and bus numbers, stops, platforms, gates, seats and phone numbers are not private: keep
   them. A code for somewhere that has no entry gets an item of its own.
 - Never include passport numbers, payment card details or dates of birth.

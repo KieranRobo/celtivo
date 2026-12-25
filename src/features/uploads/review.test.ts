@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-  GeneralItem,
-  RawFlight,
-  RawItem,
-  ReviewItem,
+import {
+  reviewItemSchema,
+  type GeneralItem,
+  type RawFlight,
+  type RawItem,
+  type ReviewItem,
 } from "@/features/extraction/items/schema";
 import { validateItems } from "@/features/extraction/items/validate";
 
@@ -21,6 +22,7 @@ const ferry: RawItem = {
   timeZone: "Europe/Madrid",
   endTimeZone: "Africa/Casablanca",
   location: "Tarifa port",
+  endLocation: "",
   people: ["Sam Smith"],
   details: [{ label: "Bring", value: "Passport" }],
   privateDetails: [{ label: "Gate code", value: "5519#" }],
@@ -50,6 +52,18 @@ describe("reviewing what was read", () => {
   it("changes nothing when nothing is edited, whatever the order", () => {
     expect(checkReviewItems([reviewFlight, reviewFerry])).toEqual({ items: read, problems: [] });
     expect(checkReviewItems([reviewFerry, reviewFlight]).items).toEqual([read[1], read[0]]);
+  });
+
+  it("keeps where a journey ends, and copes with a result or page from before there was one", () => {
+    const [item] = validateItems([], [{ ...ferry, endLocation: " Tangier Ville " }]);
+    expect(item).toMatchObject({ location: "Tarifa port", endLocation: "Tangier Ville" });
+    expect(toReviewItem(item)).toMatchObject({ endLocation: "Tangier Ville" });
+
+    // JSON leaves undefined out, as an older result or page does.
+    const without = (item: object) =>
+      JSON.parse(JSON.stringify({ ...item, endLocation: undefined }));
+    expect(toReviewItem(without(read[1]))).toMatchObject({ endLocation: "" });
+    expect(reviewItemSchema.parse(without(reviewFerry))).toMatchObject({ endLocation: "" });
   });
 
   it("writes the price as it's typed, whatever the currency's decimals", () => {

@@ -1,3 +1,4 @@
+import { directionBetween, type Travelled } from "./direction";
 import type { TripItemCategory } from "./schema";
 
 // Several people forward the same confirmation, so an item is matched against those that came
@@ -18,7 +19,7 @@ export type Matchable = {
  * several could match, the date and then the title decide, and each existing item is used once.
  *
  * Two dates that disagree aren't a match. A return ticket sent separately, or a rescheduled
- * booking, would otherwise vanish without a word; it's added, and `duplicateNote` flags it.
+ * booking, would otherwise vanish without a word; it's added, and `possibleDuplicate` flags it if need be.
  */
 export function alreadyOnTrip(incoming: Matchable[], existing: Matchable[]): Map<number, number> {
   const pairs = incoming.flatMap((item, index) =>
@@ -102,15 +103,46 @@ function mayBeSame(a: Matchable, b: Matchable): boolean {
   return sameStart(a, b);
 }
 
+export type PossibleDuplicate = {
+  /** Why, in words for the group. */
+  note: string;
+  /**
+   * What that was decided from, the same whichever item comes first. Someone who says the two are fine
+   * says so about this, so it holds only what matters: a new title doesn't bring the warning back, and a new
+   * date does. It holds the references: never send it to a browser, and hash it to store it.
+   */
+  basis: string;
+};
+
 /**
- * Why two items from different emails or uploads may be the same thing, in words for the group; null when
- * they aren't. These are only ever flagged, never merged.
+ * Whether two items from different emails or uploads may be the same thing; null when they aren't. These are
+ * only ever flagged, never merged.
+ *
+ * One reference on two dates is a changed booking, or the way there and the way back. Only journeys that
+ * clearly go opposite ways are taken for the second.
  */
-export function duplicateNote(a: Matchable, b: Matchable): string | null {
+export function possibleDuplicate(
+  a: Matchable & Travelled,
+  b: Matchable & Travelled,
+): PossibleDuplicate | null {
+  const basis = (reason: string[], startOf = (start: string) => start) => {
+    const items = [a, b].map((item) =>
+      JSON.stringify([item.category, referenceKey(item), item.starts.map(startOf).sort()]),
+    );
+    return JSON.stringify([...reason, ...items.sort()]);
+  };
   if (a.category === b.category && sameReference(a, b)) {
-    return datesDisagree(a, b) ? "Same booking as another item, but on a different date" : null;
+    if (!datesDisagree(a, b)) return null;
+    const direction = directionBetween(a, b);
+    if (direction === "opposite") return null;
+    return {
+      note: "Same booking as another item, but on a different date",
+      basis: basis(["other-date", direction], (start) => start.slice(0, 10)),
+    };
   }
-  return mayBeSame(a, b) ? "May be the same as another item" : null;
+  return mayBeSame(a, b)
+    ? { note: "May be the same as another item", basis: basis(["same-start"]) }
+    : null;
 }
 
 function sameReference(a: Matchable, b: Matchable): boolean {

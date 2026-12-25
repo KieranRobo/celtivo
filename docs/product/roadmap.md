@@ -201,7 +201,9 @@ pending booking within a minute on production, and duplicates and unknown sender
 - ✅ [The board](./trip-page.md#the-board): led by what's on now and next, in a colour per category, all worked out in
   code.
 - ✅ A [day-by-day timeline](./trip-page.md#the-board) with journeys, gaps between plans, free days and check-in after
-  arriving. ⬜ Real "from" and "to" fields for coaches and trains.
+  arriving, and [where a ride starts and ends](./trip-page.md#where-a-journey-starts-and-ends).
+- ✅ [The way back](./trip-page.md#the-way-there-and-the-way-back) isn't taken for a duplicate, and
+  ["Looks right"](./trip-page.md#saying-it-looks-right) clears a "Check this" for everyone.
 - ✅ Arrivals, and missing return flights, found by code. ⬜ "6 of 9 added", once members exist.
 - ✅ Claude's page plan (layout, clash alerts, checklists, notes) was built, then
   [removed](./trip-page.md#the-page-plan-tried-and-removed).

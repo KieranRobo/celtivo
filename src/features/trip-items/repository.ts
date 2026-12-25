@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db, type Transaction } from "@/db";
@@ -5,6 +7,7 @@ import {
   flightSegments,
   inboundEmails,
   travellers,
+  tripItemDismissals,
   tripItemPeople,
   tripItems,
   tripUploads,
@@ -15,14 +18,16 @@ import type { TripItem } from "@/features/extraction/items/schema";
 import { changedFields } from "./changed-fields";
 import {
   alreadyOnTrip,
-  duplicateNote,
   likelyMatches,
+  possibleDuplicate,
   readBefore,
   type Matchable,
 } from "./duplicates";
 import {
   DELETED_BEFORE,
+  isContradiction,
   type FlightLeg,
+  type ItemVersion,
   type ReadAs,
   type SharedTripItem,
   type TripItemMatch,
@@ -31,6 +36,7 @@ import {
   bookingNumbersIn,
   hideInItem,
   hider,
+  issueForGroup,
   sharedTextFields,
   valueHider,
   type Secrets,
@@ -171,7 +177,10 @@ async function allItems(tx: Transaction | typeof db, tripId: string) {
       id: tripItems.id,
       category: tripItems.category,
       reference: tripItems.reference,
+      kind: tripItems.kind,
       title: tripItems.title,
+      location: tripItems.location,
+      endLocation: tripItems.endLocation,
       startsLocal: tripItems.startsLocal,
       sourceEmailId: tripItems.sourceEmailId,
       sourceUploadId: tripItems.sourceUploadId,
@@ -183,18 +192,80 @@ async function allItems(tx: Transaction | typeof db, tripId: string) {
     .where(eq(tripItems.tripId, tripId))
     .orderBy(asc(tripItems.createdAt), asc(tripItems.id));
   const legs = await tx
-    .select({ itemId: flightSegments.itemId, startsLocal: flightSegments.departureLocal })
+    .select({
+      itemId: flightSegments.itemId,
+      startsLocal: flightSegments.departureLocal,
+      from: flightSegments.departureAirport,
+      to: flightSegments.arrivalAirport,
+    })
     .from(flightSegments)
     .innerJoin(tripItems, eq(tripItems.id, flightSegments.itemId))
     .where(eq(tripItems.tripId, tripId))
     .orderBy(asc(flightSegments.position));
-  return rows.map((row) => ({
-    ...row,
-    starts: startsOf(
-      row.startsLocal,
-      legs.filter((leg) => leg.itemId === row.id).map((leg) => leg.startsLocal),
-    ),
-  }));
+  return rows.map((row) => {
+    const own = legs.filter((leg) => leg.itemId === row.id);
+    return {
+      ...row,
+      starts: startsOf(
+        row.startsLocal,
+        own.map((leg) => leg.startsLocal),
+      ),
+      airports: own.map(({ from, to }): Airports => [from, to]),
+    };
+  });
+}
+
+type Airports = [from: string | null, to: string | null];
+
+/** Possible duplicates that someone has said are fine, by `pairKey`, each with the hash it was said about. */
+async function dismissals(tx: Transaction | typeof db, tripId: string) {
+  const rows = await tx
+    .select()
+    .from(tripItemDismissals)
+    .where(eq(tripItemDismissals.tripId, tripId));
+  return new Map(rows.map((row) => [pairKey(row.itemId, row.otherId), row.basis]));
+}
+
+const pairOf = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
+const pairKey = (a: string, b: string) => pairOf(a, b).join();
+
+type Comparable = Parameters<typeof possibleDuplicate>[0] & Sourced & { id: string };
+
+/** Why two items may be the same, unless they came together or someone has said they're fine. */
+function openDuplicate(a: Comparable, b: Comparable, dismissed: Map<string, string>) {
+  if (a.id === b.id || sameSource(a, b)) return null;
+  const found = possibleDuplicate(a, b);
+  if (!found) return null;
+  const basis = createHash("sha256").update(found.basis).digest("hex");
+  return dismissed.get(pairKey(a.id, b.id)) === basis ? null : { note: found.note, basis };
+}
+
+/**
+ * Remembers that two items which may be the same are fine, until what they were compared on changes. They
+ * have to be as the person saw them, unless there's nothing left to dismiss. Lock the trip first.
+ */
+export async function dismissDuplicate(
+  tx: Transaction,
+  tripId: string,
+  seen: ItemVersion,
+  seenOther: ItemVersion,
+): Promise<"dismissed" | "nothing" | "changed"> {
+  const items = (await allItems(tx, tripId)).filter((item) => !item.deletedAt);
+  const item = items.find(({ id }) => id === seen.id);
+  const other = items.find(({ id }) => id === seenOther.id);
+  const found = item && other && openDuplicate(item, other, await dismissals(tx, tripId));
+  if (!found) return "nothing";
+  if (item.version !== seen.version || other.version !== seenOther.version) return "changed";
+  const [itemId, otherId] = pairOf(item.id, other.id);
+  const { basis } = found;
+  await tx
+    .insert(tripItemDismissals)
+    .values({ tripId, itemId, otherId, basis })
+    .onConflictDoUpdate({
+      target: [tripItemDismissals.tripId, tripItemDismissals.itemId, tripItemDismissals.otherId],
+      set: { basis, createdAt: sql`now()` },
+    });
+  return "dismissed";
 }
 
 function matchable(item: TripItem): Matchable {
@@ -252,6 +323,7 @@ function itemColumns(item: TripItem) {
           title: item.title,
           summary: item.summary || null,
           location: item.location,
+          endLocation: item.endLocation,
           startsLocal: item.startsLocal,
           endsLocal: item.endsLocal,
           timeZone: item.timeZone,
@@ -344,6 +416,7 @@ export async function findItem(
       title: row.title,
       summary: row.summary ?? "",
       location: row.location,
+      endLocation: row.endLocation,
       startsLocal: row.startsLocal,
       endsLocal: row.endsLocal,
       timeZone: row.timeZone,
@@ -396,6 +469,7 @@ export async function hideForGood(tx: Transaction, tripId: string, dropped: Secr
       summary: tripItems.summary,
       provider: tripItems.provider,
       location: tripItems.location,
+      endLocation: tripItems.endLocation,
       details: tripItems.details,
     })
     .from(tripItems)
@@ -496,7 +570,6 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       priceCurrency: false,
       extractionPath: false,
       endsAt: false,
-      version: false,
       readAs: false,
       deletedAt: false,
     },
@@ -506,7 +579,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.id);
-  const [people, segments, adders] = await Promise.all([
+  const [people, segments, adders, dismissed] = await Promise.all([
     db
       .select()
       .from(tripItemPeople)
@@ -527,6 +600,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
         sql`${travellers.id} = coalesce(${inboundEmails.travellerId}, ${tripUploads.travellerId})`,
       )
       .where(eq(tripItems.tripId, tripId)),
+    dismissals(db, tripId),
   ]);
 
   const items = rows.map((row) => {
@@ -535,14 +609,19 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       row.startsLocal,
       legs.map((leg) => leg.departure.localTime),
     );
-    return { row, legs, starts };
+    const airports = legs.map(({ departure, arrival }): Airports => [
+      departure.airport,
+      arrival.airport,
+    ]);
+    return { row, legs, comparable: { ...row, starts, airports } };
   });
 
-  return items.map(({ row, legs, starts }) => {
-    const note = items
-      .filter(({ row: other }) => other.id !== row.id && !sameSource(row, other))
-      .map((other) => duplicateNote({ ...row, starts }, { ...other.row, starts: other.starts }))
-      .find((found) => found !== null);
+  return items.map(({ row, legs, comparable }) => {
+    // One at a time: whoever says this one is fine is then asked about the next.
+    const [duplicate] = items.flatMap((other) => {
+      const found = openDuplicate(comparable, other.comparable, dismissed);
+      return found ? [{ note: found.note, id: other.row.id, version: other.row.version }] : [];
+    });
     return {
       id: row.id,
       category: row.category,
@@ -551,6 +630,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       summary: row.summary,
       provider: row.provider,
       location: row.location,
+      endLocation: row.endLocation,
       startsLocal: row.startsLocal,
       endsLocal: row.endsLocal,
       timeZone: row.timeZone,
@@ -562,10 +642,12 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
         .map((person) => person.nameAsWritten),
       addedBy: adders.find((adder) => adder.itemId === row.id)?.name ?? null,
       legs,
-      needsCheck: row.issues.length > 0 || note !== undefined,
-      duplicateNote:
-        note ??
-        (row.issues.includes(DELETED_BEFORE) ? "Matches something deleted from the trip" : null),
+      version: row.version,
+      needsCheck: row.issues.length > 0 || duplicate !== undefined,
+      duplicateNote: duplicate?.note ?? null,
+      duplicate: duplicate ? { id: duplicate.id, version: duplicate.version } : null,
+      issues: row.issues.map((issue) => issueForGroup(issue, (text) => text)),
+      mustFix: row.issues.some(isContradiction),
     };
   });
 }
@@ -606,6 +688,7 @@ export async function listSharedItems(tripId: string): Promise<SharedTripItem[]>
   return items.map((item) => ({
     ...hideInItem(item, hide),
     people: item.people.map(hideInName),
+    issues: item.issues.map(hide),
     legs: item.legs.map((leg) => ({ ...leg, airline: leg.airline && hide(leg.airline) })),
   }));
 }
@@ -629,6 +712,7 @@ export async function listTripSecrets(
       summary: tripItems.summary,
       provider: tripItems.provider,
       location: tripItems.location,
+      endLocation: tripItems.endLocation,
       details: tripItems.details,
     })
     .from(tripItems)

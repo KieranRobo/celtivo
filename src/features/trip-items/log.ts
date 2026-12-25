@@ -1,4 +1,5 @@
 import type { ReviewItem, TripItem } from "@/features/extraction/items/schema";
+import { isJourney } from "@/features/trip-board/kinds";
 import { log, type Fields } from "@/lib/log";
 
 import { changedFields } from "./changed-fields";
@@ -45,6 +46,7 @@ export function logItems(event: string, items: TripItem[], extra: (index: number
           : {
               title: hide(item.title),
               location: hide(item.location),
+              end_location: hide(item.endLocation),
               starts: item.startsLocal,
               ends: item.endsLocal,
             }),
@@ -78,6 +80,7 @@ function presence(item: TripItem): Record<string, boolean> {
   return {
     ...shared,
     location: Boolean(item.location),
+    ...(isJourney(item) && { end_location: Boolean(item.endLocation) }),
     start: Boolean(item.startsLocal),
     end: Boolean(item.endsLocal),
     time_zone: Boolean(item.timeZone),

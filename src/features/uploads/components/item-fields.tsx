@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReviewItem } from "@/features/extraction/items/schema";
 import type { Kept } from "@/features/item-editing/schema";
+import { isJourney } from "@/features/trip-board/kinds";
 import { generalItemCategories, type Detail } from "@/features/trip-items/schema";
 import { cn } from "@/lib/utils";
 
@@ -252,11 +253,29 @@ function GeneralFields({
           onChange={(endTimeZone) => set({ endTimeZone })}
         />
       </Row>
-      <TextField
-        label="Address or meeting point"
-        value={item.location}
-        onChange={(location) => set({ location })}
-      />
+      {/* A hire car isn't a journey: it's picked up and taken back. */}
+      {isJourney(item) ? (
+        <Row isTopAligned>
+          <TextField
+            label="From"
+            hint="place, then stop"
+            value={item.location}
+            onChange={(location) => set({ location })}
+          />
+          <TextField
+            label="To"
+            hint="place, then stop"
+            value={item.endLocation}
+            onChange={(endLocation) => set({ endLocation })}
+          />
+        </Row>
+      ) : (
+        <TextField
+          label="Address or meeting point"
+          value={item.location}
+          onChange={(location) => set({ location })}
+        />
+      )}
       <Row isTopAligned>
         <TextField
           label="Booked with"

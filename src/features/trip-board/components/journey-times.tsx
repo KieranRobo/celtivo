@@ -54,7 +54,7 @@ export function JourneyTimes({
 
 /** Without a place, the row says which end it is. With one, only screen readers need telling. */
 function End({
-  end: { time, day, place },
+  end: { time, day, place, stop, clock },
   verb,
   size,
 }: {
@@ -70,7 +70,21 @@ function End({
       <span className={cn("min-w-0 [overflow-wrap:anywhere]", PLACE[size])}>
         <span className={cn(place && "sr-only")}>{verb} </span>
         {place}
-        {day && <span className="font-medium"> · {day}</span>}
+        {[clock, day].map(
+          (note) =>
+            note && (
+              <span key={note} className="font-medium">
+                {" "}
+                · {note}
+              </span>
+            ),
+        )}
+        {stop && " "}
+        {stop && (
+          <span className="block pt-0.5 text-[15px] leading-[1.35] font-medium tracking-normal">
+            {stop}
+          </span>
+        )}
       </span>
     </p>
   );

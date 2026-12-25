@@ -14,6 +14,7 @@ const stay: GeneralItem = {
   provider: "Booking.com",
   reference: "BO8I1Q",
   location: "Calle Larios 4",
+  endLocation: null,
   startsLocal: "2027-06-11",
   endsLocal: null,
   timeZone: "Europe/Madrid",

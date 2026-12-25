@@ -59,8 +59,19 @@ export function valueHider({ references, privateValues, prices = [] }: Secrets) 
     patterns.reduce((result, pattern) => result.replace(pattern, HIDDEN), text);
 }
 
+/** An issue as the group may read it. It can quote the value that failed, which may be private. */
+export const issueForGroup = (issue: string, hide: (text: string) => string) =>
+  hide(issue.replace(/can't use "[^]*"$/, "we couldn't use what the booking says"));
+
 /** The fields of an item that the whole group reads as text, besides its `details`. */
-export const sharedTextFields = ["kind", "title", "summary", "provider", "location"] as const;
+export const sharedTextFields = [
+  "kind",
+  "title",
+  "summary",
+  "provider",
+  "location",
+  "endLocation",
+] as const;
 
 /** What an item says to the whole group. A flight that's still being read has only some of it. */
 export type GroupText = {
@@ -69,6 +80,7 @@ export type GroupText = {
   summary?: string | null;
   provider: string | null;
   location?: string | null;
+  endLocation?: string | null;
   details: Detail[];
 };
 
@@ -95,7 +107,7 @@ export function hideInItem<T extends GroupText>(item: T, hide: (text: string) =>
  * items too, and keep them in `privateDetails`: whoever booked may need them.
  */
 export function bookingNumbersIn(item: GroupText): Detail[] {
-  const texts = [item.kind, item.title, item.summary, item.provider, item.location];
+  const texts = sharedTextFields.map((field) => item[field]);
   const found = [
     ...texts.flatMap((text) => (text ? findBookingNumbers(text) : [])),
     ...item.details.flatMap((detail) => [

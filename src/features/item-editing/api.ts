@@ -1,4 +1,12 @@
-import type { DeleteOutcome, EditView, ItemEdit, RestoreOutcome, SaveOutcome } from "./schema";
+import type {
+  Acceptance,
+  AcceptOutcome,
+  DeleteOutcome,
+  EditView,
+  ItemEdit,
+  RestoreOutcome,
+  SaveOutcome,
+} from "./schema";
 
 const urlFor = (slug: string, id: string, path = "") =>
   `/api/trips/${encodeURIComponent(slug)}/items/${id}${path}`;
@@ -13,6 +21,9 @@ export async function fetchItem(slug: string, id: string): Promise<EditView | nu
 
 export const saveItem = (slug: string, id: string, travellerId: string, edit: ItemEdit) =>
   send<SaveOutcome>("PATCH", urlFor(slug, id), { travellerId, ...edit });
+
+export const acceptItem = (slug: string, id: string, travellerId: string, accept: Acceptance) =>
+  send<AcceptOutcome>("POST", urlFor(slug, id, "/accept"), { travellerId, ...accept });
 
 export const deleteItem = (slug: string, id: string, travellerId: string) =>
   send<DeleteOutcome>("DELETE", urlFor(slug, id), { travellerId });

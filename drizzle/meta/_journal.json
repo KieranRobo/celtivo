@@ -57,6 +57,13 @@
       "when": 1798227724203,
       "tag": "0007_edit_delete_items",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798231296920,
+      "tag": "0008_journey_ends_and_dismissals",
+      "breakpoints": true
     }
   ]
 }

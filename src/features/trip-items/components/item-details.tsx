@@ -2,7 +2,11 @@
 
 import type { ReactNode } from "react";
 
-import { EditButton, useCanEdit } from "@/features/item-editing/components/edit-button";
+import {
+  EditButton,
+  useCanEdit,
+  useNeedsCheck,
+} from "@/features/item-editing/components/edit-button";
 
 import type { SharedTripItem } from "../schema";
 
@@ -10,6 +14,7 @@ import type { SharedTripItem } from "../schema";
 export function ItemDetails({ item, children }: { item: SharedTripItem; children?: ReactNode }) {
   const { summary, details, addedBy } = item;
   const canEdit = useCanEdit();
+  const needsCheck = useNeedsCheck(item);
   // Whoever uploaded or forwarded it, which needn't be who it's for.
   const added = addedBy && `Added by ${addedBy}`;
   if (!summary && details.length === 0 && !children) {
@@ -18,7 +23,7 @@ export function ItemDetails({ item, children }: { item: SharedTripItem; children
       <>
         {added && <p className="m-0 mt-1 text-[14px] leading-[1.45]">{added}</p>}
         {/* The "Check this" mark has its own. */}
-        {canEdit && !item.needsCheck && (
+        {canEdit && !needsCheck && (
           <div className="mt-2">
             <EditButton item={item} />
           </div>

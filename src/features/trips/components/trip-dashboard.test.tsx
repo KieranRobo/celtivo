@@ -61,6 +61,11 @@ const ferry: SharedTripItem = {
   legs: [],
   needsCheck: false,
   duplicateNote: null,
+  endLocation: null,
+  version: 0,
+  duplicate: null,
+  issues: [],
+  mustFix: false,
 };
 
 type Props = Partial<ComponentProps<typeof TripDashboard>>;

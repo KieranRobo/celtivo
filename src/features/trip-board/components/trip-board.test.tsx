@@ -71,7 +71,9 @@ describe("TripBoard", () => {
     const edit = vi.fn();
     const items = [hotel, kayak, lunch, sam, jack];
     const board = <TripBoard items={items} now={now} />;
-    const { container, rerender } = render(<EditContext value={edit}>{board}</EditContext>);
+    const { container, rerender } = render(
+      <EditContext value={{ edit, accept: vi.fn(), isAccepted: () => false }}>{board}</EditContext>,
+    );
     const entries = [...container.querySelectorAll<HTMLElement>("[data-live]")].filter(
       (entry) => !entry.closest('[aria-label="Arrivals"], [aria-label="Still missing"]'),
     );
@@ -153,6 +155,78 @@ describe("TripBoard", () => {
     const next = screen.getByRole("region", { name: "After that" });
     expect(next).toHaveTextContent(/Fake Coaches.*12:30 Leaves.*1 h 30 min.*14:00 Arrives/);
     expect(within(next).getByText("Bay 5, then the square")).toBeInTheDocument();
+  });
+
+  describe("where a coach goes from and to", () => {
+    const coach = item("coach", {
+      category: "transport",
+      kind: "coach",
+      title: "Fake Coaches",
+      location: "Barcelona Airport, T1, bay 5",
+      endLocation: "Pas de la Casa, Plaça Inventada",
+      startsLocal: "2027-06-11T14:10",
+      endsLocal: "2027-06-11T18:40",
+      timeZone: "Europe/Madrid",
+      endTimeZone: "Europe/Andorra",
+    });
+    const shown = (changes: object, at = dayBefore) => {
+      const items = [{ ...coach, ...changes }];
+      const { container, unmount } = render(<TripBoard items={items} now={at} />);
+      const text = container.textContent;
+      unmount();
+      return text;
+    };
+
+    it("shows each place by its time, with the exact stop under it", () => {
+      render(<TripBoard items={[coach]} now={dayBefore} />);
+      const lead = screen.getByRole("region", { name: "Up next" });
+      expect(lead).toHaveTextContent(
+        /14:10 Leaves Barcelona Airport T1, bay 5.*18:40 Arrives Pas de la Casa Plaça Inventada/,
+      );
+      expect(within(lead).getByText("T1, bay 5")).toBeInTheDocument();
+    });
+
+    it("says whose clocks it arrives by only when they differ", () => {
+      expect(shown({})).not.toContain("Andorra time");
+      const ferry = { endTimeZone: "Africa/Casablanca", endLocation: "Tangier Ville" };
+      expect(shown(ferry)).toContain("Arrives Tangier Ville · Casablanca time");
+    });
+
+    it("shows a drop-off with no time, and one with no pick-up", () => {
+      expect(shown({ endsLocal: null })).toMatch(/Time not given Arrives Pas de la Casa/);
+      expect(shown({ location: null })).toMatch(/14:10 Leaves .*Arrives Pas de la Casa/);
+    });
+
+    it("names both when there's no time to show, and once it's done", () => {
+      const both = "Barcelona Airport, T1, bay 5 to Pas de la Casa, Plaça Inventada";
+      expect(shown({ startsLocal: "2027-06-11", endsLocal: null })).toContain(both);
+      expect(shown({}, now)).toContain(both);
+    });
+
+    it("leaves an older item's one place as it is, however much it looks like two", () => {
+      const old = { location: "Barcelona Airport T1 to Pas de la Casa", endLocation: null };
+      render(<TripBoard items={[{ ...coach, ...old }]} now={dayBefore} />);
+      const lead = screen.getByRole("region", { name: "Up next" });
+      expect(lead).toHaveTextContent(/14:10 Leaves.*18:40 Arrives Andorra time/);
+      expect(within(lead).getByText(old.location)).toBeInTheDocument();
+    });
+  });
+
+  it("says what to check, and offers to accept it unless it can't be right", () => {
+    const editing = { edit: vi.fn(), accept: vi.fn(), isAccepted: () => false };
+    const flagged = (issues: string[], mustFix = false) => (
+      <EditContext value={editing}>
+        <TripBoard items={[{ ...lunch, needsCheck: true, issues, mustFix }]} now={now} />
+      </EditContext>
+    );
+    const { rerender } = render(flagged(["end: we couldn't use what the booking says"]));
+    expect(screen.getByText("End: we couldn't use what the booking says.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Looks right: Lunch" })).toBeInTheDocument();
+
+    rerender(flagged(["ends before it starts"], true));
+    expect(screen.getByText("Ends before it starts.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Looks right/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Edit Lunch" })).not.toHaveLength(0);
   });
 
   it("leads with today on a day with nothing booked", () => {

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   alreadyOnTrip,
-  duplicateNote,
   likelyMatches,
+  possibleDuplicate,
   readBefore,
   type Matchable,
 } from "./duplicates";
@@ -83,7 +83,12 @@ describe("likelyMatches", () => {
   });
 });
 
-describe("duplicateNote", () => {
+const places = { kind: "", location: null, endLocation: null, airports: [] };
+const possible = (a: Matchable, b: Matchable) =>
+  possibleDuplicate({ ...places, ...a }, { ...places, ...b });
+const duplicateNote = (a: Matchable, b: Matchable) => possible(a, b)?.note ?? null;
+
+describe("possibleDuplicate", () => {
   it("flags references that only differ by look-alikes", () => {
     const start = "2027-06-11T07:10";
     expect(duplicateNote(flight("BO8I1Q", start), flight("B0811Q", start))).toMatch(/May be/);
@@ -105,6 +110,56 @@ describe("duplicateNote", () => {
     expect(
       duplicateNote(flight("K7PQ2M", "2027-06-11T07:10"), flight("K7PQ2M", "2027-06-12T07:10")),
     ).toMatch(/different date/);
+  });
+});
+
+describe("a journey on two dates under one reference", () => {
+  const coach = (title: string, start: string, reference = "FAKE1234"): Matchable => ({
+    category: "transport",
+    reference,
+    title,
+    starts: [start],
+  });
+  const out = coach("Falsobus transfer, Barcelona airport to Pas de la Casa", "2027-02-13T14:30");
+  const back = coach("Falsobus coach, Pas de la Casa to Barcelona Airport", "2027-02-19T11:00");
+
+  it("is fine for the way there and the way back", () => {
+    expect(duplicateNote(out, back)).toBeNull();
+    expect(duplicateNote(back, out)).toBeNull();
+  });
+
+  it("is still flagged when it was moved, or when nothing says which way it goes", () => {
+    expect(duplicateNote(out, { ...out, starts: back.starts })).toMatch(/different date/);
+    expect(duplicateNote(out, { ...back, title: "Falsobus coach" })).toMatch(/different date/);
+  });
+});
+
+describe("what a dismissal is about", () => {
+  const first = flight("K7PQ2M", "2027-06-11T07:10");
+  const second = flight("K7PQ2M", "2027-06-12T07:10");
+  const basis = (a: Matchable, b: Matchable) => possible(a, b)!.basis;
+
+  it("is the same whichever comes first, and whatever else changes", () => {
+    expect(basis(second, first)).toBe(basis(first, second));
+    expect(basis({ ...first, title: "Our flight", reference: "k7p-q2m" }, second)).toBe(
+      basis(first, second),
+    );
+    // Only the day counts when it's the days that differ.
+    expect(basis({ ...first, starts: ["2027-06-11T08:00"] }, second)).toBe(basis(first, second));
+  });
+
+  it("changes with the date, the reference or the reason", () => {
+    const other = [
+      basis({ ...first, starts: ["2027-06-10T07:10"] }, second),
+      basis({ ...first, reference: "ZZ9PLM" }, { ...second, reference: "ZZ9PLM" }),
+      basis({ ...first, reference: null }, { ...second, starts: first.starts }),
+    ];
+    expect(new Set([basis(first, second), ...other]).size).toBe(4);
+  });
+
+  it("changes with the time when it's the start that matches", () => {
+    const at = (start: string) => basis(flight(null, start), flight("ZZ9PLM", start));
+    expect(at("2027-06-11T07:10")).not.toBe(at("2027-06-11T08:10"));
   });
 });
 

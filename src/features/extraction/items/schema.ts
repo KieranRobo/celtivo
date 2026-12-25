@@ -14,7 +14,7 @@ import {
 //
 // The live API allows at most 16 nullable fields per request on Haiku 5.5 and also limits the
 // compiled size, so a schema can pass the count and still be refused. This one uses 13. The
-// fields where a wrong guess does little harm (provider, airline, location) and the price are plain
+// fields where a wrong guess does little harm (provider, airline, both locations) and the price are plain
 // strings, empty when unknown: a price split into amount and currency was refused for size. Prefer
 // an entry in `details` to a new nullable field, and make one live call with `pnpm extract` after
 // any change here.
@@ -69,7 +69,12 @@ const item = z.object({
   startsLocal: z.string().nullable().describe(LOCAL_TIME),
   endsLocal: z.string().nullable().describe(LOCAL_TIME),
   timeZone: z.string().nullable().describe("IANA time zone of the place, e.g. Europe/Madrid"),
-  location: z.string().describe(`Address or meeting point. ${OR_EMPTY}`),
+  location: z
+    .string()
+    .describe(`Address or meeting point. For a ride, only where it leaves from. ${OR_EMPTY}`),
+  endLocation: z
+    .string()
+    .describe("For a ride, where it arrives: place, then exact stop. Otherwise an empty string"),
   people: z.array(z.string()).describe("People named on the booking, exactly as written"),
   details: z.array(detail).describe("Any other fact the group would find useful, one per entry"),
   privateDetails: z
@@ -113,10 +118,13 @@ export function extractionFormat() {
   return { type: "json_schema" as const, schema };
 }
 
-/** An item as the uploader's edits come back: Claude's own shape, so it gets the same checks. */
+/**
+ * An item as the uploader's edits come back: Claude's own shape, so it gets the same checks. A page opened
+ * before `endLocation` was added doesn't send it.
+ */
 export const reviewItemSchema = z.discriminatedUnion("category", [
   flight.extend({ category: z.literal("flight") }),
-  item,
+  item.extend({ endLocation: z.string().default("") }),
 ]);
 export type ReviewItem = z.infer<typeof reviewItemSchema>;
 
@@ -154,6 +162,8 @@ export type GeneralItem = TripItemBase & {
   title: string;
   summary: string;
   location: string | null;
+  /** Where a journey ends, if it's known separately from where it starts. */
+  endLocation: string | null;
   /** As printed, like a leg's `localTime`. */
   startsLocal: string | null;
   endsLocal: string | null;
