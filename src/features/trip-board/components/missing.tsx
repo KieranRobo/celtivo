@@ -5,12 +5,15 @@ import type { SharedTripItem } from "@/features/trip-items/schema";
 export function Missing({
   items,
   overIds,
+  travellers = [],
 }: {
   items: SharedTripItem[];
   /** Items with nothing left to come. */
   overIds: Set<string>;
+  /** The names of everyone going. */
+  travellers?: string[];
 }) {
-  const gaps = items.every(({ id }) => overIds.has(id)) ? [] : findGaps(items);
+  const gaps = items.every(({ id }) => overIds.has(id)) ? [] : findGaps(items, travellers);
   if (gaps.length === 0) return null;
   return (
     <section

@@ -1,9 +1,10 @@
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
-import { displayName } from "@/features/trip-items/people";
+import { whoFor } from "@/features/trip-items/people";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 import { addDays, localDate, tripDates, tripTimeZone } from "@/features/trip-items/dates";
 
-import type { Board, BoardEntry } from "./board";
+import type { Board, BoardDay, BoardEntry } from "./board";
+import { shortName } from "./kinds";
 
 // What the board says about times. Printed times are shown as printed; "in 4 h" comes from instants.
 
@@ -29,6 +30,7 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 
 /** "in 4 h 10 min", or the day when the booking gave no time. */
 export function untilStart(entry: BoardEntry, today: string, now: number): string {
+  if (entry.opensAt) return "when you arrive";
   if (entry.time) return `in ${duration(entry.start - now)}`;
   const days = daysBetween(today, entry.date!);
   if (days <= 0) return "today";
@@ -55,28 +57,51 @@ export function dayName(date: string, today: string): string {
   return date === addDays(today, 1) ? "Tomorrow" : shortDay.format(dayOf(date));
 }
 
-/** A heading for a day further down: "Later today", "Tomorrow" or "Monday". */
+/** A heading for a day: "Today", "Tomorrow" or "Monday". */
 export function dayHeading(date: string, today: string): string {
-  if (date === today) return "Later today";
+  if (date === today) return "Today";
   return date === addDays(today, 1) ? "Tomorrow" : weekday.format(dayOf(date));
+}
+
+/** "Fri 1 Jan to Mon 4 Jan", for days in a row with nothing booked */
+export function daysHeading({ date, until }: BoardDay, today: string): string {
+  const first = dayName(date, today);
+  return until === date ? first : `${first} to ${dayName(until, today)}`;
 }
 
 /** "13:30 to 15:00", with the day or place at the other end when it's a different one. */
 export function timesOf(entry: BoardEntry): string {
-  const { item, leg, time, date, edge } = entry;
+  const { item, leg, time, edge, opensAt } = entry;
+  if (opensAt) return `after you arrive, check-in from ${opensAt}`;
   if (!time) return "time not given";
   if (!item.startsLocal && !leg) return `by ${time}`;
-  const endLocal = leg ? leg.arrival.localTime : item.endsLocal;
-  if (edge || !endLocal || endLocal < (leg?.departure.localTime ?? item.startsLocal ?? ""))
-    return time;
+  if (edge && item.category === "stay") return `${edge === "start" ? "from" : "by"} ${time}`;
+  const end = endOf(entry);
+  if (!end) return time;
+  return leg ? `${time}, lands ${end}` : `${time} to ${end}`;
+}
 
-  const endDay = endLocal.slice(0, 10) !== date && shortDay.format(dayOf(endLocal));
-  const endTime = endLocal.slice(11);
-  if (!endDay && !endTime) return time;
-  const end = [endDay, endTime].filter(Boolean).join(", ");
-  if (leg) return `${time}, lands ${end}`;
-  const place = item.endTimeZone?.split("/").at(-1)?.replaceAll("_", " ");
-  return `${time} to ${end}${place && endTime ? ` (${place} time)` : ""}`;
+/** "15:00", "Thu 31 Dec, 02:00" or "09:00 (Casablanca time)" */
+export function endOf({ item, leg, date, endDate, endTime }: BoardEntry): string | null {
+  if (!endDate) return null;
+  const end = [endDate !== date && shortDay.format(dayOf(endDate)), endTime]
+    .filter(Boolean)
+    .join(", ");
+  const place = !leg && item.endTimeZone?.split("/").at(-1)?.replaceAll("_", " ");
+  return place && endTime ? `${end} (${place} time)` : end;
+}
+
+/** "1 h 35 min until the coach" */
+export const gapBefore = (entry: BoardEntry): string | null =>
+  entry.gap ? `${duration(entry.gap.length)} until ${shortName(entry.item)}` : null;
+
+/** "6 nights", for a check-in. */
+export function nightsOf({ item, edge }: BoardEntry): string | null {
+  if (edge !== "start" || item.category !== "stay" || !item.startsLocal || !item.endsLocal) {
+    return null;
+  }
+  const nights = daysBetween(item.startsLocal, item.endsLocal);
+  return nights > 0 ? plural(nights, "night") : null;
 }
 
 /** "Today, 18:30 to 20:30" */
@@ -91,15 +116,17 @@ export function untilOf(entry: BoardEntry, today: string): string {
   return `Until ${[day, endLocal.slice(11)].filter(Boolean).join(", ") || "the end of today"}`;
 }
 
-/** Where it is and who it's for. A flight has its number and airline instead of a place. */
-export function placeOf({ item, leg }: BoardEntry): string {
-  const people = item.people.map(displayName).join(", ");
-  if (!leg) return joined([item.location, people]);
-  return joined([
-    leg.flightNumber ?? "Flight number not given",
-    leg.airline ?? item.provider,
-    people,
-  ]);
+/** "Vueling VY7605" */
+export function flightName({ item, leg }: BoardEntry): string {
+  const airline = leg?.airline ?? item.provider;
+  if (!leg?.flightNumber) return joined([airline, "Flight number not given"]);
+  return [airline, leg.flightNumber].filter(Boolean).join(" ");
+}
+
+/** Where it is and who it's for, if that isn't everyone. A flight has its number instead of a place. */
+export function placeOf(entry: BoardEntry, travellers: string[]): string {
+  const { item, leg } = entry;
+  return joined([leg ? flightName(entry) : item.location, whoFor(item.people, travellers)]);
 }
 
 /** Over the biggest block. */

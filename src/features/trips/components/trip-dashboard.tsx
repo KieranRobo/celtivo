@@ -6,6 +6,7 @@ import { InboundEmailList } from "@/features/inbound/components/inbound-email-li
 import type { InboundEmail } from "@/features/inbound/schema";
 import { TripBoard } from "@/features/trip-board/components/trip-board";
 import { TripDay } from "@/features/trip-board/components/trip-day";
+import { airportNames } from "@/features/trip-items/airports";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 import { TravellerList } from "@/features/travellers/components/traveller-list";
 import { TravellerProvider } from "@/features/travellers/components/traveller-provider";
@@ -13,8 +14,8 @@ import { YouLine } from "@/features/travellers/components/you-line";
 import { YourAddress } from "@/features/travellers/components/your-address";
 import type { Traveller } from "@/features/travellers/schema";
 import { WorkLine } from "@/features/trip-live/components/live-trip";
-import { cn } from "@/lib/utils";
 
+import { aboutTrip } from "../about";
 import type { Trip } from "../schema";
 import { CopyLink } from "./copy-link";
 
@@ -45,10 +46,7 @@ export function TripDashboard({
   /** The upload button. A slot, because it needs the browser and the API. */
   addSomething?: ReactNode;
 }) {
-  const details = [
-    { label: "Where to", value: trip.destination },
-    { label: "Rough dates", value: trip.roughDates },
-  ];
+  const details = aboutTrip(trip, items);
 
   return (
     <div className="font-board">
@@ -75,7 +73,12 @@ export function TripDashboard({
           {addSomething}
         </header>
 
-        <TripBoard items={items} now={now} />
+        <TripBoard
+          items={items}
+          now={now}
+          travellers={travellers.map(({ name }) => name)}
+          airports={airportNames(items)}
+        />
 
         <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 font-sans lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
           <section
@@ -87,19 +90,12 @@ export function TripDashboard({
             </p>
             <dl
               data-live="details"
-              className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 sm:grid-cols-2"
+              className="m-0 grid gap-px overflow-hidden rounded-control border border-neutral-300 bg-neutral-300 empty:hidden sm:grid-cols-2"
             >
               {details.map((detail) => (
                 <div key={detail.label} className="min-w-0 bg-neutral-100 px-4 py-3.5">
                   <dt className="mb-1 text-xs text-neutral-600">{detail.label}</dt>
-                  <dd
-                    className={cn(
-                      "m-0 text-[15px] break-words",
-                      detail.value ? "text-neutral-900" : "text-neutral-500",
-                    )}
-                  >
-                    {detail.value || "Not set yet"}
-                  </dd>
+                  <dd className="m-0 text-[15px] break-words text-neutral-900">{detail.value}</dd>
                 </div>
               ))}
             </dl>

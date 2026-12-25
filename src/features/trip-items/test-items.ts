@@ -32,6 +32,7 @@ const ZONES: Record<string, string> = {
   AGP: "Europe/Madrid",
   MAD: "Europe/Madrid",
   SVQ: "Europe/Madrid",
+  BCN: "Europe/Madrid",
 };
 
 /** `leg("LGW 2027-06-11T07:10", "AGP 2027-06-11T11:00")` */

@@ -17,8 +17,8 @@ export function ItemDetails({
     return added && <p className="m-0 mt-1 text-[14px] leading-[1.45]">{added}</p>;
   }
   return (
-    <details className="mt-1 text-[14px] leading-[1.45] break-words">
-      <summary className="w-fit cursor-pointer py-1 underline underline-offset-3 focus-visible:outline-current">
+    <details className="text-[14px] leading-[1.45] break-words">
+      <summary className="-my-1 w-fit cursor-pointer py-3 pr-3 underline underline-offset-3 focus-visible:outline-current">
         Details
       </summary>
       {summary && <p className="m-0 mt-1">{summary}</p>}
