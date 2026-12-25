@@ -1,4 +1,4 @@
-import { displayName, maybeSamePerson } from "./people";
+import { displayName, mayShareSomeone, maybeSamePerson, whoFor } from "./people";
 import type { FlightLeg, SharedTripItem } from "./schema";
 
 /** Legs flown one after another, such as LHR → MAD → AGP. A return is a second journey. */
@@ -70,8 +70,40 @@ export function missingReturns(items: SharedTripItem[]): string[] {
 }
 
 /** What's missing, worked out by code: left to Claude, it was mentioned in 1 plan of 10. */
-export function findGaps(items: SharedTripItem[]): string[] {
-  return missingReturns(items).map((name) => `${name} has no return flight yet`);
+export function findGaps(items: SharedTripItem[], travellers: string[] = []): string[] {
+  return missingReturns(items).map(
+    // For a group of one, `whoFor` has no need to say who.
+    (name) => `${whoFor([name], travellers) ?? name} has no return flight yet`,
+  );
+}
+
+/**
+ * Whether people come or go on different flights. If they're all on the same ones, or one group is
+ * taking several flights in turn, the timeline already says it all.
+ */
+export function travelSeparately({ arriving, leaving }: ReturnType<typeof splitDirections>) {
+  return [arriving, leaving].some((journeys) =>
+    journeys.some((one, index) => journeys.slice(index + 1).some((two) => areApart(one, two))),
+  );
+}
+
+function areApart(one: Journey, two: Journey): boolean {
+  const isSameFlight =
+    from(one).airport === from(two).airport &&
+    to(one).airport === to(two).airport &&
+    from(one).localTime === from(two).localTime &&
+    to(one).localTime === to(two).localTime;
+  if (isSameFlight) return false;
+  const [people, others] = [one.item.people, two.item.people];
+  if (people.length > 0 && others.length > 0) {
+    const hasAll = (group: string[], names: string[]) =>
+      names.every((name) => mayShareSomeone([name], group));
+    return !hasAll(people, others) || !hasAll(others, people);
+  }
+  // With nobody named: a group can't take two flights at once, or land at (or leave) one place twice.
+  if (to(one).airport === to(two).airport || from(one).airport === from(two).airport) return true;
+  const [first, second] = compare(from(one), from(two)) <= 0 ? [one, two] : [two, one];
+  return compare(from(second), to(first)) < 0;
 }
 
 type TripFlights = { journeys: Journey[]; stayZones: Set<string> };

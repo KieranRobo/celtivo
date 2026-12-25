@@ -18,10 +18,11 @@ test("the empty trip", async ({ page, request }, info) => {
 for (const { name, slug } of [
   { name: "upcoming", slug: "fake-upcoming" },
   { name: "mid-trip", slug: "fake-mid-trip" },
+  { name: "ski", slug: "fake-ski" },
 ]) {
   test(`the sample trip: ${name}`, async ({ page }, info) => {
     await openTrip(page, slug, "Maya");
-    await expect(page.getByRole("region", { name: /^(On now|Up next)$/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: /^(On now|Up next|Today)$/ })).toBeVisible();
     await capture(page, info, name);
   });
 }

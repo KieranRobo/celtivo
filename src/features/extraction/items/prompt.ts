@@ -68,6 +68,7 @@ export function systemPrompt(type: ExtractionSource["type"]): string {
     `First list every part of ${words.noun} that is a confirmed plan. ${words.one} can hold several, such as a package with flights, a hotel and a transfer. Then fill in flights with one entry per flight booking, holding every leg, and items with one entry for everything else: stays, car hire, trains, transfers, restaurants, activities, or something unusual. A flight never goes in items. For trains, ferries, coaches and transfers, each direction with its own time is its own part and its own item. Leave all three lists empty ${words.nothing}.`,
     "",
     `- Copy times exactly as printed; never convert time zones. ${words.dates}`,
+    "- A stay starts at the earliest check-in time and ends at the latest check-out time: check-in 15:00 - 23:00 and check-out 07:30 - 11:30 mean it starts at 15:00 and ends at 11:30. Put the full hours in details.",
     `- Use null ${words.silent}. Never guess.`,
     "- Put useful facts with no field of their own in details. Leave out marketing and legal text.",
     "- What the booking costs goes only in price, never in title, details or summary. When one total covers several entries, give it on the first and leave the rest empty.",
