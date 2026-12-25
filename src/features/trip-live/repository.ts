@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { isPageStepOn } from "@/features/trip-page/repository";
 
 import type { TripStatus } from "./schema";
 
@@ -14,18 +13,16 @@ const STUCK_AFTER_MINUTES = 5;
  *
  * Whatever the page shows belongs in here, or open pages won't notice it changing. Rows that are only
  * written when something visible changes go in by id and xmin, the transaction that last wrote them,
- * so no reference or door code is hashed. inbound_emails and trip_pages also hold job state, so theirs
- * go in by column. Raw email keys are random and never shown, which keeps anyone from testing guesses
+ * so no reference or door code is hashed. inbound_emails also holds job state, so its
+ * rows go in by column. Raw email keys are random and never shown, which keeps anyone from testing guesses
  * at a subject's hidden reference against the hash.
  *
  * Pending uploads aren't in it: the group can't see them. What reading one cost is, as on the page.
  */
 export async function getTripStatus(slug: string): Promise<TripStatus | null> {
-  const isPageOn = isPageStepOn();
   const { rows } = await db.execute<{
     fingerprint: string;
     reading: number;
-    is_arranging: boolean;
   }>(sql`
     select
       encode(sha256(convert_to(jsonb_build_array(
@@ -47,25 +44,16 @@ export async function getTripStatus(slug: string): Promise<TripStatus | null> {
         (select jsonb_build_array(
                   sum(c.cost_usd), count(distinct c.email_id), count(distinct c.upload_id),
                   array_agg(distinct c.model) filter (where c.cost_usd is null))
-           from ai_calls c where c.trip_id = t.id),
-        ${isPageOn}::boolean, page.plan, page.item_hashes
+           from ai_calls c where c.trip_id = t.id)
       )::text, 'UTF8')), 'hex') as fingerprint,
       (select count(*) from inbound_emails e
          where e.trip_id = t.id
            and ((e.status = 'extracting' and e.locked_until > now())
              or (e.status = 'received' and e.retry_at is null
                  and e.received_at > now() - make_interval(mins => ${STUCK_AFTER_MINUTES})))
-      )::int as reading,
-      coalesce(${isPageOn}::boolean and (
-        page.locked_until > now()
-        or (page.seen_hash is distinct from page.items_hash and page.retry_at is null
-            and page.seen_at > now() - make_interval(mins => ${STUCK_AFTER_MINUTES}))
-      ), false) as is_arranging
+      )::int as reading
     from trips t
-    left join trip_pages page on page.trip_id = t.id
     where t.slug = ${slug}`);
   const row = rows.at(0);
-  return row
-    ? { fingerprint: row.fingerprint, reading: row.reading, isArranging: row.is_arranging }
-    : null;
+  return row ? { fingerprint: row.fingerprint, reading: row.reading } : null;
 }

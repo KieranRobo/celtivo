@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { journeysOf, missingReturns, splitDirections } from "./flights";
+import { findGaps, journeysOf, missingReturns, splitDirections } from "./flights";
 import { displayName, maybeSamePerson } from "./people";
 import { flight, leg, stay } from "./test-items";
 
@@ -78,6 +78,12 @@ describe("missingReturns", () => {
     const south = leg("EDI 2027-06-14T07:10", "LGW 2027-06-14T08:40");
     expect(missing(flight("a", ["Jack"], [north, south]))).toEqual([]);
   });
+});
+
+it("findGaps says who has no way home", () => {
+  expect(findGaps([flight("a", ["DOYLE/JACK MR"], [out])])).toEqual([
+    "Jack Doyle has no return flight yet",
+  ]);
 });
 
 describe("splitDirections", () => {

@@ -2,7 +2,6 @@ import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { flight, item, leg, stay } from "@/features/trip-items/test-items";
-import type { BlockView, TripPageView } from "@/features/trip-page/view";
 
 import { TripBoard } from "./trip-board";
 
@@ -39,18 +38,11 @@ const jack = flight(
 const now = Date.parse("2027-06-12T14:20:00+02:00");
 const dayBefore = now - 2 * 86_400_000;
 
-const page = (blocks: BlockView[], headline: string | null = null): TripPageView => ({
-  headline,
-  gaps: [],
-  blocks,
-  items: [],
-});
-
 afterEach(() => vi.useRealTimers());
 
 describe("TripBoard", () => {
   it("shows what's on now, what's next, and the hotel alongside", () => {
-    render(<TripBoard items={[hotel, kayak, lunch]} page={null} now={now} />);
+    render(<TripBoard items={[hotel, kayak, lunch]} now={now} />);
 
     expect(screen.getByRole("region", { name: "On now" })).toHaveTextContent("Lunch40 min left");
     expect(screen.getByRole("region", { name: "Next" })).toHaveTextContent("in 4 h 10 min");
@@ -60,7 +52,7 @@ describe("TripBoard", () => {
 
   it("marks every card for live updates, and says who added it", () => {
     const items = [hotel, kayak, { ...lunch, addedBy: "Sam" }];
-    const { container } = render(<TripBoard items={items} page={null} now={now} />);
+    const { container } = render(<TripBoard items={items} now={now} />);
     const marks = [...container.querySelectorAll<HTMLElement>("[data-live]")];
     expect(marks.map(({ dataset }) => dataset.live)).toEqual([
       "item-lunch",
@@ -74,7 +66,7 @@ describe("TripBoard", () => {
 
   it("moves on as time passes", () => {
     vi.useFakeTimers({ now });
-    render(<TripBoard items={[kayak, lunch]} page={null} now={now} />);
+    render(<TripBoard items={[kayak, lunch]} now={now} />);
     act(() => vi.advanceTimersByTime(45 * 60_000));
 
     expect(screen.queryByRole("region", { name: "On now" })).not.toBeInTheDocument();
@@ -83,38 +75,13 @@ describe("TripBoard", () => {
     expect(lead).toHaveTextContent("Kayak tour");
   });
 
-  it("shows Claude's words beside the facts, marked as AI", () => {
-    const blocks: BlockView[] = [
-      { type: "alert", text: "Two things overlap.", itemIds: ["hotel", "lunch"] },
-      { type: "stay", item: hotel, note: "Near the beach." },
-      { type: "checklist", title: "To bring", entries: ["Towel"] },
-    ];
-    render(<TripBoard items={[hotel, lunch]} page={page(blocks, "Nearly there")} now={now} />);
-
-    expect(screen.getByRole("region", { name: "Worth sorting out" })).toHaveTextContent("overlap");
-    expect(screen.getByRole("region", { name: "To bring" })).toHaveTextContent("Towel");
-    expect(screen.getAllByText("Near the beach.").length).toBeGreaterThan(0);
-    expect(screen.getByText("Nearly there")).toBeInTheDocument();
-    expect(screen.getAllByText("Notes are written by AI")).toHaveLength(1);
-  });
-
-  it("drops a clash once everything in it is over", () => {
-    const clash = page([{ type: "alert", text: "Overlap.", itemIds: ["lunch", "kayak"] }]);
-    const items = [hotel, lunch, kayak];
-    const { rerender } = render(<TripBoard items={items} page={clash} now={now} />);
-    expect(screen.getByRole("region", { name: "Worth sorting out" })).toBeInTheDocument();
-    rerender(<TripBoard key="later" items={items} page={clash} now={now + 86_400_000} />);
-    expect(screen.queryByRole("region", { name: "Worth sorting out" })).not.toBeInTheDocument();
-  });
-
-  it("finds a missing return flight without Claude", () => {
-    render(<TripBoard items={[jack]} page={null} now={dayBefore} />);
+  it("finds a missing return flight", () => {
+    render(<TripBoard items={[jack]} now={dayBefore} />);
     expect(screen.getByRole("region", { name: "Still missing" })).toHaveTextContent("Jack Byrne");
-    expect(screen.queryByText("Notes are written by AI")).not.toBeInTheDocument();
   });
 
-  it("shows who lands and leaves when, without Claude", () => {
-    render(<TripBoard items={[sam, jack]} page={null} now={dayBefore} />);
+  it("shows who lands and leaves when", () => {
+    render(<TripBoard items={[sam, jack]} now={dayBefore} />);
     const arrivals = within(screen.getByRole("region", { name: "Arrivals" }));
     const [samLands, jackLands, samLeaves] = arrivals.getAllByRole("listitem");
     expect(samLands).toHaveTextContent("Fri 11 Jun, 11:00 Sam Smith");
@@ -124,22 +91,22 @@ describe("TripBoard", () => {
   });
 
   it("leaves arrivals out for a single booking, and once every flight is over", () => {
-    const { rerender } = render(<TripBoard items={[sam, hotel]} page={null} now={dayBefore} />);
+    const { rerender } = render(<TripBoard items={[sam, hotel]} now={dayBefore} />);
     expect(screen.queryByRole("region", { name: "Arrivals" })).not.toBeInTheDocument();
 
     const flights = [sam, jack];
     // Jack has landed, but Sam still has a flight home.
-    rerender(<TripBoard key="during" items={flights} page={null} now={now} />);
+    rerender(<TripBoard key="during" items={flights} now={now} />);
     expect(screen.getByRole("region", { name: "Arrivals" })).toBeInTheDocument();
-    rerender(<TripBoard key="after" items={flights} page={null} now={now + 7 * 86_400_000} />);
+    rerender(<TripBoard key="after" items={flights} now={now + 7 * 86_400_000} />);
     expect(screen.queryByRole("region", { name: "Arrivals" })).not.toBeInTheDocument();
   });
 
   it("says when nothing is booked, and when it's all over", () => {
-    const { rerender } = render(<TripBoard items={[]} page={null} now={now} />);
+    const { rerender } = render(<TripBoard items={[]} now={now} />);
     expect(screen.getByRole("region", { name: "Nothing booked yet" })).toBeInTheDocument();
 
-    rerender(<TripBoard key="later" items={[lunch]} page={null} now={now + 86_400_000} />);
+    rerender(<TripBoard key="later" items={[lunch]} now={now + 86_400_000} />);
     expect(screen.getByRole("region", { name: "All done" })).toBeInTheDocument();
   });
 });

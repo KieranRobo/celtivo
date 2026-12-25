@@ -68,7 +68,7 @@ it("keeps details open, on the right leg of a flight", () => {
 
 it("fades in new items and emails only, unless motion is reduced", () => {
   const before = takeSnapshot(page("item-1"));
-  settle(page("item-1", "item-2", "email-1", "alert"), before);
+  settle(page("item-1", "item-2", "email-1", "name"), before);
   expect(animate.mock.calls.flat()).toEqual(["item-2", "email-1"]);
 
   animate.mockClear();
