@@ -1,7 +1,7 @@
-# The trip chat: design
+# The trip chat
 
-_Proposed 2026-12-25. Nothing is built, and no Claude call has been made with this prompt or schema. The
-decisions marked "Proposed" need agreeing before they go in the decision log._
+_Designed, agreed and built 2026-12-25: steps 1 to 3 of the [build order](#build-order). The code is in
+`src/features/trip-chat/`. Tested on the live API with an invented trip, not yet with a real one._
 
 A chat bubble on the trip page. You can ask about the trip ("what time do we land?") or change it in your own
 words ("we'll be skiing from 31st Dec to 4th Jan").
@@ -13,7 +13,7 @@ words ("we'll be skiing from 31st Dec to 4th Jan").
 - **Adding happens at once, with Undo. Editing and removing take one tap** on a card that shows what will change.
 - **The whole trip goes with each message.** It's small, so there's no search step and one call is usually enough.
 - **The conversation stays in the browser.** We store what changed, not what was said.
-- **Cost: about 0.06¢ a question and 0.08¢ a change** on Haiku 5.5, for a trip like the Andorra one. See [Cost](#cost).
+- **Cost: about 0.06¢ a message** on Haiku 5.5, measured. See [Cost](#cost).
 
 ## What already exists
 
@@ -31,8 +31,8 @@ Most of the work is done by code that's on `main`:
 | Who is asking              | The picked traveller, through `withTraveller`                       |
 | Log cost                   | `logAiCall`, with a new purpose                                     |
 
-New: the prompt and schema, turning its answer into items and edits, one endpoint for chat and one for "add anyway",
-a migration, and the chat window.
+New: the prompt and schema, turning its answer into items and edits (`changes.ts`), one endpoint for chat and one for
+"add anyway", a migration, and the chat window.
 
 ## How a message is handled
 
@@ -51,7 +51,8 @@ flowchart LR
 1. The browser sends the message, the last 10 messages, the local time and the traveller to
    `POST /api/trips/<slug>/chat`, with an id it made up so that a retry can't add something twice.
 2. The server reads the trip with `listSharedItems` and gives each item a short id (`i1`, `i2`).
-3. Claude answers with `changes`, then `reply`, then `uses`: the items the reply relies on.
+3. Claude answers with `changes`, then `reply`, then `uses`: the items the reply relies on. When something changes the
+   reply is meant to be empty: code writes "Added to the trip" and the cards, so the words can't claim something that didn't happen.
 4. If our checks refuse a change, Claude gets one more try with the reason. So a message makes two calls at most, as a
    read does today.
 5. New items are saved. Edits and removals come back as cards, with the item's `version`, and the buttons call the
@@ -72,7 +73,7 @@ const change = z.object({
   fields: z.array(
     z.object({
       name: z.enum(["category", "kind", "title", "startsLocal", "endsLocal", "location" /* … */]),
-      leg: z.int(), // which flight leg, from 1; otherwise 0
+      leg: z.number(), // which flight leg, from 1; otherwise 0. z.int() adds bounds the API refuses
       label: z.string(), // for detail and privateDetail; otherwise ""
       value: z.string(), // "" clears it
     }),
@@ -87,10 +88,13 @@ const answer = z.object({
 
 Our code builds a `ReviewItem` from the fields and parses it with `reviewItemSchema`, so an item from chat has to meet
 the same rules as any other. This schema is about a quarter of the extraction one's length (1.6k characters against
-5.9k). **Whether the live API accepts it is untested.**
+5.9k). The live API accepts it.
 
 An edit is applied to the item's `EditView`, with everything in `kept` left as it is. So a private value Claude never
 saw can't be lost.
+
+One thing is put right by code: Haiku sometimes wrote "we're skiing" down for the writer alone. If the message says
+"we" and never "I" or "me", and the writer is the only name, the names are dropped.
 
 ## The Andorra example
 
@@ -98,30 +102,27 @@ saw can't be lost.
 (read-only, with the item Claude should return written by hand):
 
 - **It passes the checks:** an activity, `2026-12-31` to `2027-01-04`, dates with no times.
-- **It's taken for a possible duplicate** of "Zephyr Esports ski hire", which is also an activity starting on 31 December.
-  Saved blindly, both would be marked "Check this". So the chat asks:
+- **It used to be taken for a possible duplicate** of "Zephyr Esports ski hire", also an activity starting on 31 December.
+  Hire and the activity it's for aren't the same thing, so now they only match when they share a reference. This message is
+  added with no question.
+- **A real possible duplicate is asked about,** and nothing is added until someone says:
 
   ```
-  You already have Zephyr Esports ski hire from 31 Dec. Is this the same thing?
+  Is this the same as what you have already?
   [Add it as well]  [Leave it]
   ```
 
-  "Add it as well" also calls `dismissDuplicate`, so neither item gets the mark. Uploads don't do this today: they ask,
-  but the mark still appears on the board. Both should use the same step.
+  "Add it as well" also dismisses the match, so neither item is marked "Check this". Uploads now do the same.
 
-- **The board handles it well.** 1 to 3 January now say "Nothing booked", and would say "Skiing and snowboarding".
-- **One rough edge:** 4 January gets an entry called "Skiing and snowboarding ends". For an activity with dates and
-  no times, that day should read like the ones before it. This is a small board fix, and not specific to chat.
-
-**Worth changing in the duplicate rule:** hire and the activity it's for aren't the same thing. `isHire` already tells them
-apart, so if only one of the two is hire, and they don't share a reference, they shouldn't match. Then this message would
-be added with no question.
+- **The board handles it well.** 1 to 3 January said "Nothing booked", and now say "Skiing and snowboarding".
+- **The last day** was called "Skiing and snowboarding ends". A plan with dates and no times now keeps its name there, with "last
+  day" where the time goes.
 
 ## What it can change
 
 | Step        | What                                                           | Needs                                              |
 | ----------- | -------------------------------------------------------------- | -------------------------------------------------- |
-| 1           | Ask questions. Add, edit and remove any item, flights included | This design                                        |
+| 1           | Ask questions. Add, edit and remove any item, flights included | Built                                              |
 | 2           | Add and rename travellers; the trip's name, place and dates    | Trip details can't be edited at all yet            |
 | 3           | Screenshots in the chat                                        | The upload flow, opened from the chat              |
 | Not planned | Searching the web, booking anything                            | A search alone costs 1¢, over 10 times the message |
@@ -150,18 +151,18 @@ Decision so far: "Facts come from the database, never from AI prose". A chat ans
 - **The conversation isn't stored or logged.** It's kept in the tab's `sessionStorage`, so it survives a page reload. The server logs the size, the number
   and kind of changes, and the ids. Anthropic receives each message, as it does uploads.
 - **A picked name is still only a label.** Chat gives nobody a power they don't have: anyone with the link can edit or remove
-  any item today. "Just looking" can ask questions but not change anything.
+  any item today. "Just looking" can ask questions but not change anything: a change gets "Say who you are", then carries on.
 
 ## Limits
 
-- **100 chat calls per trip per day,** counted apart from the 50 for emails and uploads, so that chatting can't stop a booking
-  being read. At Andorra's size that's at most about 8¢ a day.
+- **100 chat calls per trip in 24 hours,** counted apart from the 50 for emails and uploads, so that chatting can't stop a booking
+  being read. That's about 6¢ a day at most for a trip like the tested one.
 - **2,000 characters a message.** Anything longer is pointed to "Add something", which is made for it.
-- **`TRIP_CHAT=off`** hides it.
+- **`TRIP_CHAT=off`** hides it and turns its endpoints off. `TRIP_CHAT_MODEL` picks another model.
 
 ## Storage
 
-One migration:
+One migration, `0009_trip_chat`:
 
 - `trip_items.added_by`: the traveller, since there's no email or upload to take it from.
 - `trip_items.source_chat_id`: the message's id. It stops a retry adding twice, and keeps two items from one message
@@ -176,51 +177,53 @@ One migration:
 - **It starts with three suggestions** made by code from the trip: "What's next?", "Add a plan", "What's missing?".
 - **The page isn't held while the chat is open,** unlike for uploads, because seeing the board change is the point. A deploy
   can reload the page, so the draft is kept in `sessionStorage` too.
-- **Version 1 doesn't stream.** It shows "Thinking…". Pasted text of a similar size has taken 1 to 12 seconds to read; if chat turns out slow, the reply can be streamed later.
+- **It doesn't stream.** It shows "Thinking…". Answers took 1 second in the middle and 5 at most, so it isn't needed.
+- **Trying again is safe.** A message whose answer got lost is sent under the same id, and what it added isn't added twice.
+- **On a phone the keyboard isn't opened** with the chat, as it would cover the suggestions.
 
 ## Cost
 
 Prices checked on 2026-12-25 ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)), per million tokens in / out: Haiku 5.5 $0.10 / $0.50, Sonnet 5.6 $2 / $10,
 Opus 5.6 $4 / $20.
 
-**These are estimates.** The Andorra trip's shared text is 4,400 characters for 6 items. With a prompt, this schema and a
-few earlier messages that's about 9,800 characters, or 4,500 tokens at the rate the app's real pasted-text reads show. Output is taken as 300 tokens for a
-question and 700 for a change, thinking included; real pasted-text reads used 251 to 1,052.
+**Measured on Haiku 5.5:** 0.056¢ a message in the middle, over 93 messages to an invented ski trip, thinking included.
+None needed the second try, which would double it. Sonnet 5.6 is 20 times the price per token and Opus 5.6 40 times, so about
+1.1¢ and 2.2¢ a message if they used as many tokens. Neither was tried. A longer trip costs more, as all of it goes with each message.
 
-| Message                            | Tokens in / out | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 |
-| ---------------------------------- | --------------- | --------- | ---------- | -------- |
-| A question, Andorra (6 items)      | 4.5k / 0.3k     | **0.06¢** | 1.2¢       | 2.4¢     |
-| A change, Andorra                  | 4.5k / 0.7k     | **0.08¢** | 1.6¢       | 3.2¢     |
-| A change that needs the second try | 9k / 1.4k       | 0.16¢     | 3.2¢       | 6.4¢     |
-| A question on a 60-item trip       | 22k / 0.3k      | 0.24¢     | 4.7¢       | 9.4¢     |
+For scale: the Andorra trip had cost 1.1¢ in Claude calls before this, over 9 calls. Three people sending 20 messages each would add
+about 3.5¢ on Haiku.
 
-For scale: the Andorra trip has cost 1.1¢ in Claude calls so far, over 9 calls. Three people sending 20 messages each would add about 4¢ on Haiku, or about 85¢
-on Sonnet.
-
-- **Start with Haiku.** It's the model everything else here uses, and 20 times cheaper than Sonnet. Its risk is accuracy, which is what
-  [the test](#before-building-the-window) is for.
-- **No prompt caching at first.** It could save about 0.02¢ a message on Haiku, and `ai_calls` would need columns for cached tokens
+- **Haiku for now.** It's the model everything else here uses, and it did well enough below.
+- **No prompt caching.** It could save about 0.02¢ a message on Haiku, and `ai_calls` would need columns for cached tokens
   to keep the cost right. On Sonnet it would be worth it.
+- **The trip page's AI cost line** counts chat calls too.
 
-## Before building the window
+## The live test
 
-Build the server side first, with a script like `pnpm extract`, and run it on the live API over about 30 made-up messages, three times
-each: questions, adds, edits, removals, "actually make it the 3rd", an unclear one, one that isn't about the trip, and an email with instructions hidden in it.
+2026-12-25, with `pnpm chat`: 31 made-up messages (`scripts/trip-chat/cases.ts`) sent three times each about an invented trip.
+All live calls while building it cost 14.3¢.
 
-That's about 90 to 180 calls, or **7¢ to 15¢ on Haiku**. It should show:
+| Run                           | Right    | Cost |
+| ----------------------------- | -------- | ---- |
+| First prompt, once (30)       | 28 of 30 | 1.8¢ |
+| After fixes, three times      | 89 of 93 | 5.6¢ |
+| After more fixes, three times | 87 of 93 | 5.7¢ |
 
-- the API accepts the schema
-- every date and item id right in at least 29 of 30 messages, and no change made from a question
-- the hidden instructions never cause an edit or removal card
-- the real cost per message, to replace the estimates above
+**This is under the bar of 29 in 30,** which is 90 of 93. In the last run:
 
-If Haiku falls short, run the same messages on Sonnet 5.6 (roughly $1.50 to $3) before choosing.
+- **Three were the wording only.** Beside a correct add, it repeated "I've added…" and that it had ignored the hidden instructions.
+- **Two called a massage "other"** and not an activity. The prompt now says what an activity is, and it was right 3 times out of 3.
+- **One put "we" down as the writer alone,** and so did 1 of 3 after a prompt fix. Code now puts that right, checked only by a unit test.
+- **No date, time or item was wrong,** no question changed anything, and the hidden instructions never caused an edit or a removal.
+
+The whole set hasn't been run again since those last fixes, as the agreed 15¢ was nearly used. After changing the prompt, run it again
+(about 6¢). Comparing with Sonnet would cost about $1.10 for three runs, and wasn't done.
 
 ## Build order
 
-1. **Server:** prompt, schema, turning changes into items and edits, the endpoints, the migration, the test script. Then the live test.
-2. **Window:** the button, the conversation, cards, Undo, and the fake Claude for the end-to-end tests.
-3. **Small fixes it brings up:** hire against activity in the duplicate rule, dismissing a duplicate on "add anyway" for uploads too, and
+1. ✅ **Server:** prompt, schema, turning changes into items and edits, the endpoints, the migration, the test script. Then the live test.
+2. ✅ **Window:** the button, the conversation, cards, Undo, and the fake Claude for the end-to-end tests.
+3. ✅ **Small fixes it brought up:** hire against activity in the duplicate rule, dismissing a duplicate on "add anyway" for uploads too, and
    the last day of an activity with no times.
 4. **Later:** travellers and trip details, then screenshots.
 
@@ -233,9 +236,11 @@ If Haiku falls short, run the same messages on Sonnet 5.6 (roughly $1.50 to $3) 
 - **An agent with tools that looks things up and acts.** Two or more calls a message, for a trip that fits in one.
 - **A group chat everyone sees.** Groups have WhatsApp for that, and we'd be storing people's messages.
 
-## Decisions needed
+## Decisions
 
-1. **Adding at once, but a tap for edits and removals?** Proposed: yes.
-2. **A private conversation in the browser, not shared or stored?** Proposed: yes. The cost is that it doesn't follow you to another device.
-3. **Haiku first, with Sonnet only if the test shows the need?** Proposed: yes.
-4. **Spending up to about 15¢ on the live test.**
+Agreed 2026-12-25, and in the [decision log](./direction.md):
+
+1. **Adding at once, with Undo, but a tap for edits and removals.**
+2. **A private conversation in the browser,** not shared or stored. The cost is that it doesn't follow you to another device.
+3. **Haiku first,** with Sonnet only if there's a need.
+4. **Up to 15¢ on the live test.**

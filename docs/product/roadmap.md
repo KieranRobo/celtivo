@@ -237,14 +237,13 @@ forward flights, everyone can see arrivals on their phone.
 
 **Open questions:** the four in [trip-page.md](./trip-page.md#open-questions-for-review).
 
-**3c — The trip chat** ⬜ proposed, not agreed (needs 3a, not accounts; design in [trip-chat.md](./trip-chat.md))
+**3c — The trip chat** 🚧 built, not yet used on a real trip (needs 3a, not accounts; design in [trip-chat.md](./trip-chat.md))
 
 - Ask about the trip, and add, edit or remove items in your own words, through the checks and saving that uploads and
   the Edit form use.
-- First the server side and a test on the live API, then the window.
+- Not in it yet: travellers, the trip's own details, and screenshots.
 - Done when: "we'll be skiing from 31st Dec to 4th Jan" puts the right activity on a real trip from a phone, and an
   edit or removal never happens without a tap.
-- Open questions: the four in [trip-chat.md](./trip-chat.md#decisions-needed).
 
 ---
 

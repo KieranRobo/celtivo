@@ -32,6 +32,7 @@ Or run everything with sample trips and no API key: `pnpm dev:fake`
 | `pnpm inbound:reread` | Read a stored email again, replacing its items       |
 | `pnpm inbound:deploy` | Deploy the inbound Email Worker to Cloudflare        |
 | `pnpm extract`        | Read trip items from emails and images (no database) |
+| `pnpm chat`           | Test the trip chat on real Claude (no database)      |
 
 ## Running without Claude
 
@@ -77,6 +78,15 @@ case; there's one of each in `scripts/fake-claude/samples/`.
 | `[fake:slow]`    | —              | The answer takes 5 seconds. Can be combined with another trigger or line |
 
 An email that gets a 500 is tried again after a minute; a 400 fails at once.
+
+**The chat.** The lines above work in a chat message too, and add at once. It also knows:
+
+- "We will be skiing from 31st Dec - 4th Jan", with any dates
+- `edit: Hotel Falso | start=+2 16:00`, by the item's title. It knows `title`, `start`, `end`, `where`, `ref`, `code` and `people`
+- `remove: Hotel Falso`, or `remove: everything`
+- `[fake:error]`, `[fake:refusal]` and `[fake:slow]`, as above. With a line, `[fake:retry]` gets the first answer wrong and `[fake:wrong]` every one
+
+Anything else gets an answer about the items it names.
 
 **Settings.** `PORT` (default 3000), `FAKE_CLAUDE_PORT` (4010) and `FAKE_DATABASE_URL` change where things run. Two
 copies need their own of all three. `.env.local` can't override any setting that matters here, including the key.
@@ -249,6 +259,19 @@ It makes no Claude call. Design: [trip-page.md](./docs/product/trip-page.md#the-
 [trip-page.md](./docs/product/trip-page.md#editing-and-deleting). "Looks right" on a "Check this" is there too:
 [trip-page.md](./docs/product/trip-page.md#saying-it-looks-right).
 
+**The trip chat** (`src/features/trip-chat/`) answers questions and changes the trip in people's own words. New items are saved at
+once; edits and removals wait for a tap. The conversation is only in the browser. It needs `ANTHROPIC_API_KEY`. `TRIP_CHAT=off`
+turns it off, and `TRIP_CHAT_MODEL` changes its model (default `claude-haiku-5-5`). Design: [trip-chat.md](./docs/product/trip-chat.md).
+
+`pnpm chat` sends made-up messages about an invented trip to real Claude, and checks what comes back. **It costs money:** about 2¢ for
+all of them once. Run it after changing the prompt or schema:
+
+```bash
+pnpm chat --runs 3 --budget 6          # stops before it has spent 6¢
+pnpm chat --only skiing                # the messages with this in their name
+pnpm chat --message "When do we land?" # one of your own
+```
+
 **An open trip page** updates itself by polling `GET /api/trips/<slug>/status` (`src/features/trip-live/`).
 Anything new shown on the page must be added to the query there. Design:
 [trip-page.md](./docs/product/trip-page.md#keeping-an-open-page-up-to-date).
@@ -271,15 +294,16 @@ item.read req=91c8… trip=9f27… upload=49b3… category=stay has=provider,loc
 upload.confirmed req=7245… trip=9f27… upload=49b3… read=1 added=1 edited=endsLocal
 item.added req=7245… trip=9f27… upload=49b3… item=7c5d… category=stay
 item.edited req=c01a… trip=9f27… item=7c5d… traveller=51e0… edited=startsLocal
+chat.answered req=e2b8… trip=9f27… chat=a41c… chars=51 calls=1 added=1 duplicates=0 problems=0 ms=1840
 ```
 
 - **Finding the id:** logs never hold the trip's link, because it opens the trip. Look it up with
   `select id from trips where slug = '<the last part of the link>'`.
-- **Ids:** `trip`, `upload`, `email`, `item` and `traveller` are database ids. `req` ties together the lines of
+- **Ids:** `trip`, `upload`, `email`, `item` and `traveller` are database ids. `chat` is one message, and is `source_chat_id` on what it added. `req` ties together the lines of
   one request, and `request` on a `claude.call` is Anthropic's request id. Email read by the job has no `req`.
 - **Events:** `request` closes every request that changes something, with its status and, if it was turned down,
   `refused`. The rest are named after what they're about: `trip.*`, `traveller.*`, `upload.*`, `email.*`,
-  `item.*`, `claude.*`, `page.viewed`. `app.started` lists the settings in use.
+  `item.*`, `chat.*`, `claude.*`, `page.viewed`. `app.started` lists the settings in use.
 - **Problems:** search for `level=warn` or `level=error`.
 - **Not logged:** health checks, and polling by open pages unless it fails.
 - **Lost on redeploy:** Dokploy shows only the running container's logs.
