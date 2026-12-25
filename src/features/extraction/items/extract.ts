@@ -1,12 +1,13 @@
 import { tripItemCategories } from "@/features/trip-items/schema";
 
+import { isJourney } from "@/features/trip-board/kinds";
 import { log } from "@/lib/log";
 
 import { MAX_CALLS_PER_READ, type AiUsage, type OnAiCall } from "../ai";
 import type { ReadItems } from "./claude";
 import { applyFlightMarkup } from "./markup";
 import type { ExtractionSource, TripContext } from "./prompt";
-import type { RawExtraction, TripItem } from "./schema";
+import type { RawExtraction, RawItem, TripItem } from "./schema";
 import { validateItems } from "./validate";
 
 export type ItemExtraction = {
@@ -63,12 +64,19 @@ export async function extractItems(
       ? applyFlightMarkup(output.flights, source.email.schemaOrg)
       : output.flights;
   return {
-    items: validateItems(flights, output.items),
+    items: validateItems(flights, output.items.map(keepReturnPlace)),
     uncertain: output.uncertain,
     missing,
     usage,
     calls,
   };
+}
+
+/** Only journeys have a place of their own to end at. A hire car that goes back elsewhere says so in its details. */
+function keepReturnPlace(item: RawItem): RawItem {
+  const value = item.endLocation.trim();
+  if (!value || value === item.location.trim() || isJourney(item)) return item;
+  return { ...item, details: [...item.details, { label: "Ends at", value }] };
 }
 
 /**

@@ -1,6 +1,13 @@
+"use client";
+
 import { HourglassMediumIcon } from "@phosphor-icons/react/ssr";
 
-import { EditButton } from "@/features/item-editing/components/edit-button";
+import {
+  EditButton,
+  LooksRightButton,
+  useNeedsCheck,
+} from "@/features/item-editing/components/edit-button";
+import { sentence } from "@/features/item-editing/words";
 import { ItemDetails } from "@/features/trip-items/components/item-details";
 import { joined } from "@/features/trip-items/format";
 import { whoFor } from "@/features/trip-items/people";
@@ -9,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 import type { BoardEntry } from "../board";
 import { journeyOf } from "../journey";
-import { gapBefore, nightsOf, timesOf } from "../words";
+import { gapBefore, nightsOf, timesOf, whereOf } from "../words";
 import { JourneyTimes, Place } from "./journey-times";
 
 /** What every part of the board needs to know. */
@@ -39,6 +46,7 @@ export function EntryBody({
   size: "lg" | "md" | "sm";
 }) {
   const { item, opensAt } = entry;
+  const where = whereOf(item);
   const journey = journeyOf(entry, view.airports);
   // Often only whoever booked, so it doesn't say who the plan is for.
   const people = whoFor(item.people, view.travellers);
@@ -66,7 +74,7 @@ export function EntryBody({
                 {joined([opensAt && `Check-in from ${opensAt}`, nights])}
               </p>
             )}
-            {item.location && <Place>{item.location}</Place>}
+            {where && <Place>{where}</Place>}
           </>
         )}
       </div>
@@ -95,15 +103,19 @@ export function Gap({ entry, above }: { entry: BoardEntry; above: BoardEntry | n
   );
 }
 
+/** Says what to look at, one thing at a time: "Looks right" answers what's shown and nothing else. */
 export function CheckThis({ item }: { item: SharedTripItem }) {
-  if (!item.needsCheck) return null;
+  if (!useNeedsCheck(item)) return null;
   return (
     <div className="relative m-0 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-[1.35]">
       <span className="rounded-full border-2 border-current px-2 text-[13px] font-bold">
         Check this
       </span>
-      {item.duplicateNote}
-      <EditButton item={item} />
+      <span className="min-w-0">{item.duplicateNote ?? item.issues.map(sentence).join(" ")}</span>
+      <div className="flex basis-full flex-wrap gap-2">
+        <LooksRightButton item={item} />
+        <EditButton item={item} />
+      </div>
     </div>
   );
 }

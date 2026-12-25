@@ -12,6 +12,7 @@ import { ItemFields } from "@/features/uploads/components/item-fields";
 import { fetchItem, restoreItem, saveItem } from "../api";
 import { isChanged, rebase, type Draft } from "../draft";
 import type { EditView } from "../schema";
+import { sentence } from "../words";
 import type { Deleted } from "./change-bar";
 
 const NO_CONNECTION = "That didn't get through. Check your connection and try again.";
@@ -251,6 +252,3 @@ function changedMeanwhile(both: string[], isPrivateReset: boolean): string {
 /** What it's called on the board. */
 const titleOf = ({ item }: EditView) =>
   item.category === "flight" ? (item.provider ? `${item.provider} flight` : "Flight") : item.title;
-
-/** "leg 1: no flight number" → "Leg 1: no flight number." */
-const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;

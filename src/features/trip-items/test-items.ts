@@ -10,6 +10,7 @@ export const item = (id: string, changes: Partial<SharedTripItem> = {}): SharedT
   summary: null,
   provider: null,
   location: null,
+  endLocation: null,
   startsLocal: null,
   endsLocal: null,
   timeZone: null,
@@ -21,6 +22,10 @@ export const item = (id: string, changes: Partial<SharedTripItem> = {}): SharedT
   legs: [],
   needsCheck: false,
   duplicateNote: null,
+  version: 0,
+  duplicate: null,
+  issues: [],
+  mustFix: false,
   ...changes,
 });
 

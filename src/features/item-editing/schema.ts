@@ -26,6 +26,17 @@ const editFields = {
 export const editRequestSchema = z.object({ travellerId: z.string(), ...editFields });
 export const travellerRequestSchema = z.object({ travellerId: z.string() });
 
+/**
+ * "Looks right" on a "Check this". It accepts what that said on the page they had open, and nothing newer:
+ * the possible duplicate of `other`, or with none, what our checks found.
+ */
+export const acceptRequestSchema = z.object({
+  travellerId: z.string(),
+  version: z.int(),
+  other: z.object({ id: z.string(), version: z.int() }).nullable(),
+});
+export type Acceptance = Omit<z.infer<typeof acceptRequestSchema>, "travellerId">;
+
 /** `kind` is one of our own words for it, never the stored label, which could hold the value itself. */
 export type KeptDetail = z.infer<typeof keptDetail> & { kind: string };
 export type Kept = { reference: boolean; price: boolean; privateDetails: KeptDetail[] };
@@ -56,6 +67,15 @@ export type SaveOutcome =
     }
   /** Someone else saved first. Nothing was changed. */
   | { outcome: "changed"; latest: EditView }
+  | { outcome: "deleted" }
+  | { outcome: "check-fields"; problems: string[] }
+  | EditRefusal;
+
+export type AcceptOutcome =
+  /** The mark is gone, whether this cleared it or something else already had. */
+  | { outcome: "accepted" }
+  /** One of the items has changed since. Nothing was accepted. */
+  | { outcome: "changed" }
   | { outcome: "deleted" }
   | { outcome: "check-fields"; problems: string[] }
   | EditRefusal;

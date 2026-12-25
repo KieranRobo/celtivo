@@ -37,6 +37,7 @@ const ready: PendingUpload = {
         timeZone: "Europe/Madrid",
         endTimeZone: null,
         location: "Calle Mentira 9",
+        endLocation: "",
         people: [],
         details: [],
         privateDetails: [],

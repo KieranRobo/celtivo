@@ -56,6 +56,7 @@ flight: FK101 | with=Fake Air | from=LGW | to=AGP | start=2027-06-11 09:10 | zon
 
 - It starts with a category: `flight`, `stay`, `transport`, `food`, `activity` or `other`.
 - `+1` is a day after today. Leave out the time for a date only.
+- `where` is the place. For a ride that's where it leaves from, and `to` is where it arrives.
 - The other fields it knows are `people` (separated by commas), `price` (`384.00 EUR`), `code` (kept private), `kind`
   and `summary`. Anything else becomes a detail.
 - Flights with the same `ref` are legs of one booking.
@@ -245,7 +246,8 @@ It makes no Claude call. Design: [trip-page.md](./docs/product/trip-page.md#the-
 
 **Editing and deleting** what's on the trip is in `src/features/item-editing/`. A deleted item keeps its row, with
 `trip_items.deleted_at` set, so a query that lists items for people has to leave those out. Design:
-[trip-page.md](./docs/product/trip-page.md#editing-and-deleting).
+[trip-page.md](./docs/product/trip-page.md#editing-and-deleting). "Looks right" on a "Check this" is there too:
+[trip-page.md](./docs/product/trip-page.md#saying-it-looks-right).
 
 **An open trip page** updates itself by polling `GET /api/trips/<slug>/status` (`src/features/trip-live/`).
 Anything new shown on the page must be added to the query there. Design:

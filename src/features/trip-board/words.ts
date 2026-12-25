@@ -123,10 +123,14 @@ export function flightName({ item, leg }: BoardEntry): string {
   return [airline, leg.flightNumber].filter(Boolean).join(" ");
 }
 
+/** "Tarifa port", or both ends of a journey when they're known apart: "Tarifa port to Tangier Ville" */
+export const whereOf = ({ location, endLocation }: SharedTripItem): string | null =>
+  endLocation ? (location ? `${location} to ${endLocation}` : `To ${endLocation}`) : location;
+
 /** Where it is and who it's for, if that isn't everyone. A flight has its number instead of a place. */
 export function placeOf(entry: BoardEntry, travellers: string[]): string {
   const { item, leg } = entry;
-  return joined([leg ? flightName(entry) : item.location, whoFor(item.people, travellers)]);
+  return joined([leg ? flightName(entry) : whereOf(item), whoFor(item.people, travellers)]);
 }
 
 /** Over the biggest block. */

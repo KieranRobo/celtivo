@@ -5,6 +5,7 @@ import {
   bookingNumbersIn,
   hideInItem,
   hider,
+  issueForGroup,
   sharedTextFields,
   type Secrets,
 } from "@/features/trip-items/secrets";
@@ -29,10 +30,7 @@ export function toEditView(stored: TripItem, version: number, tripSecrets: Secre
         value: null,
       })),
     },
-    // An issue quotes the value that failed, and a reference can turn up where a flight number should be.
-    issues: stored.issues.map((issue) =>
-      hide(issue.replace(/can't use "[^]*"$/, "we couldn't use what the booking says")),
-    ),
+    issues: stored.issues.map((issue) => issueForGroup(issue, hide)),
   };
 }
 
@@ -97,7 +95,8 @@ export function applyEdit(stored: TripItem, edit: ItemEdit, tripSecrets: Secrets
   const hidden = hideInItem(item, hide) as unknown as Record<string, unknown>;
   const text: Record<string, unknown> = {};
   for (const field of [...sharedTextFields, "details"] as const) {
-    if (!(field in item)) continue;
+    // One that's empty stays empty: a coach that's now a hire car has no drop-off, whatever is stored.
+    if (((item as Record<string, unknown>)[field] ?? null) === null) continue;
     // "[hidden]" left alone in the form stands for text that's stored: keep that, not the word.
     text[field] = changed.has(field) ? hidden[field] : (stored as Record<string, unknown>)[field];
   }
@@ -112,6 +111,14 @@ export function applyEdit(stored: TripItem, edit: ItemEdit, tripSecrets: Secrets
     problems: problems.flatMap(({ messages }) => messages),
     isTextHidden: isTextHidden || hasHiddenAirline(safe, edit.item),
   };
+}
+
+/**
+ * "Looks right": the same as opening the form and saving it untouched, so it goes through the same
+ * checks. What can't be right is a problem here too.
+ */
+export function acceptAsIs(stored: TripItem, tripSecrets: Secrets): Applied {
+  return applyEdit(stored, toEditView(stored, 0, tripSecrets), tripSecrets);
 }
 
 const isNewlyHidden = (typed: string[]) => (name: string) =>

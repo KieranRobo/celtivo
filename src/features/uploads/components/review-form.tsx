@@ -318,7 +318,8 @@ function Facts({ item }: { item: ReviewItem }) {
         ["Kind", capitalise(item.kind)],
         ["Starts", withZone(item.startsLocal, item.timeZone)],
         ["Ends", item.endsLocal && withZone(item.endsLocal, item.endTimeZone ?? item.timeZone)],
-        ["Where", item.location],
+        [item.endLocation ? "From" : "Where", item.location],
+        ["To", item.endLocation],
       ];
   facts.push(
     [

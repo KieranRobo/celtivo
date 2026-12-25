@@ -3,14 +3,15 @@ import type { z } from "zod";
 import { readUpTo } from "@/features/uploads/input";
 import { tagLog } from "@/lib/log";
 
-import type { DeleteOutcome, RestoreOutcome, SaveOutcome } from "./schema";
+import type { AcceptOutcome, DeleteOutcome, RestoreOutcome, SaveOutcome } from "./schema";
 
-type Outcome = SaveOutcome | DeleteOutcome | RestoreOutcome;
+type Outcome = SaveOutcome | AcceptOutcome | DeleteOutcome | RestoreOutcome;
 
 const MAX_BYTES = 256 * 1024;
 
 const STATUS: Record<Outcome["outcome"], number> = {
   saved: 200,
+  accepted: 200,
   restored: 200,
   deleted: 200,
   invalid: 400,

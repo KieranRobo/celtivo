@@ -23,6 +23,9 @@ export type ExtractionPath = (typeof extractionPathValues)[number];
  */
 export const DELETED_BEFORE = "matches something deleted from the trip";
 
+/** An issue that can't be right as it stands. It has to be changed, not just looked at. */
+export const isContradiction = (issue: string) => /before it/.test(issue);
+
 export type Detail = { label: string; value: string };
 
 /** What an item said when it was read, to know it again when its email is read again after an edit. */
@@ -60,7 +63,10 @@ export type SharedTripItem = {
   title: string;
   summary: string | null;
   provider: string | null;
+  /** Where it is, or where a journey starts. With no `endLocation`, a journey's may name either end or both. */
   location: string | null;
+  /** Where a journey ends, when that's known separately. Null for everything else, and flights have legs. */
+  endLocation: string | null;
   /** As printed, like `LegEnd.localTime`. */
   startsLocal: string | null;
   endsLocal: string | null;
@@ -75,11 +81,21 @@ export type SharedTripItem = {
   details: Detail[];
   /** Only flights have legs. */
   legs: FlightLeg[];
+  /** Goes up with every change, to tell when someone acts on what's no longer there. */
+  version: number;
   /** Our checks found something wrong, or it may be a duplicate. */
   needsCheck: boolean;
-  /** Set when it may be a duplicate or was deleted before: says why, in words the group can read. */
+  /** Set when it may be a duplicate: says why, in words the group can read. */
   duplicateNote: string | null;
+  /** The item that note is about. */
+  duplicate: ItemVersion | null;
+  /** What our checks found, in words the group can read. */
+  issues: string[];
+  /** One of those can't be right, so saying it is won't do. */
+  mustFix: boolean;
 };
+
+export type ItemVersion = { id: string; version: number };
 
 /** An item already on the trip that an uploaded one may repeat, as it's offered to the uploader. */
 export type TripItemMatch = { id: string; title: string; startsLocal: string | null };

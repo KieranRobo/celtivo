@@ -29,6 +29,7 @@ const hotel: RawItem = {
   timeZone: "Europe/Madrid",
   endTimeZone: null,
   location: "Calle Ejemplo 12",
+  endLocation: "",
   people: ["Sam Smith", " Sam Smith "],
   details: [{ label: "Breakfast", value: "Included" }],
   privateDetails: [{ label: "Booking PIN", value: "7714" }],
@@ -115,6 +116,16 @@ describe("validateItems", () => {
       endTimeZone: "Europe/London",
       issues: [],
     });
+  });
+
+  it("keeps where a ride ends, and hides private values there", () => {
+    const ride = validItem({
+      category: "transport",
+      kind: "coach",
+      endLocation: "Pas de la Casa, ref 4839201176",
+    });
+    expect(ride.endLocation).toBe("Pas de la Casa, ref [hidden]");
+    expect(validItem({ endLocation: "Somewhere else" }).endLocation).toBeNull();
   });
 
   it("blanks a field it can't use, keeps the item and says why", () => {
@@ -364,5 +375,21 @@ describe("prompts", () => {
       "image",
       "<trip>\nDestination: Málaga, Spain\nTime zone at the destination: Europe/Madrid\n</trip>\n<uploaded>2027-05-02T22:14</uploaded>",
     ]);
+  });
+});
+
+it("keeps a hire car's return place in its details, as only a journey has a drop-off", async () => {
+  const car = { ...hotel, category: "transport" as const, kind: "car rental", title: "Car" };
+  const read = reader(
+    answer({ items: [{ ...car, location: "Porto Airport", endLocation: "Lisbon Airport" }] }),
+  );
+  const source = { type: "text" as const, text: "", uploadedAt: "2027-06-01T10:00" };
+  const { items } = await extractItems(source, { read });
+  expect(items[0]).toMatchObject({
+    endLocation: null,
+    details: [
+      { label: "Breakfast", value: "Included" },
+      { label: "Ends at", value: "Lisbon Airport" },
+    ],
   });
 });

@@ -126,6 +126,7 @@ export function readLines(text: string, today: string): RawExtraction {
         timeZone: get("zone"),
         endTimeZone: get("endzone"),
         location: get("where") ?? "",
+        endLocation: get("to") ?? "",
         privateDetails: code ? [{ label: "Code", value: code }] : [],
         summary: get("summary") ?? "",
       });

@@ -15,6 +15,7 @@ const opened: Draft = {
     timeZone: "Europe/Madrid",
     endTimeZone: null,
     location: "",
+    endLocation: "",
     people: [],
     details: [],
     privateDetails: [],

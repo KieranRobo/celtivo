@@ -6,6 +6,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -195,7 +196,11 @@ export const tripItems = pgTable(
     kind: text().notNull(),
     title: text().notNull(),
     summary: text(),
+    // Where it is, or where a journey starts.
     location: text(),
+    // Where a journey ends, if that's known separately. Null on older items, whose `location` may name both
+    // ends. Flights have legs instead.
+    endLocation: text(),
     // As printed: "2027-06-11T15:00", or "2027-06-11" when no time was given. Text, because a
     // timestamp can't tell that date from midnight. For a flight, its first and last leg.
     startsLocal: text(),
@@ -242,6 +247,25 @@ export const tripItems = pgTable(
 
 // The people named on an item, exactly as written ("ROBERTSON/KIERAN MR"). Matching them to
 // trip members comes with the board (phase 3).
+// "Looks right" on a possible duplicate: these two items were compared and are fine as they are. Kept by
+// what they were compared on, so the warning returns if that changes.
+export const tripItemDismissals = pgTable(
+  "trip_item_dismissals",
+  {
+    tripId: uuid()
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    // The lower id of the two, then the higher. Not foreign keys: reading an email again deletes its items
+    // and adds them back under the same ids, which shouldn't forget this.
+    itemId: uuid().notNull(),
+    otherId: uuid().notNull(),
+    // A hash of `basis` in features/trip-items/duplicates.ts, which holds references.
+    basis: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.tripId, table.itemId, table.otherId] })],
+);
+
 export const tripItemPeople = pgTable(
   "trip_item_people",
   {

@@ -4,7 +4,7 @@ import type { RawFlight, RawItem, TripItem } from "@/features/extraction/items/s
 import { validateItems } from "@/features/extraction/items/validate";
 import type { Secrets } from "@/features/trip-items/secrets";
 
-import { applyEdit, droppedSecrets, toEditView } from "./edit";
+import { acceptAsIs, applyEdit, droppedSecrets, toEditView } from "./edit";
 import type { EditView } from "./schema";
 
 const rawStay: RawItem = {
@@ -18,6 +18,7 @@ const rawStay: RawItem = {
   timeZone: "Europe/Madrid",
   endTimeZone: null,
   location: "Calle Inventada 12",
+  endLocation: "",
   people: ["Sam Smith"],
   details: [{ label: "Breakfast", value: "Included" }],
   privateDetails: [
@@ -140,6 +141,13 @@ describe("saving an edit", () => {
     expect(edit(flagged, () => {}).item.issues).toEqual([]);
   });
 
+  it("accepts an item as it is, unless it can't be right", () => {
+    const issues = ["private value in shared text"];
+    expect(acceptAsIs({ ...stay, issues }, secrets)).toMatchObject({ item: stay, problems: [] });
+    const backwards = { ...stay, endsLocal: "2027-06-10", endsAt: null } as TripItem;
+    expect(acceptAsIs(backwards, secrets).problems).toEqual(["ends before it starts"]);
+  });
+
   it("won't save what can't be right", () => {
     const { problems } = edit(stay, ({ item }) => {
       if (item.category !== "flight") item.endsLocal = "2027-06-10";
@@ -200,6 +208,42 @@ describe("private values in text the group reads", () => {
     );
     expect(item).toMatchObject({ title: "Hotel for FLYREF1", summary: "After [hidden], late" });
     expect(isTextHidden).toBe(false);
+  });
+});
+
+describe("where a coach goes from and to", () => {
+  const [coach] = validateItems(
+    [],
+    [
+      {
+        ...rawStay,
+        category: "transport",
+        kind: "coach",
+        title: "Coach",
+        location: "Barcelona Airport, T1",
+        endLocation: "Pas de la Casa",
+      },
+    ],
+  );
+
+  it("hides private values in the drop-off, and keeps a ticket number found there", () => {
+    const { item, isTextHidden } = edit(coach, (view) => {
+      Object.assign(view.item, { endLocation: "Square HIDE1234, voucher number PR000009" });
+    });
+    expect(item).toMatchObject({ endLocation: "Square [hidden], voucher number [hidden]" });
+    expect(JSON.stringify(item)).toContain('"value":"PR000009"');
+    expect(isTextHidden).toBe(true);
+    const stored = { ...coach, endLocation: "Square, code sardinas2027" } as TripItem;
+    expect(toEditView(stored, 0, secrets).item).toMatchObject({
+      endLocation: "Square, code [hidden]",
+    });
+    // Left alone, what's stored stays.
+    expect(edit(stored, () => {}).item).toEqual(stored);
+  });
+
+  it("drops the drop-off when it's no longer a journey", () => {
+    const { item } = edit(coach, (view) => Object.assign(view.item, { kind: "car hire" }));
+    expect(item).toMatchObject({ location: "Barcelona Airport, T1", endLocation: null });
   });
 });
 

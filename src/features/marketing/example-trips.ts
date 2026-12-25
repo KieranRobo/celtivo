@@ -24,6 +24,7 @@ function trip(timeZone: string, plans: Plan[]): SharedTripItem[] {
     summary: null,
     provider: null,
     location: null,
+    endLocation: null,
     startsLocal: null,
     endsLocal: null,
     timeZone,
@@ -35,6 +36,10 @@ function trip(timeZone: string, plans: Plan[]): SharedTripItem[] {
     legs: [],
     needsCheck: false,
     duplicateNote: null,
+    version: 0,
+    duplicate: null,
+    issues: [],
+    mustFix: false,
     ...plan,
   }));
 }

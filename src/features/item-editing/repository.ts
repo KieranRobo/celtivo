@@ -6,6 +6,7 @@ import { lockTrip } from "@/features/ai-usage/repository";
 import { isOnTrip } from "@/features/travellers/repository";
 import { editedFields, logItems } from "@/features/trip-items/log";
 import {
+  dismissDuplicate,
   findItem,
   hideForGood,
   listTripSecrets,
@@ -17,8 +18,10 @@ import { isUuid } from "@/features/uploads/input";
 import { toReviewItem } from "@/features/uploads/review";
 import { log, tagLog } from "@/lib/log";
 
-import { applyEdit, droppedSecrets, toEditView } from "./edit";
+import { acceptAsIs, applyEdit, droppedSecrets, toEditView } from "./edit";
 import type {
+  Acceptance,
+  AcceptOutcome,
   DeleteOutcome,
   EditRefusal,
   EditView,
@@ -96,6 +99,40 @@ export async function saveEdit(
     const edited = editedFields([toReviewItem(done.before)], [toReviewItem(done.after)]);
     logItems("item.edited", [done.after], () => ({ edited }));
   }
+  return result;
+}
+
+/**
+ * "Looks right": clears the one thing a "Check this" was about, for everyone. For a possible duplicate
+ * that's remembered for the two items. What our checks found is accepted by saving the item as it is.
+ */
+export async function acceptItem(
+  ref: ItemRef,
+  travellerId: string,
+  { version, other }: Acceptance,
+): Promise<AcceptOutcome> {
+  let isCleared = false;
+  const result = await change(
+    ref,
+    travellerId,
+    async (tx, tripId, found): Promise<AcceptOutcome> => {
+      if (found.isDeleted) return { outcome: "deleted" };
+      if (other) {
+        const done = await dismissDuplicate(tx, tripId, { id: ref.id, version }, other);
+        if (done === "changed") return { outcome: "changed" };
+        isCleared = done === "dismissed";
+        return { outcome: "accepted" };
+      }
+      if (found.item.issues.length === 0) return { outcome: "accepted" };
+      if (found.version !== version) return { outcome: "changed" };
+      const { item, problems } = acceptAsIs(found.item, await listTripSecrets(tripId, tx));
+      if (problems.length > 0) return { outcome: "check-fields", problems };
+      await updateItem(tx, ref.id, found.item, item);
+      isCleared = true;
+      return { outcome: "accepted" };
+    },
+  );
+  if (isCleared) log.info("item.accepted", { was: other ? "duplicate" : "issues" });
   return result;
 }
 

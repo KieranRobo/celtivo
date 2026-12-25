@@ -1,12 +1,7 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { expect, test } from "@playwright/test";
 
-import { expect, test, type Page } from "@playwright/test";
-import { Client } from "pg";
-
-import { addressOn, emailSaying, forward, NEXT_CHECK } from "./email";
-import { e2eEnv } from "./settings";
-import { addText, createTrip, openTrip } from "./trip";
+import { addressOn, emailSaying, forward, NEXT_CHECK, reread } from "./email";
+import { add, createTrip, openForm, openTrip, query } from "./trip";
 
 // Most of these wait for another page's next look at the trip, or for an email to be read.
 test.slow();
@@ -317,33 +312,6 @@ test("the form fits a small phone, with everything big enough to tap", async ({
   expect(overflow).toBe(false);
 });
 
-async function add(page: Page, text: string) {
-  await addText(page, text);
-  const review = page.getByRole("dialog", { name: "Is this right?" });
-  await review.getByRole("button", { name: "Add to trip" }).click();
-  await expect(review).toBeHidden();
-}
-
-/** Opens an item's form from the board, by its title or by a heading it has there. */
-async function openForm(page: Page, title: string, heading?: string) {
-  const card = page
-    .locator("[data-live]")
-    .filter({ has: page.getByRole("heading", { name: heading ?? /./ }) })
-    .filter({ has: page.getByRole("button", { name: `Edit ${title}`, includeHidden: true }) })
-    .first();
-  // An item with nothing else to say has its Edit in the open.
-  await expect(card).toBeVisible();
-  const details = card.getByText("Details", { exact: true });
-  if (await details.isVisible()) await details.click();
-  await card
-    .getByRole("button", { name: `Edit ${title}` })
-    .last()
-    .click();
-  const form = page.getByRole("dialog", { name: "Edit" });
-  await expect(form.getByRole("button", { name: "Save" })).toBeVisible();
-  return form;
-}
-
 async function onlyItem(slug: string) {
   const [{ id, traveller }] = await query(
     `select i.id, (select v.id from travellers v where v.trip_id = t.id limit 1) as traveller
@@ -351,31 +319,4 @@ async function onlyItem(slug: string) {
     [slug],
   );
   return { id, url: `/api/trips/${slug}/items/${id}`, travellerId: traveller };
-}
-
-/** `pnpm inbound:reread`, and waits for the app to have done it. */
-async function reread(slug: string) {
-  const email = `select e.id, e.status, e.processed_at from inbound_emails e
-                   join trips t on t.id = e.trip_id where t.slug = $1`;
-  const [before] = await query(email, [slug]);
-  await promisify(execFile)("pnpm", ["inbound:reread", String(before.id)], {
-    env: { ...process.env, ...e2eEnv() },
-  });
-  await expect
-    .poll(async () => {
-      const [now] = await query(email, [slug]);
-      return now.status === "extracted" && Number(now.processed_at) > Number(before.processed_at);
-    }, NEXT_CHECK)
-    .toBe(true);
-}
-
-/** Asks the tests' own database, which `e2eEnv` has made sure is on this machine. */
-async function query(text: string, values: unknown[]): Promise<Record<string, unknown>[]> {
-  const client = new Client({ connectionString: e2eEnv().DATABASE_URL });
-  await client.connect();
-  try {
-    return (await client.query(text, values)).rows;
-  } finally {
-    await client.end();
-  }
 }
