@@ -7,6 +7,8 @@ import { Logo } from "@/components/brand/logo";
 import { getAiSpend } from "@/features/ai-usage/repository";
 import { listInboundEmails } from "@/features/inbound/repository";
 import { listTravellers } from "@/features/travellers/repository";
+import { TripChat } from "@/features/trip-chat/components/trip-chat";
+import { isChatOn } from "@/features/trip-chat/http";
 import { listSharedItems } from "@/features/trip-items/repository";
 import { LiveTrip } from "@/features/trip-live/components/live-trip";
 import { getTripStatus } from "@/features/trip-live/repository";
@@ -72,6 +74,7 @@ async function Trip({ slug }: { slug: string }) {
         emails={emails}
         aiSpend={aiSpend}
         addSomething={<AddSomething slug={trip.slug} />}
+        chat={isChatOn() && <TripChat hasPlans={items.length > 0} />}
       />
     </LiveTrip>
   );

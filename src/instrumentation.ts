@@ -17,6 +17,8 @@ export async function register() {
     migrations_ms: Date.now() - started,
     extraction_model: env.EXTRACTION_MODEL || "default",
     daily_ai_cap: env.EXTRACTION_DAILY_AI_CAP || "default",
+    chat: env.TRIP_CHAT !== "off",
+    chat_model: env.TRIP_CHAT_MODEL || "default",
     claude_key: Boolean(env.ANTHROPIC_API_KEY),
     inbound_secret: Boolean(env.INBOUND_EMAIL_SECRET),
     email_job: env.EXTRACTION_JOB !== "off",

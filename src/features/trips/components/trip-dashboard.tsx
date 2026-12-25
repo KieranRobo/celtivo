@@ -38,6 +38,7 @@ export function TripDashboard({
   emails,
   aiSpend,
   addSomething,
+  chat,
 }: {
   trip: Trip;
   travellers: Traveller[];
@@ -48,6 +49,8 @@ export function TripDashboard({
   aiSpend: AiSpend;
   /** The upload button. A slot, because it needs the browser and the API. */
   addSomething?: ReactNode;
+  /** The chat's button and window. A slot for the same reason, and because it can be switched off. */
+  chat?: ReactNode;
 }) {
   const details = aboutTrip(trip, items);
 
@@ -159,6 +162,7 @@ export function TripDashboard({
           )}
         </div>
         <WorkLine />
+        {chat}
       </TravellerProvider>
     </div>
   );

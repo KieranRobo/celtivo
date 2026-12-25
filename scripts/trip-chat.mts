@@ -5,7 +5,7 @@
 //   pnpm chat --only "skiing"                    # some of them, by name
 //   pnpm chat --message "When do we land?"       # one of your own: shows the whole answer
 //
-// Needs ANTHROPIC_API_KEY, in the environment or .env.local, and costs real money: about 0.1¢ a message.
+// Needs ANTHROPIC_API_KEY, in the environment or .env.local, and costs real money: about 0.06¢ a message.
 // TRIP_CHAT_MODEL picks another model.
 
 import { parseArgs } from "node:util";
