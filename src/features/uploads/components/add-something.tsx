@@ -9,7 +9,9 @@ import { useTravellers } from "@/features/travellers/components/traveller-provid
 import { useHoldPage } from "@/features/trip-live/components/live-trip";
 import { useCheckTrip } from "@/features/trip-live/use-trip-status";
 
+import type { UploadDraft } from "../api";
 import { messageFor } from "../messages";
+import { onAddRequest } from "../add-request";
 import { useUploads, type PageUpload } from "../use-uploads";
 import { ComposeForm } from "./compose-form";
 import { ReviewForm, toReviewDraft, type ReviewDraft } from "./review-form";
@@ -25,6 +27,7 @@ export function AddSomething({ slug }: { slug: string }) {
     onUnknownTraveller: (id) => update((all) => all.filter((one) => one.id !== id)),
   });
   const [isOpen, setIsOpen] = useState(false);
+  const [kind, setKind] = useState<UploadDraft["type"]>("images");
   /** The upload the dialog shows, or null to add a new one. */
   const [shownId, setShownId] = useState<string | null>(null);
   const [reviews, setReviews] = useState<Record<string, ReviewDraft>>({});
@@ -40,6 +43,14 @@ export function AddSomething({ slug }: { slug: string }) {
     setAdded(null);
     setIsOpen(true);
   };
+
+  const add = (kind: UploadDraft["type"]) =>
+    withTraveller(() => {
+      setKind(kind);
+      open(null);
+    });
+  // An empty trip offers each kind by name, outside this component.
+  useEffect(() => onAddRequest(add));
 
   const review = shown?.state.type === "saved" && shown.state.upload;
   const isReview = review && review.status === "ready";
@@ -59,7 +70,7 @@ export function AddSomething({ slug }: { slug: string }) {
         type="button"
         data-live="add"
         aria-label="Add something"
-        onClick={() => withTraveller(() => open(null))}
+        onClick={() => add("images")}
         className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-0 bg-trip-other px-4 text-[16px] font-bold text-ink hover:opacity-90 focus-visible:outline-neutral-100"
       >
         <PlusIcon size={18} weight="bold" /> Add
@@ -70,18 +81,14 @@ export function AddSomething({ slug }: { slug: string }) {
 
       {uploads.length > 0 && (
         <section aria-label="Your uploads" className="order-last basis-full">
-          <ul className="m-0 list-none overflow-hidden rounded-control border border-accent-400 bg-accent-100 p-0">
+          <ul className="m-0 list-none overflow-hidden rounded-3xl bg-neutral-100 p-0 text-ink">
             {uploads.map((upload) => (
               <li
                 key={upload.id}
-                className="flex items-center justify-between gap-3 border-b border-accent-300 px-4 py-2.5 last:border-b-0"
+                className="flex items-center justify-between gap-3 border-b border-neutral-300 px-5 py-2.5 last:border-b-0"
               >
-                <span className="min-w-0 text-[14px] text-neutral-900">{summaryOf(upload)}</span>
-                <Button
-                  variant="secondary"
-                  className="min-h-11 shrink-0 px-4"
-                  onClick={() => open(upload.id)}
-                >
+                <span className="min-w-0 text-[16px] font-bold">{summaryOf(upload)}</span>
+                <Button variant="primary" className="shrink-0" onClick={() => open(upload.id)}>
                   {upload.state.type === "saved" && upload.state.upload.status === "ready"
                     ? "Check it"
                     : "Open"}
@@ -89,7 +96,7 @@ export function AddSomething({ slug }: { slug: string }) {
               </li>
             ))}
           </ul>
-          <p className="m-0 mt-1.5 text-[13px] text-neutral-100">
+          <p className="m-0 mt-1.5 px-3 text-[14px] text-neutral-100">
             {isWaiting
               ? "The trip has changed. Finish with these to see the latest."
               : "Only you can see these."}
@@ -104,12 +111,12 @@ export function AddSomething({ slug }: { slug: string }) {
             aria-describedby={undefined}
             // A stray tap beside a long form shouldn't close it.
             onInteractOutside={(event) => event.preventDefault()}
-            className="fixed inset-0 z-50 flex flex-col bg-neutral-100 sm:inset-x-4 sm:inset-y-auto sm:top-1/2 sm:mx-auto sm:max-h-[92dvh] sm:max-w-[1040px] sm:-translate-y-1/2 sm:rounded-lg sm:shadow-card-lg"
+            className="fixed inset-0 z-50 flex flex-col bg-neutral-100 text-ink sm:inset-x-4 sm:inset-y-auto sm:top-1/2 sm:mx-auto sm:max-h-[92dvh] sm:max-w-[1040px] sm:-translate-y-1/2 sm:rounded-[30px] sm:shadow-card-lg"
           >
             <div className="flex items-center justify-between gap-3 border-b border-neutral-300 py-2 pr-2 pl-5 sm:pl-7">
-              <Dialog.Title className="m-0 text-[19px] text-neutral-900">{title}</Dialog.Title>
+              <Dialog.Title className="m-0 text-[26px] tracking-[-0.03em]">{title}</Dialog.Title>
               <Dialog.Close asChild>
-                <Button variant="ghost" aria-label="Close" className="size-11">
+                <Button variant="ghost" aria-label="Close" className="size-11 px-0">
                   <XIcon size={18} />
                 </Button>
               </Dialog.Close>
@@ -117,6 +124,7 @@ export function AddSomething({ slug }: { slug: string }) {
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 sm:px-7">
               {!shown ? (
                 <ComposeForm
+                  startWith={kind}
                   onSend={(draft) => withTraveller((you) => setShownId(send(draft, you.id)))}
                 />
               ) : isReview ? (
@@ -192,7 +200,7 @@ function Outcome({
 }) {
   return (
     <div className="flex flex-col gap-5 pt-2 pb-7">
-      <p role="alert" className="m-0 max-w-[56ch] text-[15px] text-neutral-800">
+      <p role="alert" className="m-0 max-w-[56ch] text-[17px]">
         {body}
       </p>
       <div className="flex flex-wrap gap-3">
@@ -220,9 +228,9 @@ function Working() {
   return (
     <div className="flex flex-col gap-4 pt-2 pb-7">
       <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className="h-full w-full animate-pulse bg-accent-500" />
+        <div className="h-full w-full animate-pulse bg-trip-stay" />
       </div>
-      <p role="status" className="m-0 max-w-[56ch] text-[15px] text-neutral-800">
+      <p role="status" className="m-0 max-w-[56ch] text-[17px]">
         {isSlow
           ? "Still working. This can take a minute or so. Once it's sent you can close this page: the result will be here when you come back on this device."
           : "This usually takes a few seconds."}

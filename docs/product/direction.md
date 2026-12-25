@@ -182,3 +182,7 @@ separate project.
 | 2026-12-24 | Clash alerts return only if real trips show the need           | Two of five trips with a missed clash, then 19 of 20 found with no wrong facts   |
 | 2026-12-24 | Keep the unused `trip_pages` table for one release             | Dropping it in the same deploy would break the old version and rollback          |
 | 2026-12-25 | Logs follow a trip by its id; `LOG_CONTENT=on` adds content    | Shows each step while testing, without private data unless asked for             |
+| 2026-12-25 | One look everywhere, taken from the trip page                  | The landing page and forms looked like a different product                       |
+| 2026-12-25 | The landing page only promises what works today                | It pitched polls, booking and payments, which don't exist                        |
+| 2026-12-25 | Create a trip one question at a time                           | Only two answers are needed; the rest can be skipped                             |
+| 2026-12-25 | An empty trip leads with its link, then ways to add a booking  | The board had nothing to show on day one                                         |

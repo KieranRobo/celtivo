@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 /*
- * Celtivo design tokens — taken from the "Celtivo Landing Light" design in
- * Claude Design, which builds on the Nocturne design system's tonal ramps
- * (OKLCH, one shared lightness scale: the same step of any ramp carries the
- * same visual weight). On this light ground: 100–300 for grounds and tints,
- * 600 as the accent base, 700–900 for text.
+ * Celtivo design tokens. Every page is a dark `ink` ground with big rounded
+ * blocks on it: one bright `trip-*` colour per kind of plan, yellow
+ * (`trip-other`) for the next thing to do, and neutral-100 for reading and
+ * filling in. The neutral and accent ramps share one lightness scale, for
+ * detail inside those light blocks.
  *
  * Every value here becomes a Tailwind utility (`bg-accent-600`,
  * `text-neutral-700`, `bg-section`, …). Take colours from these, never
@@ -36,24 +36,8 @@
   --color-accent-800: #423a6a;
   --color-accent-900: #2b2741;
 
-  --color-accent-2-100: #f5f4ff;
-  --color-accent-2-200: #e7e5fe;
-  --color-accent-2-300: #d2cefd;
-  --color-accent-2-400: #b5afe8;
-  --color-accent-2-500: #9690c9;
-  --color-accent-2-600: #7972a9;
-  --color-accent-2-700: #5c5783;
-  --color-accent-2-800: #423e5d;
-  --color-accent-2-900: #2b293a;
-
-  /* Deep indigo "presence" ground: the how-it-works band, the Book card,
-     the browser chrome on the trip board. Large fills only. */
-  --color-section: #262a60;
-  --color-section-glow: #353b80;
-  --color-section-ghost: #4c5397;
-
-  /* The trip board only: a dark ground, and one bright colour per kind of plan. `ink` is the text on
-     every bright one except flight and stay, which take neutral-100. */
+  /* A dark ground, and one bright colour per kind of plan. `ink` is the text on every bright one
+     except flight and stay, which take neutral-100. Yellow is also the next thing to do. */
   --color-ink: #1c0f3a;
   --color-ink-raised: #3b2a66;
   --color-ink-line: #a48fe0;
@@ -63,6 +47,7 @@
   --color-trip-food: #ff7a1a;
   --color-trip-activity: #ff5fa2;
   --color-trip-other: #ffd21f;
+  --color-trip-other-dark: #f0c000;
 
   /* Not in the design; tuned to the ramps' lightness for error text. */
   --color-danger-600: #b3405a;
@@ -73,9 +58,6 @@
   --radius-control: 10px;
   --radius-lg: 14px;
 
-  --shadow-card:
-    0 1px 2px color-mix(in srgb, var(--color-neutral-900) 8%, transparent),
-    0 18px 44px color-mix(in srgb, var(--color-neutral-900) 12%, transparent);
   --shadow-card-lg:
     0 1px 2px color-mix(in srgb, var(--color-neutral-900) 8%, transparent),
     0 20px 50px color-mix(in srgb, var(--color-neutral-900) 14%, transparent);
@@ -100,8 +82,8 @@
  * `pnpm dlx shadcn@latest add <name>` pick up the Celtivo look unchanged.
  */
 @theme inline {
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-heading: var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-bricolage), system-ui, sans-serif;
+  --font-heading: var(--font-bricolage), system-ui, sans-serif;
 
   --color-background: var(--color-neutral-100);
   --color-foreground: var(--color-neutral-900);
@@ -109,8 +91,8 @@
   --color-card-foreground: var(--color-neutral-900);
   --color-popover: var(--color-neutral-100);
   --color-popover-foreground: var(--color-neutral-900);
-  --color-primary: var(--color-accent-600);
-  --color-primary-foreground: var(--color-accent-100);
+  --color-primary: var(--color-trip-other);
+  --color-primary-foreground: var(--color-ink);
   --color-secondary: var(--color-neutral-200);
   --color-secondary-foreground: var(--color-neutral-800);
   --color-muted: var(--color-neutral-200);
@@ -138,20 +120,20 @@
     font-size: 15px;
     line-height: 1.55;
     color: var(--color-neutral-900);
-    background: var(--color-neutral-100);
+    background: var(--color-ink);
     text-wrap: pretty;
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Hierarchy is size and space: headings never go past 500. */
+  /* The more a thing matters, the bigger it is. */
   h1,
   h2,
   h3,
   h4 {
     font-family: var(--font-heading);
-    font-weight: 500;
-    line-height: 1.12;
-    letter-spacing: -0.015em;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
   }
 
   a {
@@ -166,8 +148,10 @@
     outline: none;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent-600);
+    /* A light ring between two dark ones, so it shows on every colour. */
+    outline: 2px solid var(--color-neutral-100);
     outline-offset: 2px;
+    box-shadow: 0 0 0 6px var(--color-ink);
   }
 
   ::selection {
@@ -175,26 +159,20 @@
   }
 }
 
-/* The trip board's typeface, headings included. The trip page loads it. */
-@utility font-board {
-  --font-heading: var(--font-bricolage), system-ui, sans-serif;
-  font-family: var(--font-heading);
+/* The page every screen sits on: full width on a phone, centred on a big screen. */
+@utility page-ground {
+  min-height: 100dvh;
+  padding-inline: max(8px, min(1.6vw, 20px), calc((100% - 1400px) / 2));
+  background: var(--color-ink);
+  color: var(--color-neutral-100);
 }
 
-/* Freestanding rules fade out over 40px at each end — a Nocturne signature. */
-@utility rule-fade {
-  height: 1px;
-  background: linear-gradient(
-    to right,
-    transparent,
-    var(--color-neutral-300) 40px calc(100% - 40px),
-    transparent
-  );
-}
-
-/* The page width every section aligns to. */
-@utility container-page {
-  max-width: 1240px;
-  margin-inline: auto;
-  padding-inline: 28px;
+/* A block's headline: as big as the block allows. */
+@utility headline {
+  margin: 0;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }

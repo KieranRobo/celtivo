@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type SubmitEvent } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -11,42 +11,35 @@ import { Input } from "@/components/ui/input";
 import { NamesInput } from "@/features/travellers/components/names-input";
 import { saveTravellerId } from "@/features/travellers/identity";
 import { splitNames } from "@/features/travellers/schema";
+import { cn } from "@/lib/utils";
 
 import { useCreateTrip } from "../api";
 import { useTripDraft } from "../draft-store";
 import { createTripSchema, type CreateTripInput } from "../schema";
-import { EXAMPLE_TRIP_NAME, slugify, tripTitle } from "../slug";
+import { useSteps } from "../use-steps";
+import { TripPreview } from "./trip-preview";
 
-const nextSteps = [
-  {
-    n: "1",
-    title: "The group joins",
-    copy: "They tap the link, pick their name, and they are in. No app, no password.",
-  },
-  {
-    n: "2",
-    title: "Shortlist and vote",
-    copy: "Add stays from anywhere. Celtivo prices them per person automatically.",
-  },
-  {
-    n: "3",
-    title: "Money handles itself",
-    copy: "Each friend pays their own share to the booking. Reminders included.",
-  },
+const STEPS = [
+  { question: "What's the trip called?", block: "bg-trip-other text-ink" },
+  { question: "Where and when?", block: "bg-trip-stay text-neutral-100" },
+  { question: "Who else is going?", block: "bg-trip-activity text-ink" },
 ];
 
+/** Creates a trip, one question at a time. Only the first needs an answer. */
 export function CreateTripForm() {
   const draftName = useTripDraft((state) => state.name);
   const setDraftName = useTripDraft((state) => state.setName);
   const router = useRouter();
   const createTrip = useCreateTrip();
+  const { step, goTo, goBack, startAgain } = useSteps(STEPS.length);
+  const { question, block } = STEPS[step - 1];
 
   const form = useForm<CreateTripInput>({
     resolver: zodResolver(createTripSchema),
     defaultValues: { name: draftName, destination: "", roughDates: "", you: "", others: [] },
   });
 
-  /** A name typed under "Who else" but not added to the list yet. */
+  /** A name typed under "Names" but not added to the list yet. */
   const [typedName, setTypedName] = useState("");
 
   // The draft rehydrates from sessionStorage after mount; pick it up if the
@@ -55,165 +48,201 @@ export function CreateTripForm() {
     if (!form.formState.dirtyFields.name) form.setValue("name", draftName);
   }, [draftName, form]);
 
-  const name = useWatch({ control: form.control, name: "name" }) ?? "";
-  const title = tripTitle(name);
-  const inviteUrl = `celtivo.com/join/${slugify(title)}`;
+  // Next keeps this page in the background after leaving it. Once its trip exists, coming back should
+  // offer a new one, so clear it on the way out.
+  const clear = useEffectEvent(() => {
+    createTrip.reset();
+    form.reset({ name: "", destination: "", roughDates: "", you: "", others: [] });
+    setDraftName("");
+    startAgain();
+  });
+  const { isSuccess } = createTrip;
+  useEffect(() => {
+    if (isSuccess) return () => clear();
+  }, [isSuccess]);
+
+  // Straight to the next box to fill in. Not on arrival, when a phone's keyboard would hide the question.
+  const formElement = useRef<HTMLFormElement>(null);
+  const focusedStep = useRef(step);
+  useEffect(() => {
+    if (focusedStep.current === step) return;
+    focusedStep.current = step;
+    formElement.current?.querySelector("input")?.focus();
+  }, [step]);
+
+  const values = useWatch({ control: form.control });
   const { errors } = form.formState;
   // Either about the list as a whole or about one name in it.
   const othersError = errors.others?.message ?? errors.others?.find?.(Boolean)?.message;
+  const isLast = step === STEPS.length;
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step === 1 && !(await form.trigger(["name", "you"], { shouldFocus: true }))) return;
+    if (!isLast) return goTo(step + 1);
+
     // They needn't press Add for the last name to count.
     form.setValue("others", [...form.getValues("others"), ...splitNames(typedName)]);
     setTypedName("");
-    return form.handleSubmit((values) =>
-      createTrip.mutate(values, {
-        onSuccess: (trip) => {
-          saveTravellerId(trip.slug, trip.yourId);
-          router.push(`/trip/${trip.slug}`);
-        },
-      }),
-    )(event);
+    await form.handleSubmit(
+      (input) =>
+        createTrip.mutate(input, {
+          onSuccess: (trip) => {
+            saveTravellerId(trip.slug, trip.yourId);
+            router.push(`/trip/${trip.slug}`);
+          },
+        }),
+      // Each problem is shown beside its box, so go to the first step that has one.
+      (problems) => {
+        if (problems.name || problems.you) goTo(1);
+        else if (problems.destination || problems.roughDates) goTo(2);
+      },
+    )();
   }
 
   return (
-    <div className="grid lg:grid-cols-2">
-      <form noValidate className="px-[clamp(28px,4vw,56px)] pt-11 pb-12" onSubmit={submit}>
-        <h1 className="m-0 mb-2.5 text-[32px] leading-[1.14] tracking-[-0.018em] text-neutral-900">
-          Let&apos;s make it real
-        </h1>
-        <p className="mb-8 max-w-[44ch] text-[15px] leading-[25px] text-neutral-700">
-          A few things now, the rest when the group shows up.
+    <div className="grid flex-1 gap-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <form
+        ref={formElement}
+        noValidate
+        aria-labelledby="question"
+        onSubmit={submit}
+        className={cn(
+          "flex flex-col gap-5 rounded-[30px] px-[clamp(20px,3.2vw,44px)] pt-6 pb-5 lg:pt-9 lg:pb-10",
+          block,
+        )}
+      >
+        <p className="m-0 text-[18px] leading-tight font-bold">
+          {step} of {STEPS.length}
         </p>
+        <h1 id="question" className="headline text-[clamp(52px,6.4vw,88px)]">
+          {question}
+        </h1>
 
-        <Field
-          label="Trip name"
-          htmlFor="trip-name"
-          error={errors.name?.message}
-          className="mb-[22px]"
-        >
-          <Input
-            id="trip-name"
-            placeholder={EXAMPLE_TRIP_NAME}
-            autoComplete="off"
-            aria-invalid={errors.name ? true : undefined}
-            className="min-h-[46px] text-[17px]"
-            {...form.register("name", { onChange: (event) => setDraftName(event.target.value) })}
-          />
-        </Field>
-
-        <div className="mb-[22px] grid gap-4 sm:grid-cols-2">
-          <Field label="Where to" hint="optional" htmlFor="trip-destination">
-            <Input
-              id="trip-destination"
-              placeholder="Chamonix, France"
-              {...form.register("destination")}
-            />
-          </Field>
-          <Field label="Rough dates" hint="optional" htmlFor="trip-dates">
-            <Input
-              id="trip-dates"
-              placeholder="Early February 2027"
-              {...form.register("roughDates")}
-            />
-          </Field>
-        </div>
-
-        <Field
-          label="Your name"
-          htmlFor="your-name"
-          error={errors.you?.message}
-          className="mb-[22px]"
-        >
-          <Input
-            id="your-name"
-            placeholder="What the group calls you"
-            autoComplete="given-name"
-            aria-invalid={errors.you ? true : undefined}
-            {...form.register("you")}
-          />
-        </Field>
-
-        <Field
-          label="Who else is going?"
-          hint="add the rest later if you like"
-          htmlFor="other-travellers"
-          error={othersError}
-          className="mb-[26px]"
-        >
-          <Controller
-            control={form.control}
-            name="others"
-            render={({ field }) => (
-              <NamesInput
-                id="other-travellers"
-                names={field.value}
-                onNamesChange={(names) => {
-                  form.clearErrors("others");
-                  field.onChange(names);
-                }}
-                typed={typedName}
-                onTypedChange={setTypedName}
-                isInvalid={othersError !== undefined}
+        {step === 1 && (
+          <>
+            <Field label="Trip name" htmlFor="trip-name" error={errors.name?.message}>
+              <Input
+                id="trip-name"
+                placeholder="Lisbon weekend"
+                autoComplete="off"
+                maxLength={80}
+                enterKeyHint="next"
+                aria-invalid={errors.name ? true : undefined}
+                className={BIG_INPUT}
+                {...form.register("name", {
+                  onChange: (event) => setDraftName(event.target.value),
+                })}
               />
-            )}
-          />
-        </Field>
+            </Field>
+            <Field label="Your name" htmlFor="your-name" error={errors.you?.message}>
+              <Input
+                id="your-name"
+                placeholder="What the group calls you"
+                autoComplete="given-name"
+                enterKeyHint="next"
+                aria-invalid={errors.you ? true : undefined}
+                className={BIG_INPUT}
+                {...form.register("you")}
+              />
+            </Field>
+          </>
+        )}
 
-        <div className="mb-[26px] rule-fade" />
+        {step === 2 && (
+          <>
+            <Field label="Where" htmlFor="trip-destination" error={errors.destination?.message}>
+              <Input
+                id="trip-destination"
+                placeholder="Lisbon"
+                autoComplete="off"
+                maxLength={120}
+                enterKeyHint="next"
+                className={BIG_INPUT}
+                {...form.register("destination")}
+              />
+            </Field>
+            <Field label="When" htmlFor="trip-dates" error={errors.roughDates?.message}>
+              <Input
+                id="trip-dates"
+                placeholder="Late May"
+                autoComplete="off"
+                maxLength={80}
+                enterKeyHint="next"
+                className={BIG_INPUT}
+                {...form.register("roughDates")}
+              />
+            </Field>
+            <p className="m-0 text-[17px] leading-[1.4]">
+              A rough idea is fine. Leave them empty if you don&apos;t know.
+            </p>
+          </>
+        )}
 
-        <div className="flex flex-wrap items-center gap-3">
+        {step === 3 && (
+          <>
+            <Field label="Names" htmlFor="other-travellers" error={othersError}>
+              <Controller
+                control={form.control}
+                name="others"
+                render={({ field }) => (
+                  <NamesInput
+                    id="other-travellers"
+                    names={field.value}
+                    onNamesChange={(names) => {
+                      form.clearErrors("others");
+                      field.onChange(names);
+                    }}
+                    typed={typedName}
+                    onTypedChange={setTypedName}
+                    isInvalid={othersError !== undefined}
+                  />
+                )}
+              />
+            </Field>
+            <p className="m-0 text-[17px] leading-[1.4] font-medium">
+              Missed someone? They can add themselves from the link.
+            </p>
+          </>
+        )}
+
+        <div className="mt-auto flex flex-col gap-2 pt-4">
+          <p role="status" className="m-0 text-[16px] font-bold empty:hidden">
+            {createTrip.isError ? createTrip.error.message : null}
+          </p>
           <Button
             type="submit"
+            variant="dark"
             size="lg"
-            className="px-[22px]"
+            className="min-h-16 text-[20px]"
             disabled={createTrip.isPending || createTrip.isSuccess}
           >
-            {createTrip.isSuccess ? `${createTrip.data.name} created` : `Create ${title}`}
+            {!isLast
+              ? "Next"
+              : createTrip.isPending || createTrip.isSuccess
+                ? "Creating your trip…"
+                : "Create this trip"}
           </Button>
-          <span role="status" className="text-[12.5px] text-neutral-600">
-            {createTrip.isError
-              ? createTrip.error.message
-              : createTrip.isSuccess
-                ? "Opening your trip…"
-                : "You'll get a link to share on the next screen."}
-          </span>
+          {step > 1 && (
+            <Button
+              variant="ghost"
+              disabled={createTrip.isPending || createTrip.isSuccess}
+              onClick={goBack}
+            >
+              Back
+            </Button>
+          )}
         </div>
       </form>
 
-      <aside className="bg-section bg-[radial-gradient(600px_300px_at_90%_-10%,var(--color-section-glow),transparent_66%)] px-[clamp(24px,3vw,40px)] pt-11 pb-12">
-        <h2 className="mb-5 block font-sans text-[11px] font-normal tracking-[0.1em] text-accent-300 uppercase">
-          Then, all at once
-        </h2>
-        <ol className="m-0 list-none p-0">
-          {nextSteps.map((step) => (
-            <li key={step.n} className="flex gap-3 pb-5">
-              <span
-                aria-hidden="true"
-                className="grid size-[22px] flex-none place-items-center rounded-full bg-accent-500 text-[11px] text-accent-900 tabular-nums"
-              >
-                {step.n}
-              </span>
-              <div>
-                <p className="m-0 mb-[3px] text-[14.5px] leading-[21px] font-medium text-neutral-100">
-                  {step.title}
-                </p>
-                <p className="m-0 text-[13px] leading-5 text-[color-mix(in_srgb,var(--color-neutral-100)_74%,transparent)]">
-                  {step.copy}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-3 flex items-end gap-3 rounded-control border border-section-ghost bg-[color-mix(in_srgb,var(--color-neutral-100)_12%,transparent)] p-3.5">
-          <div className="min-w-0 flex-1">
-            <p className="m-0 mb-2 text-xs text-[color-mix(in_srgb,var(--color-neutral-100)_70%,transparent)]">
-              Invite link, ready to paste
-            </p>
-            <p className="m-0 text-[13px] break-all text-accent-300 tabular-nums">{inviteUrl}</p>
-          </div>
-        </div>
-      </aside>
+      <TripPreview
+        name={values.name ?? ""}
+        destination={values.destination ?? ""}
+        roughDates={values.roughDates ?? ""}
+        people={[values.you ?? "", ...(values.others ?? [])]}
+      />
     </div>
   );
 }
+
+const BIG_INPUT = "min-h-[62px] rounded-[18px] text-[21px] font-semibold";

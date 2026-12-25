@@ -1,9 +1,8 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
 
-import { boardFont } from "@/components/brand/board-font";
 import { Logo } from "@/components/brand/logo";
 import { getAiSpend } from "@/features/ai-usage/repository";
 import { listInboundEmails } from "@/features/inbound/repository";
@@ -15,9 +14,6 @@ import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/component
 import { findTripBySlug } from "@/features/trips/repository";
 import { AddSomething } from "@/features/uploads/components/add-something";
 import { log } from "@/lib/log";
-
-// The board's dark ground, `ink` in globals.css.
-export const viewport: Viewport = { themeColor: "#1c0f3a" };
 
 // Once per request, shared by the metadata and the page. The status comes before anything else is read:
 // if the trip changes in between, the page looks out of date and is refreshed, rather than staying wrong.
@@ -35,19 +31,15 @@ export async function generateMetadata({ params }: PageProps<"/trip/[slug]">): P
 
 export default function TripPage({ params }: PageProps<"/trip/[slug]">) {
   return (
-    <main
-      className={`${boardFont.variable} min-h-screen bg-ink px-2 pb-6 text-neutral-100 sm:px-5 sm:pb-8`}
-    >
-      <div className="mx-auto max-w-[1400px]">
-        <Suspense fallback={<TripDashboardSkeleton />}>
-          {params.then(({ slug }) => (
-            <Trip slug={slug} />
-          ))}
-        </Suspense>
-        <footer className="flex justify-center pt-8">
-          <Logo size="sm" className="text-neutral-100 hover:text-neutral-100" />
-        </footer>
-      </div>
+    <main className="page-ground pb-6 sm:pb-8">
+      <Suspense fallback={<TripDashboardSkeleton />}>
+        {params.then(({ slug }) => (
+          <Trip slug={slug} />
+        ))}
+      </Suspense>
+      <footer className="flex justify-center pt-8">
+        <Logo />
+      </footer>
     </main>
   );
 }

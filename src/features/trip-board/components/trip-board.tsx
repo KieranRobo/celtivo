@@ -51,29 +51,16 @@ type Shown = {
 export function TripBoard({
   items,
   now: rendered,
+  isStopped,
 }: {
+  /** At least one: a trip with none shows its first steps instead. */
   items: SharedTripItem[];
   /** When the server rendered this, in milliseconds. */
   now: number;
+  /** Stays at that moment, for the landing page's example trips. */
+  isStopped?: boolean;
 }) {
-  const now = useNow(rendered);
-  if (items.length === 0) {
-    return (
-      <section
-        aria-label="Nothing booked yet"
-        className="rounded-[30px] bg-trip-other px-6 py-8 text-ink sm:px-10 sm:py-12"
-      >
-        <h2 className="m-0 text-[40px] leading-none font-extrabold tracking-[-0.03em] sm:text-[72px]">
-          Nothing booked yet
-        </h2>
-        <p className="m-0 mt-4 max-w-[52ch] text-[17px] font-medium">
-          Add a screenshot, or forward a confirmation for a flight, a stay or anything else to your
-          own address below. It shows up here.
-        </p>
-      </section>
-    );
-  }
-
+  const now = useNow(rendered, isStopped);
   const board = buildBoard(items, now);
   const { today, lead, next, then, ongoing, later, undated, done } = board;
   const ahead = [lead, next, then, ...ongoing, ...undated, ...later.flatMap((day) => day.entries)];

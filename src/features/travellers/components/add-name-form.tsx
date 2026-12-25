@@ -52,7 +52,7 @@ export function AddNameForm({
           <Button
             type="submit"
             variant="secondary"
-            className="min-h-[42px] shrink-0 px-4"
+            className="min-h-12 shrink-0 rounded-[16px]"
             disabled={!name.trim() || add.isPending}
           >
             {button}

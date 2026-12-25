@@ -25,10 +25,7 @@ export function SegmentedControl<T extends string>({
   return (
     <RadioGroup.Root
       orientation="horizontal"
-      className={cn(
-        "inline-flex self-start overflow-hidden rounded-control border border-neutral-300",
-        className,
-      )}
+      className={cn("inline-flex gap-1 self-start rounded-full border-2 border-ink p-1", className)}
       onValueChange={(value) => onValueChange?.(value as T)}
       {...props}
     >
@@ -37,10 +34,9 @@ export function SegmentedControl<T extends string>({
           key={option.value}
           value={option.value}
           className={cn(
-            "cursor-pointer px-4 py-[9px] text-[13.5px] text-neutral-900 transition-colors not-first:border-l not-first:border-neutral-300",
+            "min-h-10 cursor-pointer rounded-full border-0 bg-transparent px-5 text-[16px] font-bold text-ink transition-colors",
             "hover:bg-neutral-200",
-            "data-[state=checked]:bg-accent-200 data-[state=checked]:text-accent-700 data-[state=checked]:shadow-[inset_0_0_0_1px_var(--color-accent-600)]",
-            "focus-visible:outline-offset-[-2px]",
+            "data-[state=checked]:bg-ink data-[state=checked]:text-neutral-100",
           )}
         >
           {option.label}

@@ -86,7 +86,8 @@ describe("TripDashboard", () => {
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ski Trip 2027");
     expect(screen.getByText("Created 29 Oct 2026")).toBeInTheDocument();
-    expect(screen.getByText("Chamonix, France")).toBeInTheDocument();
+    // Under the name until there's a dated plan, and with the other details.
+    expect(screen.getAllByText("Chamonix, France")).toHaveLength(2);
     expect(screen.getByText("2 people")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "You're Kieran" })).toBeInTheDocument();
     // No rough dates were given.
@@ -102,6 +103,24 @@ describe("TripDashboard", () => {
 
     expect(await navigator.clipboard.readText()).toBe(trip.url);
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("starts an empty trip with the link and the ways to add a booking", () => {
+    const { rerender } = render(dashboard());
+
+    expect(screen.getByRole("region", { name: "Send the group the link" })).toBeInTheDocument();
+    const whatsApp = screen.getByRole("link", { name: "Send on WhatsApp" });
+    expect(new URL(whatsApp.getAttribute("href")!).searchParams.get("text")).toContain(trip.url);
+    expect(screen.getByRole("region", { name: "Then add a booking" })).toHaveTextContent(
+      travellers[0].inboundAddress,
+    );
+
+    // Once there's a plan, the plan leads and sharing moves below it.
+    rerender(dashboard({ items: [ferry] }));
+    expect(screen.queryByText("Send the group the link")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Share the trip" })).toBeInTheDocument();
+    expect(screen.getByText(trip.url)).toBeInTheDocument();
+    expect(screen.getByText(travellers[0].inboundAddress)).toBeInTheDocument();
   });
 
   it("copies the visitor's own forwarding address", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { CopyLink } from "@/features/trips/components/copy-link";
+import { CopyButton } from "@/components/ui/copy-button";
 
 import { useTravellers } from "./traveller-provider";
 
@@ -9,23 +9,28 @@ import { useTravellers } from "./traveller-provider";
 export function YourAddress() {
   const { you, ask } = useTravellers();
   if (you === undefined) {
-    return <div className="h-[110px] animate-pulse rounded-control bg-section-ghost" />;
+    return <div className="h-[90px] animate-pulse rounded-2xl bg-ink" />;
   }
   if (you === null) {
     return (
-      <Button size="lg" className="w-full" onClick={ask}>
+      <Button variant="light" size="lg" className="w-full whitespace-normal" onClick={ask}>
         Say who you are to get your address
       </Button>
     );
   }
   return (
     <>
-      <CopyLink
-        url={you.inboundAddress}
-        label="Copy your address"
+      <p className="m-0 mb-3 text-[17px] font-bold break-all">{you.inboundAddress}</p>
+      <CopyButton
+        text={you.inboundAddress}
         copiedMessage="Forwarding address copied"
-      />
-      <p className="m-0 mt-3 text-[13px] leading-5 text-[color-mix(in_srgb,var(--color-neutral-100)_74%,transparent)]">
+        variant="light"
+        size="lg"
+        className="w-full"
+      >
+        Copy your address
+      </CopyButton>
+      <p className="m-0 mt-3 text-[15px] leading-[1.4]">
         This one is yours, {you.name}: whatever arrives through it shows as added by you. Everyone
         else gets their own on this page.
       </p>

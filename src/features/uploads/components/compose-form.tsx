@@ -21,8 +21,14 @@ const KINDS = [
 const FORM_BYTES = 64 * 1024;
 
 /** Picks up to 10 images, or takes pasted text. */
-export function ComposeForm({ onSend }: { onSend: (draft: UploadDraft) => void }) {
-  const [kind, setKind] = useState<UploadDraft["type"]>("images");
+export function ComposeForm({
+  startWith,
+  onSend,
+}: {
+  startWith: UploadDraft["type"];
+  onSend: (draft: UploadDraft) => void;
+}) {
+  const [kind, setKind] = useState(startWith);
   const [images, setImages] = useState<Blob[]>([]);
   const [text, setText] = useState("");
   const [isPreparing, setIsPreparing] = useState(false);
@@ -70,7 +76,7 @@ export function ComposeForm({ onSend }: { onSend: (draft: UploadDraft) => void }
 
       {kind === "images" ? (
         <div className="flex flex-col gap-4">
-          <p className="m-0 text-[14px] text-neutral-700">
+          <p className="m-0 text-[16px]">
             Screenshots of a booking or a chat, or a photo of a ticket. Put images of the same
             booking together, up to {MAX_IMAGES}.
           </p>
@@ -113,7 +119,7 @@ export function ComposeForm({ onSend }: { onSend: (draft: UploadDraft) => void }
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <label htmlFor="upload-text" className="text-[14px] text-neutral-700">
+          <label htmlFor="upload-text" className="text-[16px]">
             Paste a message, a confirmation or anything else with a plan in it.
           </label>
           <Textarea
@@ -127,7 +133,7 @@ export function ComposeForm({ onSend }: { onSend: (draft: UploadDraft) => void }
         </div>
       )}
 
-      <p role="alert" className="m-0 text-[13px] text-danger-600 empty:hidden">
+      <p role="alert" className="m-0 text-[15px] text-danger-600 empty:hidden">
         {kind === "images" &&
           (isTooLarge ? "Those are too large together. Take one out." : problem)}
       </p>
@@ -136,7 +142,7 @@ export function ComposeForm({ onSend }: { onSend: (draft: UploadDraft) => void }
         <Button type="submit" size="lg" className="sm:self-start" disabled={!canSend}>
           Read it
         </Button>
-        <p className="m-0 text-[12.5px] text-neutral-600">
+        <p className="m-0 text-[14px] text-neutral-700">
           You check the details before the group sees anything. Claude, Anthropic&apos;s AI, reads
           the {kind === "text" ? "text" : "images"}, and we don&apos;t keep a copy.
         </p>

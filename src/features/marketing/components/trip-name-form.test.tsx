@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useTripDraft } from "@/features/trips/draft-store";
 
-import { TripBoardPreview } from "./trip-board-preview";
 import { TripNameForm } from "./trip-name-form";
 
 const push = vi.fn();
@@ -16,28 +15,12 @@ describe("TripNameForm", () => {
     push.mockClear();
   });
 
-  it("drives the trip-board preview as you type", async () => {
-    render(
-      <>
-        <TripNameForm aria-label="Trip name" />
-        <TripBoardPreview />
-      </>,
-    );
-
-    expect(screen.getByText("celtivo.com/trip/ski-trip-2027")).toBeInTheDocument();
-
-    await userEvent.type(screen.getByLabelText("Trip name"), "Lads in Lisbon");
-
-    expect(useTripDraft.getState().name).toBe("Lads in Lisbon");
-    expect(screen.getByRole("img", { name: /trip board for Lads in Lisbon/ })).toBeInTheDocument();
-    expect(screen.getByText("celtivo.com/trip/lads-in-lisbon")).toBeInTheDocument();
-  });
-
-  it("opens the create-trip screen on submit", async () => {
-    render(<TripNameForm aria-label="Trip name" />);
+  it("keeps the name for the create-trip screen, and opens it", async () => {
+    render(<TripNameForm label="Trip name" />);
 
     await userEvent.type(screen.getByLabelText("Trip name"), "Hen do{Enter}");
 
+    expect(useTripDraft.getState().name).toBe("Hen do");
     expect(push).toHaveBeenCalledWith("/trips/new");
   });
 });

@@ -12,7 +12,7 @@ const NEXT_CHECK = { timeout: 30_000 };
 
 test("a forwarded email arrives on the open page", async ({ page, request }) => {
   await openTrip(page, await createTrip(request));
-  await expect(page.getByRole("heading", { name: "Nothing booked yet" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Nothing booked yet" })).toBeVisible();
 
   await forward("scripts/fake-claude/samples/booking.eml", await addressOn(page));
 
@@ -47,7 +47,7 @@ test("an email Claude can't read says so", async ({ page, request }, info) => {
 
   const emails = page.getByRole("region", { name: "Forwarded emails" });
   await expect(emails.getByText("Couldn't read")).toBeVisible(NEXT_CHECK);
-  await expect(page.getByRole("heading", { name: "Nothing booked yet" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Nothing booked yet" })).toBeVisible();
 });
 
 const addressOn = (page: Page) =>

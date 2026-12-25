@@ -105,7 +105,7 @@ test("say when nothing was found, and start again", async ({ page, request }) =>
   const compose = page.getByRole("dialog", { name: "Add something" });
   await expect(compose.getByRole("button", { name: "Read it" })).toBeVisible();
   await compose.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("heading", { name: "Nothing booked yet" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Nothing booked yet" })).toBeVisible();
 });
 
 test("say when Claude's API fails, and let them try again", async ({ page, request }) => {
@@ -118,5 +118,5 @@ test("say when Claude's API fails, and let them try again", async ({ page, reque
   await expect(page.getByRole("dialog", { name: "Reading it…" })).toBeVisible();
   await expect(outcome).toBeVisible();
   await outcome.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("heading", { name: "Nothing booked yet" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Nothing booked yet" })).toBeVisible();
 });
