@@ -4,7 +4,7 @@ import type { SharedTripItem } from "@/features/trip-items/schema";
 import { addDays, localDate, tripDates, tripTimeZone } from "@/features/trip-items/dates";
 
 import type { Board, BoardDay, BoardEntry } from "./board";
-import { shortName } from "./kinds";
+import { isHire, shortName } from "./kinds";
 
 // What the board says about times. Printed times are shown as printed; "in 4 h" comes from instants.
 
@@ -73,6 +73,9 @@ export function daysHeading({ date, until }: BoardDay, today: string): string {
 export function timesOf(entry: BoardEntry): string {
   const { item, leg, time, edge, opensAt } = entry;
   if (opensAt) return `after you arrive, check-in from ${opensAt}`;
+  if (!time && edge && item.category !== "stay" && !isHire(item) && !item.endsLocal!.slice(11)) {
+    return edge === "end" ? "last day" : `until ${shortDay.format(dayOf(item.endsLocal!))}`;
+  }
   if (!time) return "time not given";
   if (!item.startsLocal && !leg) return `by ${time}`;
   if (edge && item.category === "stay") return `${edge === "start" ? "from" : "by"} ${time}`;

@@ -217,7 +217,7 @@ function entriesOf(item: SharedTripItem, tripZone: string): Entries {
     return { moments: [whole] };
   }
 
-  const [startTitle, endTitle] = edgeTitles(item);
+  const [startTitle, endTitle] = edgeTitles(item, ends);
   const edge = (name: "start" | "end", title: string, at: Point): BoardEntry => ({
     ...whole,
     key: `${item.id}-${name}`,
@@ -258,11 +258,12 @@ const isEveningOut = (item: SharedTripItem, { time }: Point) =>
 
 const isDayAfter = (starts: Point, ends: Point) => ends.date === addDays(starts.date, 1);
 
-function edgeTitles(item: SharedTripItem): [string, string] {
+function edgeTitles(item: SharedTripItem, ends: Point): [string, string] {
   const { category, title } = item;
   if (category === "stay") return [`Check in to ${title}`, `Check out of ${title}`];
   if (isHire(item)) return [`Pick up: ${title}`, `Return: ${title}`];
-  return [title, `${title} ends`];
+  // With no time given, the last day is a day of it like the others.
+  return [title, ends.time ? `${title} ends` : title];
 }
 
 type Point = {
