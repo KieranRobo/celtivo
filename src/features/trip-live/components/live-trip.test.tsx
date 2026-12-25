@@ -15,7 +15,6 @@ vi.mock("next/navigation", () => {
 const status = (fingerprint: string, work: Partial<TripStatus> = {}): TripStatus => ({
   fingerprint,
   reading: 0,
-  isArranging: false,
   ...work,
 });
 

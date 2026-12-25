@@ -1,4 +1,7 @@
-/** What a Claude call was for. */
+/**
+ * What a Claude call was for. Nothing makes "compose_page" calls now, but trips that had an AI page plan
+ * still count what it cost.
+ */
 export const aiCallPurposeValues = ["read_email", "read_upload", "compose_page"] as const;
 export type AiCallPurpose = (typeof aiCallPurposeValues)[number];
 

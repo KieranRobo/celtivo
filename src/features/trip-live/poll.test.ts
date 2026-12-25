@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { pollDelay } from "./poll";
 
-const idle = { fingerprint: "a", reading: 0, isArranging: false };
+const idle = { fingerprint: "a", reading: 0 };
 
 describe("pollDelay", () => {
   it("is quick only while there's work", () => {
     expect(pollDelay(undefined, 0)).toBe(15_000);
     expect(pollDelay(idle, 0)).toBe(15_000);
     expect(pollDelay({ ...idle, reading: 1 }, 0)).toBe(3_000);
-    expect(pollDelay({ ...idle, isArranging: true }, 0)).toBe(3_000);
   });
 
   it("slows down after repeated errors, whatever the last answer said", () => {

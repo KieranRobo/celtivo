@@ -13,7 +13,6 @@ import { YouLine } from "@/features/travellers/components/you-line";
 import { YourAddress } from "@/features/travellers/components/your-address";
 import type { Traveller } from "@/features/travellers/schema";
 import { WorkLine } from "@/features/trip-live/components/live-trip";
-import type { TripPageView } from "@/features/trip-page/view";
 import { cn } from "@/lib/utils";
 
 import type { Trip } from "../schema";
@@ -31,7 +30,6 @@ export function TripDashboard({
   trip,
   travellers,
   items,
-  page = null,
   now,
   emails,
   aiSpend,
@@ -40,8 +38,6 @@ export function TripDashboard({
   trip: Trip;
   travellers: Traveller[];
   items: SharedTripItem[];
-  /** What Claude noticed about the items. Null when it hasn't looked, or is switched off. */
-  page?: TripPageView | null;
   /** The time of the request, in milliseconds: the board leads with what's on now. */
   now: number;
   emails: InboundEmail[];
@@ -79,7 +75,7 @@ export function TripDashboard({
           {addSomething}
         </header>
 
-        <TripBoard items={items} page={page} now={now} />
+        <TripBoard items={items} now={now} />
 
         <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 font-sans lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
           <section

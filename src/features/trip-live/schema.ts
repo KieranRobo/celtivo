@@ -4,8 +4,6 @@ export type TripStatus = {
   fingerprint: string;
   /** Forwarded emails being read, or about to be. Those waiting for a later retry don't count. */
   reading: number;
-  /** The page is being arranged again, or will be in a moment. */
-  isArranging: boolean;
 };
 
-export const isWorking = ({ reading, isArranging }: TripStatus) => reading > 0 || isArranging;
+export const isWorking = ({ reading }: TripStatus) => reading > 0;

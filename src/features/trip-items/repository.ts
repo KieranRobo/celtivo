@@ -14,7 +14,7 @@ import type { TripItem } from "@/features/extraction/items/schema";
 
 import { alreadyOnTrip, duplicateNote, likelyMatches, type Matchable } from "./duplicates";
 import type { FlightLeg, SharedTripItem, TripItemMatch } from "./schema";
-import type { Secrets } from "./secrets";
+import { hider, type Secrets } from "./secrets";
 
 /** What was saved, for the log. That has to wait until the transaction commits. */
 export type AddedItem = { id: string; item: TripItem };
@@ -323,6 +323,23 @@ function toLeg(segment: typeof flightSegments.$inferSelect): FlightLeg {
       at: segment.arrivalAt?.toISOString() ?? null,
     },
   };
+}
+
+/** The trip's items with its private values hidden, wherever another booking repeats them. */
+export async function listSharedItems(tripId: string): Promise<SharedTripItem[]> {
+  const [items, secrets] = await Promise.all([listTripItems(tripId), listTripSecrets(tripId)]);
+  const hide = hider(secrets);
+  const text = (value: string | null) => value && hide(value);
+  return items.map((item) => ({
+    ...item,
+    kind: hide(item.kind),
+    title: hide(item.title),
+    summary: text(item.summary),
+    provider: text(item.provider),
+    location: text(item.location),
+    duplicateNote: text(item.duplicateNote),
+    details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
+  }));
 }
 
 /** Everything about the trip's items that must not appear in text the group reads. */

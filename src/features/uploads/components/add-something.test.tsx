@@ -63,7 +63,7 @@ beforeEach(() => {
   fingerprint = "a";
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     if (url.endsWith("/status")) {
-      return Response.json({ fingerprint, reading: 0, isArranging: false });
+      return Response.json({ fingerprint, reading: 0 });
     }
     const secret = new Headers(init.headers).get("authorization");
     calls.push({ method: init.method ?? "GET", url, body: init.body, secret });
@@ -78,7 +78,7 @@ const readUpload = (body: unknown) =>
 const open = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <LiveTrip slug="ski-k3x9q" rendered={{ fingerprint: "a", reading: 0, isArranging: false }}>
+      <LiveTrip slug="ski-k3x9q" rendered={{ fingerprint: "a", reading: 0 }}>
         <TravellerProvider slug="ski-k3x9q" travellers={travellers}>
           <AddSomething slug="ski-k3x9q" />
         </TravellerProvider>
