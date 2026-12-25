@@ -48,8 +48,8 @@ export function NamesInput({
           }}
         />
         <Button
-          variant="secondary"
-          className="shrink-0 px-4"
+          variant="dark"
+          className="shrink-0 rounded-[16px] px-5"
           disabled={!typed.trim()}
           onClick={add}
         >
@@ -61,16 +61,16 @@ export function NamesInput({
           {names.map((name, index) => (
             <li
               key={`${index}-${name}`}
-              className="flex max-w-full items-center gap-1 rounded-full border border-neutral-300 py-0.5 pr-1 pl-3 text-[14px] text-neutral-900"
+              className="flex max-w-full items-center rounded-full bg-neutral-100 pl-4 text-[16px] font-bold text-ink"
             >
               <span className="truncate">{name}</span>
               <Button
                 variant="ghost"
                 aria-label={`Remove ${name}`}
-                className="size-8 shrink-0 rounded-full p-0"
+                className="size-11 shrink-0 p-0"
                 onClick={() => onNamesChange(names.filter((_, other) => other !== index))}
               >
-                <XIcon size={14} />
+                <XIcon size={14} weight="bold" />
               </Button>
             </li>
           ))}

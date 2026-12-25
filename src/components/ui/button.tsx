@@ -6,24 +6,29 @@ import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
   [
-    "inline-flex cursor-pointer items-center justify-center gap-1.5 border font-heading font-medium whitespace-nowrap no-underline transition-colors",
+    "inline-flex cursor-pointer items-center justify-center gap-2 border-2 font-bold whitespace-nowrap no-underline transition-colors",
     "disabled:cursor-not-allowed disabled:opacity-45",
   ],
   {
     variants: {
       variant: {
+        /** The next thing to do. One per block. */
         primary:
-          "border-accent-600 bg-accent-600 text-accent-100 hover:border-accent-700 hover:bg-accent-700 hover:text-accent-100 active:border-accent-800 active:bg-accent-800",
+          "border-trip-other bg-trip-other text-ink enabled:hover:border-trip-other-dark enabled:hover:bg-trip-other-dark [a]:hover:border-trip-other-dark [a]:hover:bg-trip-other-dark [a]:hover:text-ink",
+        /** The same, on a bright block where yellow wouldn't stand out. */
+        dark: "border-ink bg-ink text-neutral-100 enabled:hover:border-ink-raised enabled:hover:bg-ink-raised [a]:hover:border-ink-raised [a]:hover:bg-ink-raised [a]:hover:text-neutral-100",
+        /** Something else you could do, on a dark block. */
+        light:
+          "border-neutral-100 bg-neutral-100 text-ink enabled:hover:border-neutral-300 enabled:hover:bg-neutral-300 [a]:hover:border-neutral-300 [a]:hover:bg-neutral-300 [a]:hover:text-ink",
+        /** An outline in the colour of the text around it. */
         secondary:
-          "border-neutral-300 bg-transparent text-neutral-800 hover:bg-neutral-200 hover:text-neutral-800 active:bg-neutral-300",
+          "border-current bg-transparent text-inherit enabled:hover:bg-current/10 [a]:hover:bg-current/10 [a]:hover:text-inherit",
         ghost:
-          "border-transparent bg-transparent px-1 text-accent-600 hover:bg-accent-200 hover:text-accent-700 active:bg-accent-300",
+          "border-transparent bg-transparent px-2 text-inherit underline underline-offset-4 enabled:hover:bg-current/10",
       },
       size: {
-        sm: "rounded-md px-[11px] py-[5px] text-[12.5px] leading-[1.2]",
-        md: "rounded-md px-2.5 py-1.5 text-sm leading-[1.2]",
-        lg: "min-h-[46px] rounded-control px-5 text-[15px] leading-[1.2]",
-        icon: "size-9 rounded-md p-0",
+        md: "min-h-11 rounded-full px-4 text-[16px] leading-[1.2]",
+        lg: "min-h-14 rounded-[18px] px-6 text-[18px] leading-[1.2]",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

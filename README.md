@@ -341,17 +341,19 @@ New product areas go in `src/features/<name>/`; routes in `src/app/` import from
 
 ## Design
 
-The look comes from **Celtivo Landing Light** in Claude Design, built on the
-**Nocturne** design system's tonal ramps. Rules worth keeping:
+One look everywhere, taken from the trip page: rounded blocks of strong colour on a dark ground. Rules
+worth keeping:
 
-- Take every colour from the ramps (`neutral-*`, `accent-*`, `accent-2-*`, `section*`)
-  — never a raw hex. On this light ground use 100–300 for grounds and tints, 600 as the
-  accent base, 700–900 for text.
-- `bg-section` (deep indigo) is for large "presence" fills only.
-- Headings stay at weight 500; hierarchy is size and space.
-- **The trip page is the exception.** Its board uses the `ink` and `trip-*` tokens, one strong colour per category,
-  with Bricolage Grotesque (`font-board`) at weight 800. The more a thing matters now, the bigger it is.
-- Freestanding dividers use `rule-fade`; page width is `container-page` (1240px).
+- Take every colour from the tokens in `globals.css`, never a raw hex. The page is `ink`
+  (`page-ground`); reading and forms go on `neutral-100`; quieter blocks are `ink-raised`.
+- Each kind of plan has its own `trip-*` colour. Yellow (`trip-other`) is also the next thing to do, so
+  keep it for the main action.
+- A dashed border means something is missing, or still to come.
+- One typeface, Bricolage Grotesque. Big statements use `headline` (weight 800). The more a thing
+  matters now, the bigger it is.
+- Large blocks have a 30px radius and sit 8px apart. Buttons and links are at least 44px tall.
+- The landing page's example trips (`features/marketing/example-trips.ts`) are made up, and drawn by the
+  real board, so they change with it.
 
 ## Product and roadmap
 

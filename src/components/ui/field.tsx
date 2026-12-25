@@ -15,13 +15,16 @@ type FieldProps = {
 export function Field({ label, hint, htmlFor, error, className, children, ...props }: FieldProps) {
   return (
     <div className={cn("flex flex-col", className)} {...props}>
-      <label htmlFor={htmlFor} className="mb-[5px] block text-xs text-neutral-700">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-[16px] leading-[1.3] font-bold">
         {label}
-        {hint && <span className="text-neutral-500"> — {hint}</span>}
+        {hint && <span className="font-medium"> ({hint})</span>}
       </label>
       {children}
       {error && (
-        <p role="alert" className="mt-1.5 text-xs text-danger-600">
+        <p
+          role="alert"
+          className="m-0 mt-1.5 w-fit rounded-md bg-danger-200 px-2 py-0.5 text-[14px] font-medium text-danger-600"
+        >
           {error}
         </p>
       )}

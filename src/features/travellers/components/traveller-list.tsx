@@ -17,30 +17,23 @@ export function TravellerList() {
   const [isEditing, setIsEditing] = useState(false);
 
   return (
-    <section data-live="travellers" aria-labelledby="travellers" className="mt-8">
-      <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
-        <h2
-          id="travellers"
-          className="m-0 text-[11px] font-normal tracking-[0.1em] text-accent-700 uppercase"
-        >
+    <section data-live="travellers" aria-labelledby="travellers" className="mb-9">
+      <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
+        <h2 id="travellers" className="m-0 text-[30px] tracking-[-0.03em]">
           Who&apos;s going
           {travellers.length > 0 && (
-            <span className="ml-2.5 tracking-normal text-neutral-700 normal-case">
+            <span className="ml-2.5 text-[16px] font-medium tracking-normal whitespace-nowrap">
               {travellers.length === 1 ? "1 person" : `${travellers.length} people`}
             </span>
           )}
         </h2>
-        <Button
-          variant="ghost"
-          className="min-h-9 text-[13px]"
-          onClick={() => setIsEditing(!isEditing)}
-        >
+        <Button variant="ghost" onClick={() => setIsEditing(!isEditing)}>
           {isEditing ? "Done" : travellers.length > 0 ? "Edit" : "Add people"}
         </Button>
       </div>
 
       {isEditing ? (
-        <div className="flex flex-col gap-4 rounded-control border border-neutral-300 p-4">
+        <div className="flex flex-col gap-4 rounded-3xl border-2 border-neutral-300 p-4">
           {travellers.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {travellers.map((traveller) => (
@@ -51,16 +44,16 @@ export function TravellerList() {
           <AddNameForm label="Add someone" button="Add" />
         </div>
       ) : travellers.length === 0 ? (
-        <p className="m-0 text-[14px] text-neutral-600">Nobody has been added yet.</p>
+        <p className="m-0 text-[16px]">Nobody has been added yet.</p>
       ) : (
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
           {travellers.map(({ id, name }) => (
             <li
               key={id}
-              className="max-w-full truncate rounded-full border border-neutral-300 px-3 py-1 text-[14px] text-neutral-900"
+              className="max-w-full truncate rounded-full bg-neutral-200 px-4 py-1.5 text-[16px] font-bold"
             >
               {name}
-              {id === you?.id && <span className="text-neutral-600"> (you)</span>}
+              {id === you?.id && <span className="font-medium"> (you)</span>}
             </li>
           ))}
         </ul>
@@ -104,13 +97,13 @@ function EditRow({ traveller }: { traveller: Traveller }) {
           onChange={(event) => setName(event.target.value)}
         />
         {isChanged ? (
-          <Button type="submit" className="shrink-0 px-4" disabled={rename.isPending}>
+          <Button type="submit" className="shrink-0" disabled={rename.isPending}>
             Save
           </Button>
         ) : (
           <Button
             variant="secondary"
-            className="shrink-0 px-4"
+            className="shrink-0"
             aria-label={`Remove ${traveller.name}`}
             onClick={() => setIsRemoving(true)}
           >
@@ -119,12 +112,12 @@ function EditRow({ traveller }: { traveller: Traveller }) {
         )}
       </form>
       {isRemoving && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-neutral-700">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[15px]">
           <p className="m-0 min-w-0 flex-1 basis-52">
             Take {traveller.name} off the trip? What they added stays, but their forwarding address
             stops working.
           </p>
-          <Button disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button variant="dark" disabled={remove.isPending} onClick={() => remove.mutate()}>
             Yes, remove
           </Button>
           <Button variant="secondary" onClick={() => setIsRemoving(false)}>
@@ -133,7 +126,7 @@ function EditRow({ traveller }: { traveller: Traveller }) {
         </div>
       )}
       {error && (
-        <p role="alert" className="m-0 mt-1.5 text-xs text-danger-600">
+        <p role="alert" className="m-0 mt-1.5 text-[14px] text-danger-600">
           {errorMessage(error)}
         </p>
       )}

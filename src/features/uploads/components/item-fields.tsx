@@ -133,9 +133,9 @@ function HiddenField({
   }
   return (
     <div>
-      <p className="m-0 mb-[5px] text-xs text-neutral-700">
+      <p className="m-0 mb-1.5 text-[16px] leading-[1.3] font-bold">
         {label}
-        <span className="text-neutral-600"> — hidden from the group</span>
+        <span className="font-medium"> (hidden from the group)</span>
       </p>
       <HiddenValue label={label} onReplace={() => onChange({ ...value, [name]: false })} />
     </div>
@@ -398,8 +398,8 @@ function Group({
   children: ReactNode;
 }) {
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-3 rounded-control border border-neutral-300 p-4">
-      <legend className="px-1 text-xs text-neutral-700">
+    <fieldset className="m-0 flex min-w-0 flex-col gap-3 rounded-2xl border border-neutral-300 p-4">
+      <legend className="px-1 text-[14px] text-neutral-700">
         {legend}
         {hint && <span className="text-neutral-600"> — {hint}</span>}
       </legend>

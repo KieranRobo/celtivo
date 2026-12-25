@@ -29,12 +29,12 @@ export function FormDialog({
           // A stray tap beside a long form shouldn't close it.
           onInteractOutside={(event) => event.preventDefault()}
           onCloseAutoFocus={onCloseAutoFocus}
-          className="fixed inset-0 z-50 flex flex-col bg-neutral-100 sm:inset-x-4 sm:inset-y-auto sm:top-1/2 sm:mx-auto sm:max-h-[92dvh] sm:max-w-[1040px] sm:-translate-y-1/2 sm:rounded-lg sm:shadow-card-lg"
+          className="fixed inset-0 z-50 flex flex-col bg-neutral-100 text-ink sm:inset-x-4 sm:inset-y-auto sm:top-1/2 sm:mx-auto sm:max-h-[92dvh] sm:max-w-[1040px] sm:-translate-y-1/2 sm:rounded-[30px] sm:shadow-card-lg"
         >
           <div className="flex items-center justify-between gap-3 border-b border-neutral-300 py-2 pr-2 pl-5 sm:pl-7">
-            <Dialog.Title className="m-0 text-[19px] text-neutral-900">{title}</Dialog.Title>
+            <Dialog.Title className="m-0 text-[26px] tracking-[-0.03em]">{title}</Dialog.Title>
             <Dialog.Close asChild>
-              <Button variant="ghost" aria-label="Close" className="size-11">
+              <Button variant="ghost" aria-label="Close" className="size-11 px-0">
                 <XIcon size={18} />
               </Button>
             </Dialog.Close>

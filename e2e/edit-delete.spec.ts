@@ -142,9 +142,7 @@ test("delete an item and undo it, on every open page", async ({ page, request, b
   await form.getByRole("button", { name: "Delete" }).click();
   await expect(form).toBeHidden();
   for (const shown of [page, friendPage]) {
-    await expect(shown.getByRole("heading", { name: "Nothing booked yet" })).toBeVisible(
-      NEXT_CHECK,
-    );
+    await expect(shown.getByRole("list", { name: "Nothing booked yet" })).toBeVisible(NEXT_CHECK);
   }
 
   await page.getByRole("button", { name: "Undo deleting Dinner at Casa Falsa" }).click();

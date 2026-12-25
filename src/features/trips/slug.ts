@@ -1,8 +1,6 @@
-export const EXAMPLE_TRIP_NAME = "Ski Trip 2027";
-
 const SUFFIX_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
-/** "Ski Trip 2027" → "ski-trip-2027". Falls back to the example's slug. */
+/** "Ski Trip 2027" → "ski-trip-2027". Falls back to a stand-in when nothing is left. */
 export function slugify(name: string): string {
   return plainSlug(name) || "ski-trip-2027";
 }
@@ -28,9 +26,4 @@ export function randomSuffix(length: number): string {
 /** A trip's URL slug: its name plus five random characters ("ski-trip-2027-k3x9q"). */
 export function tripSlug(name: string): string {
   return `${slugify(name)}-${randomSuffix(5)}`;
-}
-
-/** The trip's display title: what the organiser typed, or the example. */
-export function tripTitle(name: string): string {
-  return name.trim() || EXAMPLE_TRIP_NAME;
 }

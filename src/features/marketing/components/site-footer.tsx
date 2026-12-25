@@ -1,18 +1,10 @@
-const footerLink = "text-inherit no-underline hover:text-accent-600";
+import { Logo } from "@/components/brand/logo";
 
 export function SiteFooter() {
   return (
-    <footer className="container-page flex flex-wrap items-center gap-5 pt-8 pb-14 text-[13px] text-neutral-600">
-      <span className="mr-auto">Celtivo — group travel, minus the admin.</span>
-      <a href="#how" className={footerLink}>
-        How it works
-      </a>
-      <a href="#what" className={footerLink}>
-        Pricing
-      </a>
-      <a href="/support" className={footerLink}>
-        Support
-      </a>
+    <footer className="flex flex-wrap items-center gap-x-6 gap-y-1 px-3 pt-6 pb-7 text-[16px]">
+      <Logo className="mr-auto" />
+      <span>Group travel, minus the admin.</span>
     </footer>
   );
 }

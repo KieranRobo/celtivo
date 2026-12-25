@@ -2,34 +2,19 @@ import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 
-const sizes = {
-  md: { mark: "size-[22px] text-[11px]", word: "text-lg" },
-  sm: { mark: "size-5 text-[10px]", word: "text-base" },
-};
-
-/** The Celtivo wordmark: an accent "C" tile beside the name. */
-export function Logo({
-  size = "md",
-  className,
-}: {
-  size?: keyof typeof sizes;
-  className?: string;
-}) {
+/** The Celtivo wordmark: a yellow "C" tile beside the name. */
+export function Logo({ className }: { className?: string }) {
   return (
     <Link
       href="/"
       className={cn(
-        "flex items-center gap-[9px] font-heading font-medium tracking-[-0.02em] text-neutral-900 no-underline hover:text-neutral-900",
-        sizes[size].word,
+        "inline-flex min-h-11 items-center gap-2.5 text-[22px] font-extrabold tracking-[-0.02em] text-neutral-100 no-underline hover:text-neutral-100",
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className={cn(
-          "inline-flex items-center justify-center rounded-[6px] bg-accent-600 text-accent-100",
-          sizes[size].mark,
-        )}
+        className="inline-flex size-7 items-center justify-center rounded-[9px] bg-trip-other text-[17px] text-ink"
       >
         C
       </span>

@@ -18,7 +18,8 @@ Status: ⬜ not started · 🟨 in progress · ✅ done
 
 ## Already built
 
-- Landing page (Celtivo Landing Light design) and the create-trip screen.
+- Landing page, with three made-up example trips on the real board, and the create-trip screen, which
+  asks one question at a time.
 - `POST /api/trips` — validates with Zod and saves the trip to Postgres (Drizzle).
 - Trip dashboard at `/trip/<name-slug>-<5 random chars>` (e.g. `/trip/ski-trip-2027-k3x9q`):
   creating a trip lands there; it shows the trip's details and a copy-link button.
@@ -100,8 +101,7 @@ in practice? Are PDFs needed in v1?
 - `src/server/db` (client, `server-only`), env var handling, Dokploy env setup.
 - Tables: users, user_emails, and a link from `travellers` to a user (see the data model sketch in email-ingestion.md).
 - Sign-in by **email one-time code** (works in mobile webviews later; no passwords).
-- ~~Real trip creation; joining with just a name~~ — done in 1a, on the trip page itself. The create
-  screen still previews a `/join/<slug>` link that doesn't exist.
+- ~~Real trip creation; joining with just a name~~ — done in 1a, on the trip page itself.
 - ~~Trip page shell at `/trip/<slug>`~~ — done; slugs carry a random suffix (decision log).
 - Build `/sign-in` (currently 404s).
 
@@ -233,8 +233,7 @@ pending booking within a minute on production, and duplicates and unknown sender
 **Done when:** a real group can run a real trip on it — the organiser forwards the stay, others
 forward flights, everyone can see arrivals on their phone.
 
-**Open questions:** the four in [trip-page.md](./trip-page.md#open-questions-for-review). What does an
-empty board look like on day one?
+**Open questions:** the four in [trip-page.md](./trip-page.md#open-questions-for-review).
 
 ---
 
@@ -262,8 +261,7 @@ deletion run automatically.
 
 **Scope**
 
-- Landing page copy rewritten around "forward your bookings to the trip" (it currently pitches
-  polls, booking and payments).
+- ~~Landing page copy rewritten around "forward your bookings to the trip"~~ — done 2026-12-25.
 - Privacy policy and terms; `/support` page (currently 404s).
 - Installable PWA: `app/manifest.ts`, icons, safe-area insets.
 - Data-processing terms with every provider in the pipeline.
