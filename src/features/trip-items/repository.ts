@@ -88,7 +88,9 @@ export async function replaceEmailItems(
 
   // Someone may have uploaded a match for this email's item and said it was a different one. Reading
   // the email again must not take that upload for its item, which would then vanish.
-  const uploaded = onTrip.filter((item) => item.sourceUploadId !== null);
+  const uploaded = onTrip.filter(
+    (item) => item.sourceUploadId !== null || item.sourceChatId !== null,
+  );
   const keptApart = new Set(
     [...alreadyOnTrip(uploaded, ownBefore).keys()].map((index) => uploaded[index].id),
   );
@@ -149,6 +151,54 @@ export async function addUploadItems(
   return added;
 }
 
+/** What to save an item from the chat under. `id` makes adding it again do nothing. */
+export type ChatItem = { id: string; item: TripItem };
+
+/** Adds what someone said in the chat. They're their own words, so nothing is left to flag. */
+export async function addChatItems(
+  tx: Transaction,
+  { tripId, chatId, travellerId }: { tripId: string; chatId: string; travellerId: string },
+  items: ChatItem[],
+): Promise<AddedItem[]> {
+  const added: AddedItem[] = [];
+  for (const { id, item } of items) {
+    const row = { id, sourceChatId: chatId, addedBy: travellerId, status: "confirmed" as const };
+    const checked = { ...item, issues: [] };
+    added.push({ id: await insertItem(tx, tripId, row, checked), item: checked });
+  }
+  return added;
+}
+
+/** What one chat message has added already, deleted or not. */
+export async function findChatItems(
+  tx: Transaction | typeof db,
+  tripId: string,
+  chatId: string,
+): Promise<{ id: string; isDeleted: boolean }[]> {
+  const rows = await tx
+    .select({ id: tripItems.id, deletedAt: tripItems.deletedAt })
+    .from(tripItems)
+    .where(and(eq(tripItems.tripId, tripId), eq(tripItems.sourceChatId, chatId)))
+    .orderBy(asc(tripItems.createdAt), asc(tripItems.id));
+  return rows.map(({ id, deletedAt }) => ({ id, isDeleted: deletedAt !== null }));
+}
+
+/** Which private values each item has, never what they are. */
+export async function listHidden(
+  tripId: string,
+): Promise<Map<string, { reference: boolean; price: boolean; privateDetails: number }>> {
+  const rows = await db
+    .select({
+      id: tripItems.id,
+      reference: sql<boolean>`${tripItems.reference} is not null`,
+      price: sql<boolean>`${tripItems.priceMinor} is not null`,
+      privateDetails: sql<number>`jsonb_array_length(${tripItems.privateDetails})`,
+    })
+    .from(tripItems)
+    .where(and(eq(tripItems.tripId, tripId), isLive));
+  return new Map(rows.map(({ id, ...hidden }) => [id, hidden]));
+}
+
 /**
  * For each item read from an upload, those on the trip it may repeat. Only what the timeline shows
  * anyway: never the other item's reference or private details.
@@ -184,6 +234,7 @@ async function allItems(tx: Transaction | typeof db, tripId: string) {
       startsLocal: tripItems.startsLocal,
       sourceEmailId: tripItems.sourceEmailId,
       sourceUploadId: tripItems.sourceUploadId,
+      sourceChatId: tripItems.sourceChatId,
       version: tripItems.version,
       readAs: tripItems.readAs,
       deletedAt: tripItems.deletedAt,
@@ -256,8 +307,40 @@ export async function dismissDuplicate(
   const found = item && other && openDuplicate(item, other, await dismissals(tx, tripId));
   if (!found) return "nothing";
   if (item.version !== seen.version || other.version !== seenOther.version) return "changed";
-  const [itemId, otherId] = pairOf(item.id, other.id);
-  const { basis } = found;
+  await saveDismissal(tx, tripId, item.id, other.id, found.basis);
+  return "dismissed";
+}
+
+/**
+ * Remembers that items just added aren't the ones they matched, as whoever added them said so. `matches`
+ * are the ids they were asked about. Lock the trip first.
+ */
+export async function dismissMatches(
+  tx: Transaction,
+  tripId: string,
+  added: { id: string; matches: string[] }[],
+) {
+  if (added.every(({ matches }) => matches.length === 0)) return;
+  const items = (await allItems(tx, tripId)).filter((item) => !item.deletedAt);
+  const dismissed = await dismissals(tx, tripId);
+  const find = (wanted: string) => items.find(({ id }) => id === wanted);
+  for (const { id, matches } of added) {
+    for (const match of matches) {
+      const [item, other] = [find(id), find(match)];
+      const found = item && other && openDuplicate(item, other, dismissed);
+      if (found) await saveDismissal(tx, tripId, id, match, found.basis);
+    }
+  }
+}
+
+async function saveDismissal(
+  tx: Transaction,
+  tripId: string,
+  one: string,
+  two: string,
+  basis: string,
+) {
+  const [itemId, otherId] = pairOf(one, two);
   await tx
     .insert(tripItemDismissals)
     .values({ tripId, itemId, otherId, basis })
@@ -265,13 +348,13 @@ export async function dismissDuplicate(
       target: [tripItemDismissals.tripId, tripItemDismissals.itemId, tripItemDismissals.otherId],
       set: { basis, createdAt: sql`now()` },
     });
-  return "dismissed";
 }
 
 function matchable(item: TripItem): Matchable {
   return item.category === "flight"
     ? {
         category: item.category,
+        kind: "flight",
         reference: item.reference,
         title: flightTitle(item.provider),
         starts: startsOf(
@@ -294,7 +377,10 @@ type NewItem = typeof tripItems.$inferInsert;
 async function insertItem(
   tx: Transaction,
   tripId: string,
-  row: Pick<NewItem, "id" | "version" | "sourceEmailId" | "sourceUploadId" | "status">,
+  row: Pick<
+    NewItem,
+    "id" | "version" | "sourceEmailId" | "sourceUploadId" | "sourceChatId" | "addedBy" | "status"
+  >,
   item: TripItem,
 ): Promise<string> {
   const [{ id }] = await tx
@@ -597,7 +683,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       .leftJoin(tripUploads, eq(tripUploads.id, tripItems.sourceUploadId))
       .innerJoin(
         travellers,
-        sql`${travellers.id} = coalesce(${inboundEmails.travellerId}, ${tripUploads.travellerId})`,
+        sql`${travellers.id} = coalesce(${tripItems.addedBy}, ${inboundEmails.travellerId}, ${tripUploads.travellerId})`,
       )
       .where(eq(tripItems.tripId, tripId)),
     dismissals(db, tripId),
@@ -652,10 +738,10 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
   });
 }
 
-type Sourced = { sourceEmailId: string | null; sourceUploadId: string | null };
+const SOURCES = ["sourceEmailId", "sourceUploadId", "sourceChatId"] as const;
+type Sourced = Record<(typeof SOURCES)[number], string | null>;
 const sameSource = (a: Sourced, b: Sourced) =>
-  (a.sourceEmailId !== null && a.sourceEmailId === b.sourceEmailId) ||
-  (a.sourceUploadId !== null && a.sourceUploadId === b.sourceUploadId);
+  SOURCES.some((source) => a[source] !== null && a[source] === b[source]);
 
 function toLeg(segment: typeof flightSegments.$inferSelect): FlightLeg {
   return {

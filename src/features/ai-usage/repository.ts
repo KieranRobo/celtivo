@@ -56,6 +56,14 @@ export async function aiCallsLeft(
   return Math.max(cap - rows[0].used, 0);
 }
 
+/** How many Claude calls the trip's chat has made in the last 24 hours. They have a cap of their own. */
+export async function chatCallsToday(tripId: string): Promise<number> {
+  const { rows } = await db.execute<{ used: number }>(sql`
+    select count(*)::int as used from ${aiCalls}
+    where trip_id = ${tripId} and purpose = 'chat' and created_at > now() - interval '1 day'`);
+  return rows[0].used;
+}
+
 /** Makes changes to one trip wait their turn until the transaction ends. */
 export async function lockTrip(tx: Transaction, tripId: string) {
   await tx.execute(sql`select 1 from ${trips} where ${trips.id} = ${tripId} for no key update`);
@@ -67,6 +75,7 @@ export async function getAiSpend(tripId: string): Promise<AiSpend> {
       dollars: sql<string>`coalesce(sum(${aiCalls.costUsd}), 0)`,
       emailsRead: sql<number>`count(distinct ${aiCalls.emailId})`.mapWith(Number),
       uploadsRead: sql<number>`count(distinct ${aiCalls.uploadId})`.mapWith(Number),
+      chatCalls: sql<number>`count(*) filter (where ${aiCalls.purpose} = 'chat')`.mapWith(Number),
       unpricedModels: sql<
         string[]
       >`coalesce(array_agg(distinct ${aiCalls.model}) filter (where ${aiCalls.costUsd} is null), '{}')`,

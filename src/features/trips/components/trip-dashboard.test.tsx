@@ -40,7 +40,13 @@ const emails: InboundEmail[] = [
   },
 ];
 
-const aiSpend = { dollars: 0.0042, emailsRead: 5, uploadsRead: 1, unpricedModels: [] };
+const aiSpend = {
+  dollars: 0.0042,
+  emailsRead: 5,
+  uploadsRead: 1,
+  chatCalls: 0,
+  unpricedModels: [],
+};
 
 const ferry: SharedTripItem = {
   id: "i1",

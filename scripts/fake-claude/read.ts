@@ -168,7 +168,7 @@ function guess({ text, subject, images = [], today }: FakeSource): RawExtraction
 }
 
 /** "+3 15:00" → "2027-06-14T15:00". Anything it doesn't know stays as it is, to fail the app's checks. */
-function resolveTime(value: string | null, today: string): string | null {
+export function resolveTime(value: string | null, today: string): string | null {
   const match = /^([+-]\d{1,3}|\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?$/.exec(value ?? "");
   if (!match) return value;
   const [, day, clock] = match;

@@ -48,6 +48,7 @@ export async function getTripStatus(slug: string): Promise<TripStatus | null> {
            from inbound_emails e where e.trip_id = t.id),
         (select jsonb_build_array(
                   sum(c.cost_usd), count(distinct c.email_id), count(distinct c.upload_id),
+                  count(*) filter (where c.purpose = 'chat'),
                   array_agg(distinct c.model) filter (where c.cost_usd is null))
            from ai_calls c where c.trip_id = t.id)
       )::text, 'UTF8')), 'hex') as fingerprint,

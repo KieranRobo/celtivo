@@ -64,6 +64,13 @@
       "when": 1798231296920,
       "tag": "0008_journey_ends_and_dismissals",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798238413304,
+      "tag": "0009_trip_chat",
+      "breakpoints": true
     }
   ]
 }

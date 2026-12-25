@@ -82,7 +82,7 @@ async function answer<T>(response: Response): Promise<T> {
 }
 
 /** "2027-05-02T22:14" on this device's clock. */
-function localTime(date: Date): string {
+export function localTime(date: Date): string {
   const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return shifted.toISOString().slice(0, 16);
 }
