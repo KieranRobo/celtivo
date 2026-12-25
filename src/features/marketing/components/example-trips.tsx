@@ -7,8 +7,11 @@ import { TripDay } from "@/features/trip-board/components/trip-day";
 
 import { exampleTrips } from "../example-trips";
 
-/** Made-up trips on the real board, each stopped at a moment that shows something different. */
-export function ExampleTrips() {
+/**
+ * Made-up trips on the real board, each stopped at a moment that shows something different. Airport
+ * names are looked up on the server, where the full list stays.
+ */
+export function ExampleTrips({ airports }: { airports: Record<string, string> }) {
   const [shownId, setShownId] = useState(exampleTrips[0].id);
   const shown = exampleTrips.find(({ id }) => id === shownId)!;
 
@@ -19,8 +22,8 @@ export function ExampleTrips() {
           A birthday weekend or two weeks in Japan
         </h2>
         <p className="m-0 mt-4 max-w-[58ch] text-[19px] leading-[1.4]">
-          The page leads with what&apos;s on now and what&apos;s next, and changes as the trip goes
-          on. Pick one.
+          What&apos;s on now and what&apos;s next come first, then every day after. It changes as
+          the trip goes on. Pick one.
         </p>
       </div>
       <div
@@ -53,7 +56,14 @@ export function ExampleTrips() {
           Example trip
         </p>
       </div>
-      <TripBoard key={shown.id} items={shown.items} now={shown.now} isStopped />
+      <TripBoard
+        key={shown.id}
+        items={shown.items}
+        now={shown.now}
+        travellers={shown.travellers}
+        airports={airports}
+        isStopped
+      />
     </section>
   );
 }

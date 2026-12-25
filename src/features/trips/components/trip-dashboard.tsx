@@ -7,6 +7,7 @@ import { InboundEmailList } from "@/features/inbound/components/inbound-email-li
 import type { InboundEmail } from "@/features/inbound/schema";
 import { TripBoard } from "@/features/trip-board/components/trip-board";
 import { TripDay } from "@/features/trip-board/components/trip-day";
+import { airportNames } from "@/features/trip-items/airports";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 import { TravellerList } from "@/features/travellers/components/traveller-list";
 import { TravellerProvider } from "@/features/travellers/components/traveller-provider";
@@ -16,6 +17,7 @@ import type { Traveller } from "@/features/travellers/schema";
 import { WorkLine } from "@/features/trip-live/components/live-trip";
 import { cn } from "@/lib/utils";
 
+import { aboutTrip } from "../about";
 import type { Trip } from "../schema";
 import { FirstSteps } from "./first-steps";
 
@@ -46,10 +48,7 @@ export function TripDashboard({
   /** The upload button. A slot, because it needs the browser and the API. */
   addSomething?: ReactNode;
 }) {
-  const details = [
-    { label: "Where to", value: trip.destination },
-    { label: "Rough dates", value: trip.roughDates },
-  ];
+  const details = aboutTrip(trip, items);
 
   const isEmpty = items.length === 0;
   // All there is to go on until a booking has a date.
@@ -83,7 +82,12 @@ export function TripDashboard({
         {isEmpty ? (
           <FirstSteps name={trip.name} url={trip.url} />
         ) : (
-          <TripBoard items={items} now={now} />
+          <TripBoard
+            items={items}
+            now={now}
+            travellers={travellers.map(({ name }) => name)}
+            airports={airportNames(items)}
+          />
         )}
 
         <div
@@ -98,17 +102,15 @@ export function TripDashboard({
           >
             <TravellerList />
             <InboundEmailList emails={emails} />
-            <dl data-live="details" className="m-0 mb-7 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+            <dl
+              data-live="details"
+              className="m-0 mb-7 grid gap-x-8 gap-y-3 empty:hidden sm:grid-cols-2"
+            >
               {details.map((detail) => (
                 <div key={detail.label} className="min-w-0">
                   <dt className="text-[15px]">{detail.label}</dt>
-                  <dd
-                    className={cn(
-                      "m-0 text-[18px] leading-[1.3] break-words",
-                      detail.value ? "font-bold" : "text-neutral-700",
-                    )}
-                  >
-                    {detail.value || "Not set yet"}
+                  <dd className="m-0 text-[18px] leading-[1.3] font-bold break-words">
+                    {detail.value}
                   </dd>
                 </div>
               ))}

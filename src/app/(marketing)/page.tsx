@@ -7,6 +7,8 @@ import { Privacy } from "@/features/marketing/components/privacy";
 import { SiteFooter } from "@/features/marketing/components/site-footer";
 import { SiteHeader } from "@/features/marketing/components/site-header";
 import { WaysIn } from "@/features/marketing/components/ways-in";
+import { exampleTrips } from "@/features/marketing/example-trips";
+import { airportNames } from "@/features/trip-items/airports";
 
 export default function LandingPage() {
   return (
@@ -15,7 +17,7 @@ export default function LandingPage() {
       <main>
         <Hero />
         <ChatAnswers />
-        <ExampleTrips />
+        <ExampleTrips airports={airportNames(exampleTrips.flatMap(({ items }) => items))} />
         <WaysIn />
         <HowItWorks />
         <Privacy />

@@ -11,6 +11,7 @@ export type ExampleTrip = {
   name: string;
   /** The moment it's stopped at, in milliseconds. */
   now: number;
+  travellers: string[];
   items: SharedTripItem[];
 };
 
@@ -85,6 +86,7 @@ const lisbon: ExampleTrip = {
   size: "9 people, 4 airports",
   name: "Ana's 30th",
   now: Date.parse("2027-05-22T14:20:00+01:00"),
+  travellers: ["Ana", "Sam", "Priya", "Aoife", "Tom", "Jack", "Lena", "Max", "Carmen"],
   items: trip("Europe/Lisbon", [
     flight(
       "Sam",
@@ -186,6 +188,7 @@ const andorra: ExampleTrip = {
   size: "4 people, 1 long coach ride",
   name: "Andorra",
   now: Date.parse("2027-02-10T12:10:00+01:00"),
+  travellers: ["Sam", "Aoife", "Tom", "Priya"],
   items: trip("Europe/Andorra", [
     flight(
       "Sam",
@@ -262,6 +265,7 @@ const japan: ExampleTrip = {
   size: "6 people, 3 cities",
   name: "Japan 2027",
   now: Date.parse("2027-04-08T11:30:00+09:00"),
+  travellers: ["Mei", "Ruth", "Dev", "Oscar", "Wei", "Hana"],
   items: trip("Asia/Tokyo", [
     flight(
       "Mei",

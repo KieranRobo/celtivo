@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findGaps, journeysOf, missingReturns, splitDirections } from "./flights";
+import { findGaps, journeysOf, missingReturns, splitDirections, travelSeparately } from "./flights";
 import { displayName, maybeSamePerson } from "./people";
 import { flight, leg, stay } from "./test-items";
 
@@ -84,6 +84,36 @@ it("findGaps says who has no way home", () => {
   expect(findGaps([flight("a", ["DOYLE/JACK MR"], [out])])).toEqual([
     "Jack Doyle has no return flight yet",
   ]);
+  const jack = [flight("a", ["DOYLE/JACK MR"], [out])];
+  expect(findGaps(jack, ["Jack", "Sam"])).toEqual(["Jack has no return flight yet"]);
+  expect(findGaps(jack, ["Jack"])).toEqual(["Jack Doyle has no return flight yet"]);
+});
+
+describe("travelSeparately", () => {
+  const separately = (...items: Parameters<typeof missingReturns>[0]) =>
+    travelSeparately(splitDirections(items, items));
+  const fromDublin = leg("DUB 2027-06-11T15:55", "AGP 2027-06-11T20:15");
+
+  it("is true when people land or leave on different flights", () => {
+    expect(separately(flight("a", ["Sam"], [out]), flight("b", ["Jack"], [fromDublin]))).toBe(true);
+    // Landing in the same place twice can't be one group, named or not.
+    expect(separately(flight("a", [], [out]), flight("b", [], [fromDublin]))).toBe(true);
+    const early = leg("AGP 2027-06-13T18:30", "LGW 2027-06-13T20:25");
+    expect(separately(flight("a", ["Sam"], [out, back]), flight("b", ["Jo"], [out, early]))).toBe(
+      true,
+    );
+  });
+
+  it("is false when everyone is on the same ones, however they booked", () => {
+    expect(separately(flight("a", ["Sam", "Jo"], [out]), flight("b", ["Sam", "Jo"], [back]))).toBe(
+      false,
+    );
+    expect(separately(flight("a", ["Sam"], [out]), flight("b", ["Jo"], [out]))).toBe(false);
+    const onwards = leg("AGP 2027-06-12T09:00", "SVQ 2027-06-12T10:00");
+    expect(separately(flight("a", ["Sam"], [out]), flight("b", ["SAM/SAM MR"], [onwards]))).toBe(
+      false,
+    );
+  });
 });
 
 describe("splitDirections", () => {

@@ -90,8 +90,8 @@ describe("TripDashboard", () => {
     expect(screen.getAllByText("Chamonix, France")).toHaveLength(2);
     expect(screen.getByText("2 people")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "You're Kieran" })).toBeInTheDocument();
-    // No rough dates were given.
-    expect(screen.getByText("Not set yet")).toBeInTheDocument();
+    // No rough dates were given, and there are no bookings to go by.
+    expect(screen.queryByText("Rough dates")).not.toBeInTheDocument();
   });
 
   it("copies the trip link", async () => {
@@ -139,6 +139,8 @@ describe("TripDashboard", () => {
       kind: "flight",
       title: "British Airways flight",
       provider: "British Airways",
+      startsLocal: "2027-02-06T22:15",
+      endsLocal: "2027-02-07",
       people: ["ROBERTSON/KIERAN MR"],
       needsCheck: true,
       legs: [
@@ -159,8 +161,11 @@ describe("TripDashboard", () => {
 
     const lead = screen.getByRole("region", { name: "Up next" });
     expect(lead).toHaveTextContent("British Airways flight");
-    expect(lead).toHaveTextContent("Sat 6 Feb, 22:15, lands Sun 7 Feb");
-    expect(lead).toHaveTextContent("Flight number not given · British Airways · Kieran Robertson");
+    expect(screen.getByRole("heading", { name: "Saturday 6 Feb" })).toBeInTheDocument();
+    expect(lead).toHaveTextContent(/22:15.*London Heathrow.*Time not given.*Sun 7 Feb/);
+    expect(lead).toHaveTextContent("British Airways · Flight number not given");
+    expect(lead).toHaveTextContent("On the booking: Kieran");
+    expect(screen.getByText("6 Feb 2027 to 7 Feb 2027")).toBeInTheDocument();
     expect(lead).toHaveTextContent("Check this");
   });
 
@@ -170,8 +175,9 @@ describe("TripDashboard", () => {
 
     const lead = screen.getByRole("region", { name: "Up next" });
     expect(lead).toHaveTextContent("Ferry to Tangier");
-    expect(lead).toHaveTextContent("Sat 12 Jun, 09:00 to 09:00 (Casablanca time)");
-    expect(lead).toHaveTextContent("Tarifa port · Aoife Byrne");
+    expect(lead).toHaveTextContent(/09:00 Leaves.*09:00 Arrives Casablanca time/);
+    expect(lead).toHaveTextContent("Tarifa port");
+    expect(lead).toHaveTextContent("On the booking: Aoife Byrne");
     expect(lead).toHaveTextContent("Bring: Passport");
     expect(lead).toHaveTextContent("Added by Kieran");
     expect(screen.getByRole("region", { name: "No date yet" })).toHaveTextContent("Dinner");
