@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ReviewItem } from "@/features/extraction/items/schema";
 import type { EditView, ItemEdit } from "@/features/item-editing/schema";
-import { flight, item, leg } from "@/features/trip-items/test-items";
+import { flight, going, item, leg, who } from "@/features/trip-items/test-items";
 
 import { editChanges, itemLine, reviewLine, whenText } from "./lines";
 
@@ -29,6 +29,16 @@ describe("an item in a few words", () => {
     expect(lines("2027-01-02T20:30", null)).toBe("Sat 2 Jan, 20:30");
     expect(lines(null, "2027-01-02")).toBe("Until Sat 2 Jan");
     expect(lines(null, null)).toBe("No date yet");
+  });
+
+  it("says who it's for once that's known, to whoever is asking", () => {
+    const asking = { travellers: going("Jonah", "Maya", "Priya"), youId: "Maya" };
+    const dinner = item("Dinner", { people: ["Maya Example"], who: who(["Jonah", "Maya"]) });
+    expect(itemLine(dinner, asking).lines.at(-1)).toBe("You and Jonah");
+    expect(itemLine({ ...dinner, who: who([]) }, asking).lines.at(-1)).toBe("Maya Example");
+    expect(editChanges(view, { ...view, who: { on: "everyone", version: 0 } }, asking)).toEqual([
+      { name: "who it's for", from: "", to: "Everyone" },
+    ]);
   });
 
   it("gives each leg of a flight a line", () => {
@@ -65,6 +75,7 @@ const view: EditView = {
   item: stored,
   kept: { reference: true, price: false, privateDetails: [] },
   issues: [],
+  who: who([]),
 };
 const changes = (item: Partial<typeof stored>, kept: Partial<ItemEdit["kept"]> = {}) =>
   editChanges(view, {
@@ -126,7 +137,7 @@ describe("what an edit would change", () => {
     const kept = { reference: false, price: false, privateDetails: [] };
     expect(
       editChanges(
-        { version: 0, issues: [], kept, item: legs("2027-01-05T20:40") },
+        { version: 0, issues: [], kept, who: who([]), item: legs("2027-01-05T20:40") },
         { version: 0, kept, item: legs("2027-01-05T21:55") },
       ),
     ).toEqual([

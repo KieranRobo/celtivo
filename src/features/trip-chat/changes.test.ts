@@ -4,6 +4,8 @@ import type { ReviewItem } from "@/features/extraction/items/schema";
 import type { EditView } from "@/features/item-editing/schema";
 
 import type { Change, Field } from "./answer";
+import { going, who } from "@/features/trip-items/test-items";
+import { NOTHING_KNOWN } from "@/features/trip-items/who";
 import { resolveAnswer } from "./changes";
 
 const field = (name: Field["name"], value: string, more: Partial<Field> = {}): Field => ({
@@ -43,6 +45,7 @@ const dinner: EditView = {
     privateDetails: [{ index: 0, kind: "Door or entry code", value: null }],
   },
   issues: [],
+  who: who([]),
 };
 const london = { airport: "LGW", localTime: "2027-01-05T22:05", timeZone: "Europe/London" };
 const flight: EditView = {
@@ -65,6 +68,7 @@ const flight: EditView = {
   },
   kept: { reference: false, price: false, privateDetails: [] },
   issues: [],
+  who: who([]),
 };
 
 const resolve = (changes: Change[], uses: string[] = [], message = "") =>
@@ -270,5 +274,43 @@ describe("removing and using", () => {
       remove("i1"),
     ]);
     expect([removals, edits]).toEqual([["dinner"], []]);
+  });
+});
+
+describe("who an edit puts on a plan", () => {
+  const travellers = going("Jonah", "Maya", "Priya");
+  const change = async (on: string[], message: string, ...names: string[]) => {
+    const view = { ...dinner, who: who(on, { version: 2 }) };
+    const { edits, unchanged } = await resolveAnswer(
+      { changes: [edit("i1", ...names.map((name) => field("people", name)))], reply: "", uses: [] },
+      {
+        ids: new Map([["i1", "dinner"]]),
+        timeZone: null,
+        writer: { name: "Maya", message },
+        going: { travellers, known: NOTHING_KNOWN },
+        viewOf: async () => view,
+      },
+    );
+    return edits[0]?.edit ?? unchanged;
+  };
+
+  it("changes who it's for, and leaves the booking's own names", async () => {
+    expect(await change(["Maya"], "Priya is coming too", "Maya", "Priya")).toMatchObject({
+      item: { people: ["Maya", "Jonah"] },
+      who: { on: ["Maya", "Priya"], version: 2 },
+    });
+    expect(await change(["Maya"], "it's for us all", "")).toMatchObject({
+      who: { on: "everyone", version: 2 },
+    });
+  });
+
+  it("does nothing when it's for them already", async () => {
+    expect(await change(["Maya"], "it's just me", "Maya")).toEqual(["dinner"]);
+  });
+
+  it("only changes the names when it can't place one", async () => {
+    const changed = await change(["Maya"], "Robin is coming", "Maya", "Robin");
+    expect(changed).toMatchObject({ item: { people: ["Maya", "Robin"] } });
+    expect(changed).not.toHaveProperty("who");
   });
 });

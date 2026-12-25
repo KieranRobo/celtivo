@@ -1,19 +1,25 @@
 import { findGaps } from "@/features/trip-items/flights";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import type { Person } from "@/features/trip-items/who";
 
 /** What someone still has to book, while there's anything left of the trip. */
 export function Missing({
   items,
   overIds,
-  travellers = [],
+  travellers,
+  youId,
+  isJustYours,
 }: {
   items: SharedTripItem[];
   /** Items with nothing left to come. */
   overIds: Set<string>;
-  /** The names of everyone going. */
-  travellers?: string[];
+  /** Everyone going. */
+  travellers: Person[];
+  youId?: string | null;
+  isJustYours?: boolean;
 }) {
-  const gaps = items.every(({ id }) => overIds.has(id)) ? [] : findGaps(items, travellers);
+  const shown = isJustYours ? travellers.filter(({ id }) => id === youId) : travellers;
+  const gaps = items.every(({ id }) => overIds.has(id)) ? [] : findGaps(items, shown, youId);
   if (gaps.length === 0) return null;
   return (
     <section

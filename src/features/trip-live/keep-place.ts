@@ -21,6 +21,12 @@ export type Snapshot = {
 
 export type Changes = { newItems: number; isDifferent: boolean };
 
+/** Its own details, not those of another booking inside it, which has a key of its own. */
+const detailsOf = (element: HTMLElement) =>
+  [...element.querySelectorAll("details")].find(
+    (details) => details.closest("[data-live]") === element,
+  );
+
 type Marked = { element: HTMLElement; key: string; name: string };
 
 function findMarked(root: HTMLElement): Marked[] {
@@ -54,9 +60,7 @@ export function takeSnapshot(root: HTMLElement): Snapshot {
       const { top, bottom } = element.getBoundingClientRect();
       return bottom > 0 && top < window.innerHeight ? [{ name, top }] : [];
     }),
-    open: new Set(
-      marked.flatMap(({ element, name }) => (element.querySelector("details[open]") ? [name] : [])),
-    ),
+    open: new Set(marked.flatMap(({ element, name }) => (detailsOf(element)?.open ? [name] : []))),
     keys: new Set(marked.map(({ key }) => key)),
     content: textOf(marked),
   };
@@ -68,7 +72,8 @@ export function settle(root: HTMLElement, before: Snapshot): Changes {
   const byName = new Map(marked.map(({ element, name }) => [name, element]));
 
   for (const name of before.open) {
-    const details = byName.get(name)?.querySelector("details");
+    const element = byName.get(name);
+    const details = element && detailsOf(element);
     if (details) details.open = true;
   }
 

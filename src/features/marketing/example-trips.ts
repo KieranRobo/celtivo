@@ -1,4 +1,5 @@
 import type { FlightLeg, SharedTripItem } from "@/features/trip-items/schema";
+import type { Person } from "@/features/trip-items/who";
 
 // The landing page's example trips. The people, bookings, flight numbers and addresses are made up.
 
@@ -11,11 +12,14 @@ export type ExampleTrip = {
   name: string;
   /** The moment it's stopped at, in milliseconds. */
   now: number;
-  travellers: string[];
+  travellers: Person[];
   items: SharedTripItem[];
 };
 
 type Plan = Pick<SharedTripItem, "category" | "title"> & Partial<SharedTripItem>;
+
+/** Here, people's names are their ids. */
+const group = (...names: string[]): Person[] => names.map((name) => ({ id: name, name }));
 
 function trip(timeZone: string, plans: Plan[]): SharedTripItem[] {
   return plans.map((plan, index) => ({
@@ -31,6 +35,8 @@ function trip(timeZone: string, plans: Plan[]): SharedTripItem[] {
     endTimeZone: null,
     startsAt: null,
     people: [],
+    // Whoever is named, or else everyone.
+    who: { on: plan.people ?? "everyone", isChosen: true, names: [], version: 1 },
     addedBy: null,
     details: [],
     legs: [],
@@ -91,7 +97,7 @@ const lisbon: ExampleTrip = {
   size: "9 people, 4 airports",
   name: "Ana's 30th",
   now: Date.parse("2027-05-22T14:20:00+01:00"),
-  travellers: ["Ana", "Sam", "Priya", "Aoife", "Tom", "Jack", "Lena", "Max", "Carmen"],
+  travellers: group("Ana", "Sam", "Priya", "Aoife", "Tom", "Jack", "Lena", "Max", "Carmen"),
   items: trip("Europe/Lisbon", [
     flight(
       "Sam",
@@ -193,7 +199,7 @@ const andorra: ExampleTrip = {
   size: "4 people, 1 long coach ride",
   name: "Andorra",
   now: Date.parse("2027-02-10T12:10:00+01:00"),
-  travellers: ["Sam", "Aoife", "Tom", "Priya"],
+  travellers: group("Sam", "Aoife", "Tom", "Priya"),
   items: trip("Europe/Andorra", [
     flight(
       "Sam",
@@ -270,7 +276,7 @@ const japan: ExampleTrip = {
   size: "6 people, 3 cities",
   name: "Japan 2027",
   now: Date.parse("2027-04-08T11:30:00+09:00"),
-  travellers: ["Mei", "Ruth", "Dev", "Oscar", "Wei", "Hana"],
+  travellers: group("Mei", "Ruth", "Dev", "Oscar", "Wei", "Hana"),
   items: trip("Asia/Tokyo", [
     flight(
       "Mei",

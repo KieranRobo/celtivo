@@ -1,6 +1,6 @@
-import { distinctPeople, isEveryone } from "@/features/trip-items/people";
+import { isOn, isUnsaid, mayShareSomeone, type WhoIsOn } from "@/features/trip-items/who";
 
-import type { BoardEntry } from "./board";
+import type { BoardEntry, Group } from "./board";
 import { isHire, isJourney } from "./kinds";
 
 const HOUR = 3_600_000;
@@ -10,12 +10,13 @@ const CONNECTION_HOURS = 3;
 const CHECK_IN_HOURS = 2;
 
 /**
- * Check-in opens at a set hour, but a group that's still travelling can't have done it. This finds
- * when they arrive, if that's after it opens, or null to leave the check-in at its own time.
+ * Check-in opens at a set hour, but someone who's still travelling can't have done it. This finds when they
+ * arrive, if that's after it opens, or null to leave the check-in at its own time. For someone staying
+ * there it goes by their own journeys, and for anyone else by those of whoever is.
  *
- * 1. Take that day's journeys: flights and rides, not hire.
- * 2. Only go on if they carry the whole group: each names as many people as are going, or nobody, and
- *    no two overlap. Friends who booked the same flight separately count together. Otherwise people arrive separately, and whoever is first can check in.
+ * 1. Take their journeys that day: flights and rides, not hire.
+ * 2. Only go on if each carries all of them, or hasn't been said, and no two overlap. Bookings for the same
+ *    flight count together. Otherwise people arrive separately, and whoever is first can check in.
  * 3. Rides within 3 hours of each other are one trip there.
  * 4. The trip there counts if it's under way when check-in opens. One that sets off later counts only if
  *    it's the day's first and they can't be there yet: it has a flight, or they check out of
@@ -25,20 +26,25 @@ const CHECK_IN_HOURS = 2;
  */
 export function arrivalBefore(
   checkIn: BoardEntry,
-  moments: BoardEntry[],
-  travellers: string[],
+  allMoments: BoardEntry[],
+  { travellers, youId }: Group,
 ): { opensAt: string; start: number; end: number } | null {
   const { date, time: opensAt, start: opens } = checkIn;
   if (!opensAt) return null;
+  const staying = checkIn.on;
+  const isYourStay = Boolean(youId) && (isUnsaid(staying) || isOn(staying, youId!));
+  const guests: WhoIsOn = isYourStay ? [youId!] : isUnsaid(staying) ? "everyone" : staying;
+  const moments = allMoments.filter(({ on }) => mayShareSomeone(on, guests));
   const journeys = sharingFlights(
     moments
       .filter(({ item, time }) => time && isJourney(item))
       .filter((journey) => journey.date === date || journey.endDate === date),
   ).sort((a, b) => a.start - b.start);
 
-  const group =
-    travellers.length > 0 ? travellers : distinctPeople(moments.flatMap(({ item }) => item.people));
-  const isForAll = ({ people }: Ride) => people.length === 0 || isEveryone(people, group);
+  const guestIds = guests === "everyone" ? travellers.map(({ id }) => id) : guests;
+  const isForAll = ({ on }: Ride) =>
+    on.some((one) => isUnsaid(one) || one === "everyone") ||
+    (guestIds.length > 0 && guestIds.every((id) => on.some((one) => isOn(one, id))));
   if (!journeys.every(isForAll)) return null;
 
   const trips: Ride[][] = [];
@@ -71,12 +77,15 @@ export function arrivalBefore(
   return { opensAt, start, end: Math.min(start + CHECK_IN_HOURS * HOUR, nextStart) };
 }
 
-type Ride = Pick<BoardEntry, "leg" | "start" | "end" | "isEndGuessed"> & { people: string[] };
+type Ride = Pick<BoardEntry, "leg" | "start" | "end" | "isEndGuessed"> & {
+  /** Who each booking for it is for. */
+  on: WhoIsOn[];
+};
 
 /** Bookings for the same flight as one, with everyone on it. */
 function sharingFlights(journeys: BoardEntry[]): Ride[] {
   const rides: Ride[] = [];
-  for (const { leg, start, end, isEndGuessed, item } of journeys) {
+  for (const { leg, start, end, isEndGuessed, on } of journeys) {
     const same =
       leg &&
       rides.find(
@@ -85,8 +94,8 @@ function sharingFlights(journeys: BoardEntry[]): Ride[] {
           ride.leg?.departure.airport === leg.departure.airport &&
           ride.leg?.arrival.airport === leg.arrival.airport,
       );
-    if (same) same.people = [...same.people, ...item.people];
-    else rides.push({ leg, start, end, isEndGuessed, people: item.people });
+    if (same) same.on.push(on);
+    else rides.push({ leg, start, end, isEndGuessed, on: [on] });
   }
   return rides;
 }

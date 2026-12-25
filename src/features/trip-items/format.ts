@@ -20,3 +20,5 @@ export const dayOf = (local: string) => new Date(`${local.slice(0, 10)}T00:00:00
 export function joined(parts: (string | null | false | undefined)[]): string {
   return parts.filter(Boolean).join(" · ");
 }
+
+export const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

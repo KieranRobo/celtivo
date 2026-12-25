@@ -1,8 +1,23 @@
-import { displayName, mayShareSomeone, maybeSamePerson, whoFor } from "./people";
 import type { FlightLeg, SharedTripItem } from "./schema";
+import {
+  isOn,
+  isUnsaid,
+  mayShareSomeone,
+  sameWho,
+  whoTogether,
+  type Person,
+  type WhoIsOn,
+} from "./who";
 
 /** Legs flown one after another, such as LHR → MAD → AGP. A return is a second journey. */
-export type Journey = { item: SharedTripItem; legs: FlightLeg[] };
+export type Journey = {
+  item: SharedTripItem;
+  legs: FlightLeg[];
+  /** Every booking for it, `item` first: friends often book the same flight separately. */
+  bookings: SharedTripItem[];
+  /** Everyone on it, whichever booking they're on. */
+  on: WhoIsOn;
+};
 
 const from = (journey: Journey) => journey.legs[0].departure;
 const to = (journey: Journey) => journey.legs.at(-1)!.arrival;
@@ -13,7 +28,7 @@ export function journeysOf(item: SharedTripItem): Journey[] {
   for (const leg of item.legs) {
     const current = journeys.at(-1);
     if (current && isConnection(current.legs, leg)) current.legs.push(leg);
-    else journeys.push({ item, legs: [leg] });
+    else journeys.push({ item, legs: [leg], bookings: [item], on: item.who.on });
   }
   return journeys;
 }
@@ -30,15 +45,51 @@ function isConnection(soFar: FlightLeg[], next: FlightLeg): boolean {
   return hours >= 0 && hours < 24;
 }
 
+/**
+ * Whether two bookings are for the same flight: the same airports, leaving at the same time. Flight numbers
+ * have to agree if both are known, as two airlines can leave together.
+ */
+export function isSameFlight(a: FlightLeg, b: FlightLeg): boolean {
+  const same = (one: string | null, two: string | null) => !one || !two || one === two;
+  const number = ({ flightNumber }: FlightLeg) => flightNumber?.replace(/\s+/g, "") ?? null;
+  return (
+    a.departure.airport !== null &&
+    a.arrival.airport !== null &&
+    a.departure.airport === b.departure.airport &&
+    a.arrival.airport === b.arrival.airport &&
+    hasTime(a.departure.localTime) &&
+    a.departure.localTime === b.departure.localTime &&
+    same(a.arrival.localTime, b.arrival.localTime) &&
+    same(number(a), number(b))
+  );
+}
+
 const hasTime = (localTime: string | null): localTime is string => Boolean(localTime?.slice(11));
 
-/** Everyone's flights, sorted into the way there and the way home. */
-export function splitDirections(flights: SharedTripItem[], allItems: SharedTripItem[]) {
+/** Everyone's flights, sorted into the way there and the way home. One booked separately is there once. */
+export function splitDirections(
+  flights: SharedTripItem[],
+  allItems: SharedTripItem[],
+  travellers: Person[],
+) {
   const trip = flightsOnTrip(allItems);
   const arriving: Journey[] = [];
   const leaving: Journey[] = [];
   for (const journey of flights.flatMap(journeysOf)) {
-    (isWayHome(journey, trip) ? leaving : arriving).push(journey);
+    const direction = isWayHome(journey, trip) ? leaving : arriving;
+    const same = direction.find(
+      ({ legs }) =>
+        legs.length === journey.legs.length &&
+        legs.every((leg, index) => isSameFlight(leg, journey.legs[index])),
+    );
+    if (same) same.bookings.push(journey.item);
+    else direction.push(journey);
+  }
+  for (const journey of [...arriving, ...leaving]) {
+    journey.on = whoTogether(
+      journey.bookings.map(({ who }) => who),
+      travellers,
+    );
   }
   return {
     arriving: arriving.sort((a, b) => compare(to(a), to(b))),
@@ -47,34 +98,33 @@ export function splitDirections(flights: SharedTripItem[], allItems: SharedTripI
 }
 
 /**
- * People with a flight there and none back, by display name. Only what the bookings show for
- * certain: a flight with a missing airport, or one that may itself be the way home, claims nothing.
+ * The travellers with a flight there and none back. Only what's known for certain: a flight with a missing
+ * airport, or one that may itself be the way home, claims nothing, and one nobody has said who it's for
+ * could be anyone's way home.
  */
-export function missingReturns(items: SharedTripItem[]): string[] {
+export function missingReturns(items: SharedTripItem[], travellers: Person[]): Person[] {
   const trip = flightsOnTrip(items);
-  const people: string[] = [];
-  for (const name of trip.journeys.flatMap(({ item }) => item.people)) {
-    const known = people.findIndex((other) => maybeSamePerson(name, other));
-    if (known === -1) people.push(name);
-    // "Sam" and later "Sam Smith": keep the fuller name.
-    else if (displayName(name).length > displayName(people[known]).length) people[known] = name;
-  }
-
-  return people
-    .filter((name) => {
-      const theirs = journeysFor([name], trip.journeys);
-      if (theirs.some((journey) => !from(journey).airport || !to(journey).airport)) return false;
-      return !theirs.some((journey) => isWayHome(journey, trip));
-    })
-    .map(displayName);
+  return travellers.filter(({ id }) => {
+    if (!trip.journeys.some(({ on }) => isOn(on, id))) return false;
+    const theirs = journeysFor([id], trip.journeys);
+    if (theirs.some((journey) => !from(journey).airport || !to(journey).airport)) return false;
+    return !theirs.some((journey) => isWayHome(journey, trip));
+  });
 }
 
 /** What's missing, worked out by code: left to Claude, it was mentioned in 1 plan of 10. */
-export function findGaps(items: SharedTripItem[], travellers: string[] = []): string[] {
-  return missingReturns(items).map(
-    // For a group of one, `whoFor` has no need to say who.
-    (name) => `${whoFor([name], travellers) ?? name} has no return flight yet`,
-  );
+export function findGaps(
+  items: SharedTripItem[],
+  travellers: Person[],
+  youId?: string | null,
+): string[] {
+  const missing = missingReturns(items, travellers);
+  if (missing.length > 1 && missing.length === travellers.length) {
+    return ["Nobody has a return flight yet"];
+  }
+  return missing
+    .toSorted((a, b) => Number(b.id === youId) - Number(a.id === youId))
+    .map(({ id, name }) => `${id === youId ? "You have" : `${name} has`} no return flight yet`);
 }
 
 /**
@@ -88,19 +138,14 @@ export function travelSeparately({ arriving, leaving }: ReturnType<typeof splitD
 }
 
 function areApart(one: Journey, two: Journey): boolean {
-  const isSameFlight =
+  const isSame =
     from(one).airport === from(two).airport &&
     to(one).airport === to(two).airport &&
     from(one).localTime === from(two).localTime &&
     to(one).localTime === to(two).localTime;
-  if (isSameFlight) return false;
-  const [people, others] = [one.item.people, two.item.people];
-  if (people.length > 0 && others.length > 0) {
-    const hasAll = (group: string[], names: string[]) =>
-      names.every((name) => mayShareSomeone([name], group));
-    return !hasAll(people, others) || !hasAll(others, people);
-  }
-  // With nobody named: a group can't take two flights at once, or land at (or leave) one place twice.
+  if (isSame) return false;
+  if (!isUnsaid(one.on) && !isUnsaid(two.on)) return !sameWho(one.on, two.on);
+  // Without knowing who: a group can't take two flights at once, or land at (or leave) one place twice.
   if (to(one).airport === to(two).airport || from(one).airport === from(two).airport) return true;
   const [first, second] = compare(from(one), from(two)) <= 0 ? [one, two] : [two, one];
   return compare(from(second), to(first)) < 0;
@@ -117,18 +162,12 @@ function flightsOnTrip(items: SharedTripItem[]): TripFlights {
   };
 }
 
-/** A booking that names nobody could be anyone's, so it counts for everyone. */
-function journeysFor(people: string[], journeys: Journey[]): Journey[] {
-  return journeys.filter(
-    ({ item }) =>
-      item.people.length === 0 ||
-      people.length === 0 ||
-      item.people.some((name) => people.some((other) => maybeSamePerson(name, other))),
-  );
-}
+/** One that hasn't been said could be anyone's, so it counts for everyone. */
+const journeysFor = (who: WhoIsOn, journeys: Journey[]): Journey[] =>
+  journeys.filter(({ on }) => mayShareSomeone(on, who));
 
 function isWayHome(journey: Journey, { journeys, stayZones }: TripFlights): boolean {
-  const earlier = journeysFor(journey.item.people, journeys).filter(
+  const earlier = journeysFor(journey.on, journeys).filter(
     (other) => !sameJourney(other, journey) && compare(from(other), from(journey)) < 0,
   );
   if (earlier.length > 0) {

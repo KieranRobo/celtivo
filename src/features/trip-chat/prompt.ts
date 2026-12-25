@@ -4,6 +4,7 @@ import { addDays, localDate, tripDates, tripTimeZone } from "@/features/trip-ite
 import { findGaps } from "@/features/trip-items/flights";
 import { dayOf, joined } from "@/features/trip-items/format";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import { isOn, isUnsaid, type Person } from "@/features/trip-items/who";
 
 import type { Earlier } from "./schema";
 
@@ -12,8 +13,8 @@ export type ChatTrip = {
   name: string;
   destination: string | null;
   roughDates: string | null;
-  /** Everyone going, by name. */
-  travellers: string[];
+  /** Everyone going. */
+  travellers: Person[];
   items: SharedTripItem[];
   /** Which private values each item has, by its id. Never what they are. */
   hidden: Map<string, { reference: boolean; price: boolean; privateDetails: number }>;
@@ -96,13 +97,15 @@ export function userPrompt({ trip, you, message, history, now, localTime }: Chat
     name: trip.name,
     destination: trip.destination ?? undefined,
     roughDates: trip.roughDates ?? undefined,
-    travellers: trip.travellers,
+    travellers: trip.travellers.map(({ name }) => name),
     timeZone: zone ?? undefined,
   };
   return [
     "<trip>",
     JSON.stringify(facts),
-    ...items.map((item) => itemText(item, short.get(item.id)!, hidden.get(item.id))),
+    ...items.map((item) =>
+      itemText(item, short.get(item.id)!, trip.travellers, hidden.get(item.id)),
+    ),
     "</trip>",
     "<worked-out>",
     `Now: ${zone ? `${longDay(today)}, ${clockIn(now, zone)} where the trip is` : `${longDay(today)}, ${localTime.slice(11)}`}`,
@@ -123,6 +126,7 @@ const turn = ({ from, text, did }: Earlier) =>
 function itemText(
   item: SharedTripItem,
   id: string,
+  travellers: Person[],
   hidden?: { reference: boolean; price: boolean; privateDetails: number },
 ): string {
   const saved = hidden && [
@@ -159,7 +163,7 @@ function itemText(
           summary: item.summary,
         }),
     provider: item.provider,
-    people: item.people,
+    people: peopleOn(item, travellers),
     details: Object.fromEntries(item.details.map(({ label, value }) => [label, value])),
     addedBy: item.addedBy,
     savedButHidden: saved && saved.filter(Boolean),
@@ -167,6 +171,10 @@ function itemText(
   };
   return JSON.stringify(text, (_, value) => (isEmpty(value) ? undefined : value));
 }
+
+/** Who it's for, by the names the group uses, or until that's known the names on its booking. */
+const peopleOn = ({ who: { on }, people }: SharedTripItem, travellers: Person[]) =>
+  isUnsaid(on) ? people : travellers.filter(({ id }) => isOn(on, id)).map(({ name }) => name);
 
 const isEmpty = (value: unknown) =>
   value === null ||
@@ -198,10 +206,11 @@ function dayByDay(
   if (!dates) return ["Nothing on the trip has a date yet."];
   // Out here a title isn't inside JSON, so it's kept from looking like anything but a title.
   const plain = (title: string) => title.replace(/[\s<>]+/g, " ").trim();
-  const name = ({ title, item }: BoardEntry) => `${plain(title)} (${short.get(item.id)})`;
+  const name = ({ title, bookings }: BoardEntry) =>
+    `${plain(title)} (${bookings.map(({ id }) => short.get(id)).join(", ")})`;
 
   // Seen from before it starts, the whole trip is still to come.
-  const whole = buildBoard(items, dayOf(addDays(dates.start, -3)).getTime());
+  const whole = buildBoard(items, dayOf(addDays(dates.start, -3)).getTime(), { travellers });
   const { lead, restOfDay, days, undated } = whole;
   const first = lead?.date
     ? [{ date: lead.date, until: lead.date, entries: [lead, ...restOfDay], during: [] }]
@@ -219,7 +228,7 @@ function dayByDay(
       return `${day}: ${plans.join("; ")}`;
     });
 
-  const board = buildBoard(items, now.getTime());
+  const board = buildBoard(items, now.getTime(), { travellers });
   const next = board.lead ?? board.freeDay?.next;
   const on = [...(board.isLeadOn && board.lead ? [board.lead] : []), ...board.ongoing];
   const upcoming = [

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { SharedTripItem } from "@/features/trip-items/schema";
-import { flight, item, leg, stay } from "@/features/trip-items/test-items";
+import { flight, going, item, leg, stay, who } from "@/features/trip-items/test-items";
+
+import type { WhoIsOn } from "@/features/trip-items/who";
 
 import { buildBoard, type BoardDay } from "./board";
 import {
@@ -153,16 +155,17 @@ describe("buildBoard", () => {
 
 describe("a ski trip", () => {
   const names = ["Maya", "Jonas", "Priya"];
-  const all = ["EXAMPLE/MAYA MS", "EXAMPLE/JONATHAN MR", "EXAMPLE/PRIYA MS"];
-  const fly = (id: string, people: string[], from: string, to: string) =>
-    flight(id, people, [leg(from, to)]);
-  const out = fly("out", all, "LGW 2026-12-30T09:20", "BCN 2026-12-30T12:35");
-  const home = fly("home", all, "BCN 2027-01-05T20:40", "LGW 2027-01-05T22:05");
+  const fly = (id: string, on: WhoIsOn, from: string, to: string) => ({
+    ...flight(id, [], [leg(from, to)]),
+    who: who(on),
+  });
+  const out = fly("out", "everyone", "LGW 2026-12-30T09:20", "BCN 2026-12-30T12:35");
+  const home = fly("home", "everyone", "BCN 2027-01-05T20:40", "LGW 2027-01-05T22:05");
   const coach = {
     ...inMadrid("Coach", "2026-12-30T14:10", "2026-12-30T18:40"),
     category: "transport" as const,
     kind: "airport coach",
-    people: all,
+    who: who("everyone"),
   };
   const hut = stay("hut", {
     title: "Hut",
@@ -173,7 +176,8 @@ describe("a ski trip", () => {
   const party = { ...inMadrid("Party", "2026-12-31T21:30"), kind: "party" };
   const trip: SharedTripItem[] = [home, party, skis, hut, coach, out];
   /** Spain and Andorra are an hour ahead of UTC in winter. */
-  const on = (now: string, items = trip) => buildBoard(items, Date.parse(`${now}:00+01:00`), names);
+  const on = (now: string, items = trip) =>
+    buildBoard(items, Date.parse(`${now}:00+01:00`), { travellers: going(...names) });
   const checkIn = (items: SharedTripItem[]) =>
     on("2026-12-29T12:00", items).restOfDay.find(({ edge }) => edge === "start")!;
 
@@ -235,14 +239,14 @@ describe("a ski trip", () => {
   it("gives no gap it can't be sure of", () => {
     const gapAfter = (first: Partial<SharedTripItem>, second: Partial<SharedTripItem> = {}) =>
       on("2026-12-25T12:00", [
-        { ...coach, id: "first", people: [], endsLocal: "2026-12-30T16:00", ...first },
-        { ...coach, id: "second", people: [], startsLocal: "2026-12-30T17:00", ...second },
+        { ...coach, id: "first", who: who([]), endsLocal: "2026-12-30T16:00", ...first },
+        { ...coach, id: "second", who: who([]), startsLocal: "2026-12-30T17:00", ...second },
       ]).restOfDay[0].gap?.length;
     expect(gapAfter({})).toBe(3_600_000);
     expect(gapAfter({ endsLocal: null })).toBeUndefined();
     expect(gapAfter({ endsLocal: "2026-12-30" })).toBeUndefined();
     expect(gapAfter({ timeZone: null })).toBeUndefined();
-    expect(gapAfter({ people: ["Maya"] }, { people: ["Priya"] })).toBeUndefined();
+    expect(gapAfter({ who: who(["Maya"]) }, { who: who(["Priya"]) })).toBeUndefined();
     expect(gapAfter({ endsLocal: "2026-12-30T17:30" })).toBeUndefined();
   });
 
@@ -279,13 +283,13 @@ describe("a ski trip", () => {
 
   it("moves check-in only when the whole group is known to arrive later", () => {
     expect(checkIn(trip).opensAt).toBe("15:00");
-    // Nobody named, so it could be everyone's.
-    expect(checkIn([out, hut, { ...coach, people: [] }]).opensAt).toBe("15:00");
+    // Nobody has said, so it could be everyone's.
+    expect(checkIn([out, hut, { ...coach, who: who([]) }]).opensAt).toBe("15:00");
     // The three booked the same flight separately.
-    const apart = all.map((name) => ({ ...out, id: name, people: [name] }));
+    const apart = names.map((name) => ({ ...out, id: name, who: who([name]) }));
     expect(checkIn([...apart, coach, hut]).opensAt).toBe("15:00");
 
-    expect(checkIn([out, hut, { ...coach, people: ["Priya Example"] }]).opensAt).toBeUndefined();
+    expect(checkIn([out, hut, { ...coach, who: who(["Priya"]) }]).opensAt).toBeUndefined();
     const priya = fly("p", ["Priya"], "DUB 2026-12-30T17:00", "BCN 2026-12-30T20:30");
     expect(checkIn([...trip, priya]).opensAt).toBeUndefined();
     // There by the time it opens.
@@ -297,7 +301,7 @@ describe("a ski trip", () => {
   });
 
   it("moves check-in for an evening flight, or a train from one stay to the next", () => {
-    const late = fly("late", all, "LGW 2026-12-30T17:00", "BCN 2026-12-30T20:15");
+    const late = fly("late", "everyone", "LGW 2026-12-30T17:00", "BCN 2026-12-30T20:15");
     const flying = on("2026-12-30T16:00", [late, hut]);
     expect([flying.lead?.title, ...titles(flying.restOfDay)]).toEqual([
       "LGW to BCN",

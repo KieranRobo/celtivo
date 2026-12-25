@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
@@ -6,6 +7,7 @@ import { cache, Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { getAiSpend } from "@/features/ai-usage/repository";
 import { listInboundEmails } from "@/features/inbound/repository";
+import { cookieFor } from "@/features/travellers/cookie";
 import { listTravellers } from "@/features/travellers/repository";
 import { TripChat } from "@/features/trip-chat/components/trip-chat";
 import { isChatOn } from "@/features/trip-chat/http";
@@ -15,6 +17,7 @@ import { getTripStatus } from "@/features/trip-live/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
 import { AddSomething } from "@/features/uploads/components/add-something";
+import { listKnownNames } from "@/features/whos-on/store";
 import { log } from "@/lib/log";
 
 // Once per request, shared by the metadata and the page. The status comes before anything else is read:
@@ -50,11 +53,13 @@ async function Trip({ slug }: { slug: string }) {
   const found = await getTrip(slug);
   if (!found) notFound();
   const { trip, status } = found;
-  const [travellers, items, emails, aiSpend] = await Promise.all([
+  const [travellers, items, emails, aiSpend, known, cookieStore] = await Promise.all([
     listTravellers(trip),
     listSharedItems(trip.id),
     listInboundEmails(trip.id),
     getAiSpend(trip.id),
+    listKnownNames(trip.id),
+    cookies(),
   ]);
   const now = await requestTime();
   log.info("page.viewed", {
@@ -73,7 +78,8 @@ async function Trip({ slug }: { slug: string }) {
         now={now}
         emails={emails}
         aiSpend={aiSpend}
-        addSomething={<AddSomething slug={trip.slug} />}
+        youId={cookieStore.get(cookieFor(trip.slug))?.value}
+        addSomething={<AddSomething slug={trip.slug} known={known} />}
         chat={isChatOn() && <TripChat hasPlans={items.length > 0} />}
       />
     </LiveTrip>

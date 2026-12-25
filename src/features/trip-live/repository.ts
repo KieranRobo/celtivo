@@ -34,6 +34,10 @@ export async function getTripStatus(slug: string): Promise<TripStatus | null> {
         (select jsonb_agg(jsonb_build_array(d.item_id, d.other_id, d.xmin::text)
                           order by d.item_id, d.other_id)
            from trip_item_dismissals d where d.trip_id = t.id),
+        (select jsonb_agg(jsonb_build_array(w.item_id, w.xmin::text) order by w.item_id)
+           from trip_item_who w where w.trip_id = t.id),
+        (select jsonb_agg(jsonb_build_array(n.name_key, n.xmin::text) order by n.name_key)
+           from trip_booking_names n where n.trip_id = t.id),
         (select jsonb_agg(jsonb_build_array(p.id, p.xmin::text) order by p.id)
            from trip_item_people p join trip_items i on i.id = p.item_id
            where i.trip_id = t.id and i.deleted_at is null),

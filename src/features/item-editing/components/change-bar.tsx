@@ -4,27 +4,31 @@ import { XIcon } from "@phosphor-icons/react";
 import type { Ref } from "react";
 
 import { useFloorRef } from "@/features/trip-live/floor";
+import type { WhoUndo } from "@/features/whos-on/schema";
 
 export type Deleted = { id: string; title: string };
+/** A delete, or with `who`, a change to who it's for: what that now says and how to put it back. */
+export type Undoable = Deleted & { who?: { says: string; undo: WhoUndo } };
 
 /**
- * What just happened, with Undo after a delete. It stays until it's dismissed: a timer would beat
+ * What just happened, with Undo after a delete or a change to who a plan is for. It stays until it's dismissed: a timer would beat
  * anyone who reads slowly or is on a poor connection.
  */
 export function ChangeBar({
   ref,
   note,
-  deleted,
+  last,
   onUndo,
   onDismiss,
 }: {
   ref: Ref<HTMLDivElement>;
   note: string | null;
-  deleted?: Deleted;
-  onUndo: (deleted: Deleted) => void;
+  /** The latest thing that can be undone. */
+  last?: Undoable;
+  onUndo: (last: Undoable) => void;
   onDismiss: () => void;
 }) {
-  const isShown = note !== null || deleted !== undefined;
+  const isShown = note !== null || last !== undefined;
   const floor = useFloorRef("change-bar");
   return (
     <div
@@ -44,13 +48,13 @@ export function ChangeBar({
         {/* Always there, or screen readers would miss the words arriving. */}
         <div role="status" className="min-w-0 break-words">
           {note && <p className="m-0 py-1.5">{note}</p>}
-          {deleted && <p className="m-0 py-1.5">Deleted {deleted.title}.</p>}
+          {last && <p className="m-0 py-1.5">{last.who?.says ?? `Deleted ${last.title}.`}</p>}
         </div>
-        {deleted && (
+        {last && (
           <button
             type="button"
-            aria-label={`Undo deleting ${deleted.title}`}
-            onClick={() => onUndo(deleted)}
+            aria-label={last.who ? `Undo who's on ${last.title}` : `Undo deleting ${last.title}`}
+            onClick={() => onUndo(last)}
             className="min-h-11 shrink-0 cursor-pointer rounded-full border-0 bg-transparent px-4 font-extrabold text-ink underline underline-offset-3 focus-visible:outline-ink"
           >
             Undo

@@ -6,6 +6,7 @@ import type { BoardDay, BoardEntry } from "../board";
 import { dayHeading, daysHeading } from "../words";
 import { EntryBody, Gap, type View } from "./entry-parts";
 import { KindDisc } from "./kind-disc";
+import { OthersRow } from "./others-row";
 
 /** The days still to come, in order. Days with nothing booked take a line between them. */
 export function Days({
@@ -31,7 +32,11 @@ export function Days({
             className="m-0 rounded-2xl border-2 border-dashed border-ink-line px-4 py-2.5 text-[15px] leading-[1.4]"
           >
             <span className="font-bold">{daysHeading(day, view.today)}</span>{" "}
-            {day.during.length > 0 ? day.during.join(", ") : "Nothing booked"}
+            {day.during.length > 0
+              ? day.during.join(", ")
+              : view.isJustYours
+                ? "Nothing of yours"
+                : "Nothing booked"}
           </p>
         ),
       )}
@@ -68,30 +73,39 @@ export function EntryList({
 }: {
   entries: BoardEntry[];
   view: View;
-  /** What's shown right before the first one. */
+  /** The last plan shown before the first one, leaving out other people's. */
   above?: BoardEntry | null;
 }) {
+  const yours = entries.filter((entry) => !entry.isOthers);
+  const lastOf = (index: number) =>
+    entries.slice(0, index).findLast((entry) => !entry.isOthers) ?? above;
   return (
     <ol className="m-0 mt-2 list-none p-0">
-      {entries.map((entry, index) => (
-        <li key={entry.key} data-live={itemKey(entry.item.id)}>
-          <Gap entry={entry} above={index > 0 ? entries[index - 1] : above} />
-          <div className="flex gap-3">
-            <div className="flex flex-col items-center pt-1.5">
-              <KindDisc category={entry.item.category} />
-              {index < entries.length - 1 && (
-                <span aria-hidden className="mt-1.5 w-0.5 flex-1 rounded-full bg-ink-line/50" />
-              )}
+      {entries.map((entry, index) =>
+        entry.isOthers ? (
+          <li key={entry.key} data-live={itemKey(entry.item.id)} className="py-1.5 pl-[52px]">
+            <OthersRow entry={entry} view={view} />
+          </li>
+        ) : (
+          <li key={entry.key} data-live={itemKey(entry.item.id)}>
+            <Gap entry={entry} above={lastOf(index)} />
+            <div className="flex gap-3">
+              <div className="flex flex-col items-center pt-1.5">
+                <KindDisc category={entry.item.category} />
+                {entry !== yours.at(-1) && (
+                  <span aria-hidden className="mt-1.5 w-0.5 flex-1 rounded-full bg-ink-line/50" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1 pt-1.5 pb-3">
+                <h3 className="m-0 text-[19px] leading-[1.2] font-extrabold tracking-[-0.01em] [overflow-wrap:anywhere]">
+                  {entry.title}
+                </h3>
+                <EntryBody entry={entry} view={view} size="sm" />
+              </div>
             </div>
-            <div className="min-w-0 flex-1 pt-1.5 pb-3">
-              <h3 className="m-0 text-[19px] leading-[1.2] font-extrabold tracking-[-0.01em] [overflow-wrap:anywhere]">
-                {entry.title}
-              </h3>
-              <EntryBody entry={entry} view={view} size="sm" />
-            </div>
-          </div>
-        </li>
-      ))}
+          </li>
+        ),
+      )}
     </ol>
   );
 }

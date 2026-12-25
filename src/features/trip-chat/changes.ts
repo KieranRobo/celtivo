@@ -7,6 +7,7 @@ import { reviewItemSchema, type ReviewItem } from "@/features/extraction/items/s
 import type { EditView, ItemEdit } from "@/features/item-editing/schema";
 import { changedFields } from "@/features/trip-items/changed-fields";
 import { maybeSamePerson } from "@/features/trip-items/people";
+import { sameWho } from "@/features/trip-items/who";
 import { checkReviewItems } from "@/features/uploads/review";
 
 import {
@@ -18,6 +19,7 @@ import {
   type FieldName,
 } from "./answer";
 import { MAX_CHANGES } from "./schema";
+import { whoSaid, type Going } from "./who";
 
 // Turns the named fields in Claude's answer into the items and edits that uploads and the Edit form make, and
 // puts them through the same checks. What can't be used is a problem, in words Claude can act on.
@@ -42,6 +44,8 @@ export type ResolveContext = {
   timeZone: string | null;
   /** Who wrote the message, and what it says. */
   writer?: { name: string; message: string } | null;
+  /** Who's going, for telling who an edit puts on a plan. */
+  going?: Going;
   /** An item as its edit form opens, or null once it's gone. */
   viewOf: (id: string) => Promise<EditView | null>;
 };
@@ -78,7 +82,7 @@ export async function resolveAnswer(answer: Answer, context: ResolveContext): Pr
     if (!id || !view) report(["there's no such item on the trip"]);
     else if (change.action === "remove") result.removals.push(id);
     else {
-      const { edit, problems } = editOf(view, change.fields);
+      const { edit, problems } = editOf(view, change.fields, context);
       if (problems.length > 0 || !edit) report(problems);
       else if (isSame(view, edit)) result.unchanged.push(id);
       else result.edits.push({ id, view, edit });
@@ -144,7 +148,11 @@ function newItem(fields: Field[], { timeZone, writer }: ResolveContext): Built {
 const saysWe = (message: string) =>
   /\b(we|us|our)\b/i.test(message) && !/\b(I|me|my|mine)\b/i.test(message);
 
-function editOf(view: EditView, fields: Field[]): { edit: ItemEdit | null; problems: string[] } {
+function editOf(
+  view: EditView,
+  fields: Field[],
+  { going, writer }: ResolveContext,
+): { edit: ItemEdit | null; problems: string[] } {
   const category = fields.some(({ name }) => name === "category") ? categoryIn(fields) : null;
   if (category && (category === "flight") !== (view.item.category === "flight")) {
     return {
@@ -162,11 +170,19 @@ function editOf(view: EditView, fields: Field[]): { edit: ItemEdit | null; probl
     // Every private value Claude never saw stays.
     privateDetails: view.kept.privateDetails.map(({ index }) => ({ index, value: null })),
   };
-  return { edit: { version: view.version, item, kept }, problems };
+  const edit: ItemEdit = { version: view.version, item, kept };
+  const on = isSet("people") && going ? whoSaid(item.people, writer?.message ?? "", going) : null;
+  if (on) {
+    // That's who the plan is for. The names on its booking stay as they were printed.
+    item.people = view.item.people;
+    if (!sameWho(on, view.who.on)) edit.who = { on, version: view.who.version };
+  }
+  return { edit, problems };
 }
 
-function isSame(view: EditView, { item, kept }: ItemEdit): boolean {
+function isSame(view: EditView, { item, kept, who }: ItemEdit): boolean {
   return (
+    !who &&
     changedFields(view.item, item).length === 0 &&
     view.kept.reference === kept.reference &&
     view.kept.price === kept.price

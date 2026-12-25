@@ -13,6 +13,8 @@ import {
   matchesOnTrip,
   type AddedItem,
 } from "@/features/trip-items/repository";
+import type { WhoAnswer } from "@/features/whos-on/schema";
+import { checkChoice, readWhoFacts, saveChoice } from "@/features/whos-on/store";
 import { log } from "@/lib/log";
 
 import { checkReviewItems, toReviewItem } from "./review";
@@ -141,6 +143,8 @@ export type ConfirmedEntry = {
   item: ReviewItem;
   /** Items on the trip that the uploader was shown, and said are different. */
   notSameAs: string[];
+  /** Who it's for, if they said. */
+  who?: WhoAnswer;
 };
 
 /**
@@ -179,6 +183,13 @@ export async function confirmUpload(
     if (isUnseen) return { outcome: "duplicates", matches };
 
     const added = await addUploadItems(tx, { tripId, uploadId: id }, items);
+    const { travellers } = await readWhoFacts(tx, tripId);
+    for (const [index, { id }] of added.entries()) {
+      const { who } = entries[index];
+      // If someone has left since, it's added all the same and the trip asks who it's for.
+      const on = who ? checkChoice(who, travellers) : null;
+      if (on) await saveChoice(tx, tripId, id, on);
+    }
     // They've said these aren't the same, so the board shouldn't ask everyone again.
     await dismissMatches(
       tx,

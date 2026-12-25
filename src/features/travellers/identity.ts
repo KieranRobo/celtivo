@@ -2,8 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 
+import { cookieFor } from "./cookie";
+
 // Which traveller this browser belongs to, remembered for each trip. It's a label, not a login:
-// see schema.ts.
+// see schema.ts. A cookie holds a copy, so that the server can draw the board as theirs straight away.
 
 const keyFor = (slug: string) => `celtivo-traveller:${slug}`;
 
@@ -19,6 +21,18 @@ function savedTravellerId(slug: string): string | null {
   }
 }
 
+/** A year, and only sent with this trip's own page. */
+export function copyToCookie(slug: string, id: string) {
+  const isSecure = window.location.protocol === "https:";
+  document.cookie = [
+    `${cookieFor(slug)}=${encodeURIComponent(id)}`,
+    `path=/trip/${encodeURIComponent(slug)}`,
+    "max-age=31536000",
+    "samesite=lax",
+    ...(isSecure ? ["secure"] : []),
+  ].join("; ");
+}
+
 export function saveTravellerId(slug: string, id: string) {
   try {
     localStorage.setItem(keyFor(slug), id);
@@ -27,6 +41,7 @@ export function saveTravellerId(slug: string, id: string) {
     // Private mode or full storage.
     inMemory.set(slug, id);
   }
+  copyToCookie(slug, id);
   listeners.forEach((listener) => listener());
 }
 
@@ -40,11 +55,17 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** The saved id, or null when nobody was picked. Undefined on the server, which can't know. */
-export function useSavedTravellerId(slug: string): string | null | undefined {
+/**
+ * The saved id, or null when nobody was picked. On the server it's the cookie's, or undefined without one,
+ * when it can't know.
+ */
+export function useSavedTravellerId(
+  slug: string,
+  rememberedId?: string,
+): string | null | undefined {
   return useSyncExternalStore(
     subscribe,
     () => savedTravellerId(slug),
-    () => undefined,
+    () => rememberedId,
   );
 }

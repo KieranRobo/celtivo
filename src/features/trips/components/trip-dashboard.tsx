@@ -6,7 +6,7 @@ import type { AiSpend } from "@/features/ai-usage/schema";
 import { InboundEmailList } from "@/features/inbound/components/inbound-email-list";
 import type { InboundEmail } from "@/features/inbound/schema";
 import { ItemEditor } from "@/features/item-editing/components/item-editor";
-import { TripBoard } from "@/features/trip-board/components/trip-board";
+import { YourBoard } from "@/features/trip-board/components/your-board";
 import { TripDay } from "@/features/trip-board/components/trip-day";
 import { airportNames } from "@/features/trip-items/airports";
 import type { SharedTripItem } from "@/features/trip-items/schema";
@@ -37,6 +37,7 @@ export function TripDashboard({
   now,
   emails,
   aiSpend,
+  youId,
   addSomething,
   chat,
 }: {
@@ -47,6 +48,8 @@ export function TripDashboard({
   now: number;
   emails: InboundEmail[];
   aiSpend: AiSpend;
+  /** Who this browser said it was, from its cookie, so that the board starts out as theirs. */
+  youId?: string;
   /** The upload button. A slot, because it needs the browser and the API. */
   addSomething?: ReactNode;
   /** The chat's button and window. A slot for the same reason, and because it can be switched off. */
@@ -60,7 +63,7 @@ export function TripDashboard({
 
   return (
     <div>
-      <TravellerProvider slug={trip.slug} travellers={travellers}>
+      <TravellerProvider slug={trip.slug} travellers={travellers} rememberedId={youId}>
         <header className="flex flex-wrap items-center gap-2 px-2 pt-3.5 pb-3 sm:px-3 sm:pt-5">
           <div className="mr-auto min-w-0 flex-[1_1_100px]">
             <h1
@@ -88,12 +91,7 @@ export function TripDashboard({
           {isEmpty ? (
             <FirstSteps name={trip.name} url={trip.url} />
           ) : (
-            <TripBoard
-              items={items}
-              now={now}
-              travellers={travellers.map(({ name }) => name)}
-              airports={airportNames(items)}
-            />
+            <YourBoard items={items} now={now} airports={airportNames(items)} />
           )}
         </ItemEditor>
 

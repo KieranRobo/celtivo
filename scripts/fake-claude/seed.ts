@@ -69,6 +69,22 @@ activity: Skis and boots | kind=ski hire | start=+6 09:00 | end=+11 10:00 | zone
 activity: New Year's Eve party | kind=party | start=+6 21:30 | zone=Europe/Andorra | where=Sala Inventada, Pas de la Casa | Dress=Something warm
 transport: Coach to Barcelona Airport | kind=airport coach | with=Fake Coaches | start=+11 13:30 | end=+11 17:45 | zone=Europe/Andorra | where=Plaça Inventada, Pas de la Casa | ref=SKIBUS-89`,
   },
+  {
+    // Two fly together and one flies later, on a booking that names Jonas as Jonathan. The hire names only
+    // whoever booked it, and the way home names nobody.
+    slug: "fake-apart",
+    name: "Flying apart",
+    destination: "Andorra",
+    number: 5,
+    items: `
+flight: FK800 | with=Fake Air | from=LGW | to=BCN | start=+5 10:00 | end=+5 13:10 | zone=Europe/London | endzone=${ZONE} | ref=APFLY1 | people=EXAMPLE/MAYA MS, EXAMPLE/PRIYA MS
+flight: FK810 | with=Fake Air | from=LGW | to=BCN | start=+5 10:55 | end=+5 14:05 | zone=Europe/London | endzone=${ZONE} | ref=APFLY2 | people=EXAMPLE/JONATHAN MR
+transport: Coach to Pas de la Casa | kind=airport coach | with=Fake Coaches | start=+5 14:45 | end=+5 19:15 | zone=Europe/Andorra | where=Barcelona Airport, T1 | to=Pas de la Casa, Plaça Inventada | ref=APBUS1 | people=Maya Example, Priya Example, Jonathan Example
+stay: Casa Falsa | kind=apartment | start=+5 15:00 | end=+11 10:00 | zone=Europe/Andorra | where=Carrer Inventat 9, Pas de la Casa | ref=APSTAY1
+activity: Skis | kind=ski hire | start=+6 08:00 | end=+10 17:00 | zone=Europe/Andorra | where=Esports Inventats, Pas de la Casa | ref=APHIRE1 | people=Maya Example
+transport: Coach to Barcelona Airport | kind=airport coach | with=Fake Coaches | start=+11 13:00 | end=+11 17:30 | zone=Europe/Andorra | where=Plaça Inventada, Pas de la Casa | ref=APBUS2 | people=Maya Example, Priya Example, Jonathan Example
+flight: FK801 | with=Fake Air | from=BCN | to=LGW | start=+11 19:45 | end=+11 21:10 | zone=${ZONE} | endzone=Europe/London | ref=APFLY3`,
+  },
 ];
 
 const PEOPLE = ["Maya", "Jonas", "Priya"];

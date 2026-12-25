@@ -96,6 +96,10 @@ saw can't be lost.
 One thing is put right by code: Haiku sometimes wrote "we're skiing" down for the writer alone. If the message says
 "we" and never "I" or "me", and the writer is the only name, the names are dropped.
 
+Who a new plan is for is worked out by code too, and so is an edit that changes its people: see
+[who's on what](./trip-page.md#from-the-chat). Claude is given who each plan is for as its `people` once that's known, and the
+names on the booking until then. That hasn't been tried on real Claude.
+
 ## The Andorra example
 
 "We will be ski/snowboarding from 31st Dec - 4th Jan", run through the code on `main` with the trip's real items

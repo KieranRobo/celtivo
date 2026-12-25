@@ -4,6 +4,7 @@ import { db, type Transaction } from "@/db";
 import { trips } from "@/db/schema";
 import { lockTrip } from "@/features/ai-usage/repository";
 import { isOnTrip } from "@/features/travellers/repository";
+import { changedFields } from "@/features/trip-items/changed-fields";
 import { editedFields, logItems } from "@/features/trip-items/log";
 import {
   dismissDuplicate,
@@ -14,8 +15,10 @@ import {
   updateItem,
   type EditableItem,
 } from "@/features/trip-items/repository";
+import { sameWho, whoOf } from "@/features/trip-items/who";
 import { isUuid } from "@/features/uploads/input";
 import { toReviewItem } from "@/features/uploads/review";
+import { checkChoice, readWhoFacts, saveChoice } from "@/features/whos-on/store";
 import { log, tagLog } from "@/lib/log";
 
 import { acceptAsIs, applyEdit, droppedSecrets, toEditView } from "./edit";
@@ -41,7 +44,20 @@ export async function getEditView({ slug, id }: ItemRef): Promise<EditView | nul
   const trip = isUuid(id) && (await findTrip(db, slug));
   const found = trip && (await findItem(db, trip.id, id));
   if (!found || found.isDeleted) return null;
-  return toEditView(found.item, found.version, await listTripSecrets(trip.id));
+  return editViewOf(db, trip.id, id, found);
+}
+
+async function editViewOf(
+  tx: Transaction | typeof db,
+  tripId: string,
+  id: string,
+  { item, version }: EditableItem,
+): Promise<EditView> {
+  const { choices, travellers, known } = await readWhoFacts(tx, tripId);
+  return {
+    ...toEditView(item, version, await listTripSecrets(tripId, tx)),
+    who: whoOf(item, choices.get(id), travellers, known),
+  };
 }
 
 /** Runs a change with the trip locked, for someone on its list of travellers. */
@@ -77,9 +93,13 @@ export async function saveEdit(
     if (found.isDeleted) return { outcome: "deleted" };
     const { item: before, version } = found;
     const secrets = await listTripSecrets(tripId, tx);
-    if (edit.version !== version) {
-      return { outcome: "changed", latest: toEditView(before, version, secrets) };
-    }
+    const latest = await editViewOf(tx, tripId, ref.id, found);
+    const isWhoLate =
+      edit.who && edit.who.version !== latest.who.version && !sameWho(edit.who.on, latest.who.on);
+    if (edit.version !== version || isWhoLate) return { outcome: "changed", latest };
+    const { travellers } = await readWhoFacts(tx, tripId);
+    const who = edit.who && checkChoice(edit.who.on, travellers);
+    if (who === null) return { outcome: "not-going" };
     // A flight has legs and nothing else does, so one can't become the other.
     if ((edit.item.category === "flight") !== (before.category === "flight")) {
       return { outcome: "invalid" };
@@ -87,6 +107,14 @@ export async function saveEdit(
 
     const { item: after, problems, isTextHidden } = applyEdit(before, edit, secrets);
     if (problems.length > 0) return { outcome: "check-fields", problems };
+
+    if (who) await saveChoice(tx, tripId, ref.id, who);
+    // Saying who it's for isn't an edit of the booking, which would stop it being read again.
+    const isOnlyWho =
+      who !== undefined &&
+      before.issues.length === 0 &&
+      changedFields(toReviewItem(before), toReviewItem(after)).length === 0;
+    if (isOnlyWho) return { outcome: "saved", isTextHidden };
 
     await updateItem(tx, ref.id, before, after);
     const dropped = droppedSecrets(before, after);

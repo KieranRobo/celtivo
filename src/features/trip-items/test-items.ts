@@ -1,6 +1,19 @@
 import type { FlightLeg, SharedTripItem } from "./schema";
+import type { ItemWho, Person, WhoIsOn } from "./who";
 
 // Made-up items for tests.
+
+/** People whose names are their ids. */
+export const going = (...names: string[]): Person[] => names.map((name) => ({ id: name, name }));
+
+/** Who a plan is for, by those ids. Nobody means it hasn't been said. */
+export const who = (on: WhoIsOn, changes: Partial<ItemWho> = {}): ItemWho => ({
+  on,
+  isChosen: false,
+  names: [],
+  version: 0,
+  ...changes,
+});
 
 export const item = (id: string, changes: Partial<SharedTripItem> = {}): SharedTripItem => ({
   id,
@@ -17,6 +30,7 @@ export const item = (id: string, changes: Partial<SharedTripItem> = {}): SharedT
   endTimeZone: null,
   startsAt: null,
   people: [],
+  who: who([]),
   addedBy: null,
   details: [],
   legs: [],
@@ -54,12 +68,14 @@ export function leg(departs: string, arrives: string, flightNumber = "U28601"): 
   return { airline: null, flightNumber, departure: end(departs), arrival: end(arrives) };
 }
 
+/** For those people, by id. */
 export const flight = (id: string, people: string[], legs: FlightLeg[]) =>
   item(id, {
     category: "flight",
     kind: "flight",
     title: "Flight",
     people,
+    who: who(people),
     legs,
     startsLocal: legs[0]?.departure.localTime ?? null,
     endsLocal: legs.at(-1)?.arrival.localTime ?? null,

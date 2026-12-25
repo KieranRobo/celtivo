@@ -18,6 +18,7 @@ const STATUS: Record<Outcome["outcome"], number> = {
   "no-traveller": 403,
   "not-found": 404,
   changed: 409,
+  "not-going": 409,
   "check-fields": 422,
 };
 

@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { reviewItemSchema, type ReviewItem } from "@/features/extraction/items/schema";
+import type { ItemWho } from "@/features/trip-items/who";
+import { whoIsOnSchema } from "@/features/whos-on/schema";
 
 // Editing an item that's on the trip. Anyone in the group may, and a picked name proves nothing, so
 // its reference, private details and price never go to the browser. The editor sees that there is one, and
@@ -20,6 +22,8 @@ const editFields = {
     price: z.boolean(),
     privateDetails: z.array(keptDetail).max(200),
   }),
+  /** Who it's for, only if that was changed, and the version of that it was changed from. */
+  who: z.object({ on: whoIsOnSchema, version: z.int() }).optional(),
 };
 
 /** `travellerId` is who they say they are: a label for the log, as with uploads. */
@@ -51,6 +55,7 @@ export type EditView = {
   kept: Kept;
   /** What our checks found wrong with it. */
   issues: string[];
+  who: ItemWho;
 };
 
 export type EditRefusal =
@@ -69,6 +74,8 @@ export type SaveOutcome =
   | { outcome: "changed"; latest: EditView }
   | { outcome: "deleted" }
   | { outcome: "check-fields"; problems: string[] }
+  /** Someone it was to be for isn't going any more. */
+  | { outcome: "not-going" }
   | EditRefusal;
 
 export type AcceptOutcome =

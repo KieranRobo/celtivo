@@ -24,19 +24,22 @@ export const KINDS: Record<TripItemCategory, { icon: typeof BedIcon; colour: str
 export function KindDisc({
   category,
   isOnColour = false,
+  isSmall = false,
 }: {
   category: TripItemCategory;
   isOnColour?: boolean;
+  isSmall?: boolean;
 }) {
   const { icon: KindIcon, colour } = KINDS[category];
   return (
     <span
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center rounded-full",
+        "flex shrink-0 items-center justify-center rounded-full",
+        isSmall ? "size-8" : "size-10",
         isOnColour ? "bg-current/15" : colour,
       )}
     >
-      <KindIcon size={21} weight="bold" aria-hidden />
+      <KindIcon size={isSmall ? 17 : 21} weight="bold" aria-hidden />
     </span>
   );
 }

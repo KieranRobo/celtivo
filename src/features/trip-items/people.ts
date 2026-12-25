@@ -21,13 +21,6 @@ export function maybeSamePerson(a: string, b: string): boolean {
   return one.length === 1 || two.length === 1 || one.at(-1) === two.at(-1);
 }
 
-/**
- * Whether two lists might have someone in common. A booking that names nobody could be anyone's, so it
- * might.
- */
-export const mayShareSomeone = (a: string[], b: string[]): boolean =>
-  a.length === 0 || b.length === 0 || a.some((one) => b.some((two) => maybeSamePerson(one, two)));
-
 /** Each person once, though "Sam" and "Sam Smith" may both be there. */
 export function distinctPeople(names: string[]): string[] {
   const people: string[] = [];
@@ -53,35 +46,12 @@ export function travellerNamed(nameAsWritten: string, travellers: string[]): str
 }
 
 /**
- * Whether a booking is for the whole group: it names as many different people as are going, and at
- * least one of them is known to be going. Nicknames then don't matter, as James can only be Jimmy. It would
- * be wrong only if someone who isn't on the list took the place of someone who is.
+ * What a name is remembered by for a trip: the first and last name, so that "SMITH/JAMES ALAN MR" and
+ * "James Smith" are one.
  */
-export function isEveryone(names: string[], travellers: string[]): boolean {
-  const people = distinctPeople(names);
-  return (
-    travellers.length > 0 &&
-    people.length === travellers.length &&
-    people.some((name) => travellerNamed(name, travellers) !== null)
-  );
-}
-
-/**
- * Who a plan is for, by the names the group uses where they can be told: "Sam, Jack Byrne". Null
- * when it's for everyone, or when the booking names nobody.
- */
-export function whoFor(names: string[], travellers: string[] = []): string | null {
-  if (names.length === 0 || isEveryone(names, travellers)) return null;
-  const known = names.map((name) => travellerNamed(name, travellers));
-  return names
-    .map((name, index) => {
-      const traveller = known[index];
-      // Two Sams on a booking and one on the list: either could be the one we know.
-      const isOnly =
-        traveller !== null && known.indexOf(traveller) === known.lastIndexOf(traveller);
-      return isOnly ? traveller : displayName(name);
-    })
-    .join(", ");
+export function bookingNameKey(nameAsWritten: string): string {
+  const parts = nameParts(nameAsWritten);
+  return [...new Set([parts.at(0), parts.at(-1)])].join(" ");
 }
 
 function sameWord(a: string, b: string): boolean {

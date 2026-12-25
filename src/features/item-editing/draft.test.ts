@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 
+import { who } from "@/features/trip-items/test-items";
+
 import { isChanged, rebase, type Draft } from "./draft";
 
 const opened: Draft = {
@@ -27,6 +29,7 @@ const opened: Draft = {
     price: false,
     privateDetails: [{ index: 0, kind: "PIN", value: null }],
   },
+  who: who([]),
 };
 const change = (draft: Draft, item: object, kept: Partial<Draft["kept"]> = {}): Draft => ({
   ...draft,
@@ -75,4 +78,20 @@ it("has nothing left to save when the newer version says the same", () => {
   const mine = change(opened, { title: "Late dinner" });
   const latest = { ...mine, version: 2 };
   expect(isChanged(latest, rebase(opened, mine, latest).draft)).toBe(false);
+});
+
+it("keeps who someone chose, and says when someone else chose too", () => {
+  const mine = { ...opened, who: who(["sam"]) };
+  expect(isChanged(opened, mine)).toBe(true);
+  const renamed = { ...change(opened, { title: "Dinner" }), version: 2 };
+  expect(rebase(opened, mine, renamed)).toMatchObject({
+    draft: { version: 2, item: { title: "Dinner" }, who: { on: ["sam"] } },
+    both: [],
+  });
+  const latest = { ...opened, who: who("everyone", { version: 1 }) };
+  expect(rebase(opened, mine, latest)).toMatchObject({
+    draft: { who: { on: ["sam"], version: 1 } },
+    both: ["who it's for"],
+  });
+  expect(rebase(opened, opened, latest).draft.who.on).toBe("everyone");
 });

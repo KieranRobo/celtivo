@@ -1,12 +1,19 @@
 import { AirplaneLandingIcon, AirplaneTakeoffIcon } from "@phosphor-icons/react/ssr";
 
 import { ItemDetails } from "@/features/trip-items/components/item-details";
-import { splitDirections, travelSeparately, type Journey } from "@/features/trip-items/flights";
+import {
+  isSameFlight,
+  splitDirections,
+  travelSeparately,
+  type Journey,
+} from "@/features/trip-items/flights";
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
-import { whoFor } from "@/features/trip-items/people";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import type { WhoIsOn } from "@/features/trip-items/who";
+import { listed, whoLabel } from "@/features/trip-items/who-words";
 import { itemKey } from "@/features/trip-live/keep-place";
 
+import type { Group as TripGroup } from "../board";
 import { CheckThis } from "./entry-parts";
 
 /**
@@ -16,21 +23,21 @@ import { CheckThis } from "./entry-parts";
 export function Arrivals({
   items,
   overIds,
-  travellers = [],
+  travellers,
+  youId,
 }: {
   /** The whole trip: the rest of it shows which way each flight is going. */
   items: SharedTripItem[];
   /** Items with nothing left to come. */
   overIds: Set<string>;
-  /** The names of everyone going. */
-  travellers?: string[];
-}) {
+} & Pick<TripGroup, "travellers" | "youId">) {
   const flights = items.filter((item) => item.category === "flight");
   if (flights.every(({ id }) => overIds.has(id))) return null;
-  const directions = splitDirections(flights, items);
+  const directions = splitDirections(flights, items, travellers);
   if (!travelSeparately(directions)) return null;
 
   const { arriving, leaving } = directions;
+  const group = { travellers, youId };
   const unread = flights.filter((flight) => flight.legs.length === 0);
   return (
     <section
@@ -41,17 +48,20 @@ export function Arrivals({
         Arrivals
       </h2>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:auto-cols-fr lg:grid-flow-col lg:gap-12">
-        {arriving.length > 0 && (
-          <Group title="Landing" journeys={arriving} travellers={travellers} />
-        )}
+        {arriving.length > 0 && <Group title="Landing" journeys={arriving} group={group} />}
         {leaving.length > 0 && (
-          <Group title="Heading home" journeys={leaving} travellers={travellers} isLeaving />
+          <Group title="Heading home" journeys={leaving} group={group} isLeaving />
         )}
         {unread.length > 0 && (
           <ul className={LIST}>
             {unread.map((flight) => (
               <li key={flight.id} data-live={itemKey(flight.id)} className={ROW}>
-                <Heading item={flight} when="Time not given" travellers={travellers} />
+                <Heading
+                  bookings={[flight]}
+                  on={flight.who.on}
+                  when="Time not given"
+                  group={group}
+                />
                 <ItemDetails item={flight} />
               </li>
             ))}
@@ -69,12 +79,12 @@ const ROW =
 function Group({
   title,
   journeys,
-  travellers,
+  group,
   isLeaving = false,
 }: {
   title: string;
   journeys: Journey[];
-  travellers: string[];
+  group: TripGroup;
   isLeaving?: boolean;
 }) {
   const DirectionIcon = isLeaving ? AirplaneTakeoffIcon : AirplaneLandingIcon;
@@ -85,7 +95,7 @@ function Group({
         {title}
       </h3>
       <ul className={LIST}>
-        {journeys.map(({ item, legs }) => {
+        {journeys.map(({ item, legs, bookings, on }) => {
           const start = legs[0].departure;
           const end = legs.at(-1)!.arrival;
           const via = legs.slice(0, -1).map((leg) => leg.arrival.airport);
@@ -97,9 +107,10 @@ function Group({
               className={ROW}
             >
               <Heading
-                item={item}
+                bookings={bookings}
+                on={on}
                 when={whenOf(isLeaving ? start.localTime : end.localTime)}
-                travellers={travellers}
+                group={group}
               />
               <p className="m-0 tabular-nums">
                 {joined([
@@ -116,7 +127,11 @@ function Group({
                   : start.localTime && `Leaves ${otherEnd(start.localTime, end.localTime)}`}
               </p>
               {/* Once per booking, not once per direction. */}
-              {legs[0] === item.legs[0] && <ItemDetails item={item} />}
+              {bookings
+                .filter((one) => isFirstLeg(one, legs[0]))
+                .map((one) => (
+                  <ItemDetails key={one.id} item={one} />
+                ))}
             </li>
           );
         })}
@@ -125,22 +140,32 @@ function Group({
   );
 }
 
+const isFirstLeg = ({ legs: [first] }: SharedTripItem, leg: Journey["legs"][number]) =>
+  first !== undefined && isSameFlight(first, leg);
+
 function Heading({
-  item,
+  bookings,
+  on,
   when,
-  travellers,
+  group: { travellers, youId },
 }: {
-  item: SharedTripItem;
+  bookings: SharedTripItem[];
+  on: WhoIsOn;
   when: string;
-  travellers: string[];
+  group: TripGroup;
 }) {
-  const who = item.people.length > 0 ? (whoFor(item.people, travellers) ?? "Everyone") : item.title;
+  // Until someone says, the names on the booking are the best there is.
+  const names = bookings.flatMap(({ who }) => who.names.map(({ name }) => name));
+  const who =
+    whoLabel(on, travellers, youId) ?? (names.length > 0 ? listed(names) : bookings[0].title);
   return (
     <>
       <p className="m-0 text-[17px] font-bold">
         <span className="tabular-nums">{when}</span> {who}
       </p>
-      <CheckThis item={item} />
+      {bookings.map((item) => (
+        <CheckThis key={item.id} item={item} />
+      ))}
     </>
   );
 }

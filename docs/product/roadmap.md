@@ -91,7 +91,7 @@ in practice? Are PDFs needed in v1?
   ([design](./email-ingestion.md#whose-email-it-is)).
 - A picked name is a label, not a login. It must never unlock anything private: unconfirmed uploads still
   belong to the browser that made them.
-- "Added by" isn't "who it's for". Matching the names on bookings to travellers is still phase 3b.
+- "Added by" isn't "who it's for", which is [phase 3d](#phase-3--the-trip-board-).
 
 **1b — Accounts** ⬜
 
@@ -224,8 +224,7 @@ pending booking within a minute on production, and duplicates and unknown sender
   editing or deleting the item.
 - **Who arrives when**, and **who's missing** ("6 of 9 flights added") with a nudge (email; WhatsApp
   share link).
-- Map the people on items to members (fuzzy name match + confirm). The board already uses a traveller's name where only
-  one can match, but saves nothing.
+- ~~Map the people on items to members (fuzzy name match + confirm).~~ Done in 3d, with the names people pick.
 - "How to forward" help: copy address, add as contact, short instructions per mail app.
 - Privacy defaults: booking references hidden; raw emails never shown.
 - Documents attached to bookings (e-tickets) viewable by the travellers on them.
@@ -244,6 +243,20 @@ forward flights, everyone can see arrivals on their phone.
 - Not in it yet: travellers, the trip's own details, and screenshots.
 - Done when: "we'll be skiing from 31st Dec to 4th Jan" puts the right activity on a real trip from a phone, and an
   edit or removal never happens without a tap.
+
+**3d — Who's on what** 🟨 built, not yet used on a real trip (needs 3a, not accounts; design in
+[trip-page.md](./trip-page.md#whos-on-what))
+
+- ✅ Every plan is for everyone, for certain people, or not said. It's filled in from the names on a booking where they're
+  clear, and asked on the board and in "Is this right?" where they aren't.
+- ✅ Whose a booking name is ("James is Jimmy") is asked once and remembered for the trip.
+- ✅ Each person's board leads with their own plans and shows other people's small, with a "Just mine" switch.
+- ✅ The same flight booked separately is one card.
+- ✅ A plan added in the chat is for whoever they said.
+- ⬜ Asking the chat to change who's on a plan works through the names it gives, but hasn't been tried on real Claude. "The
+  skis are for all of us" doesn't work yet: its prompt leaves names out for "we".
+- ⬜ Not done: trying it on a real phone, and in Safari.
+- Done when: a group that travels separately each see their own flight first, without anyone explaining it.
 
 ---
 

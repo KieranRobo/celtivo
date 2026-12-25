@@ -1,3 +1,5 @@
+import type { ItemWho } from "./who";
+
 // The vocabulary of a trip item, shared by the database, the extractor and the dashboard. The
 // design is in docs/product/trip-page.md.
 
@@ -74,8 +76,9 @@ export type SharedTripItem = {
   /** Only when it ends in another zone, like a ferry to Morocco. */
   endTimeZone: string | null;
   startsAt: string | null;
-  /** Who it's for, as written on the booking. */
+  /** The names on the booking, as written. Often only whoever booked, so `who` says who it's for. */
   people: string[];
+  who: ItemWho;
   /** The traveller who uploaded or forwarded it, if known. They needn't be one of `people`. */
   addedBy: string | null;
   details: Detail[];

@@ -4,12 +4,15 @@ import { CheckIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { createContext, useContext } from "react";
 
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import type { WhoTarget } from "@/features/whos-on/components/who-button";
 
 export type Editing = {
   /** Opens an item's form. */
   edit: (id: string) => void;
   /** Says that what "Check this" is about is fine. `card` holds the button, and keeps the focus. */
   accept: (item: SharedTripItem, card: Element | null) => void;
+  /** Opens "Who's on this?" for everything on a card. */
+  changeWho: (target: WhoTarget) => void;
   /** Whether that was just done here, which the page won't show until it's refreshed. */
   isAccepted: (item: SharedTripItem) => boolean;
 };

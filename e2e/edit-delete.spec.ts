@@ -249,6 +249,9 @@ test("reading an email again keeps edits and doesn't bring back what was deleted
   const second = await openForm(page, "Cooking class");
   await second.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("heading", { name: "Cooking class" })).toHaveCount(0);
+  // It leaves the page before the server has answered.
+  const isDeleted = async () => (await query(items, [slug])).some((item) => item.deleted_at);
+  await expect.poll(isDeleted).toBe(true);
 
   const before = await query(items, [slug]);
   expect(before).toHaveLength(2);

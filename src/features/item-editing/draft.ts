@@ -1,15 +1,18 @@
 import type { ReviewItem } from "@/features/extraction/items/schema";
 import { changedFields } from "@/features/trip-items/changed-fields";
+import { sameWho, type ItemWho } from "@/features/trip-items/who";
 
 import type { Kept } from "./schema";
 
 /** The form as it stands. Held above the board, so nothing that happens to the page can lose it. */
-export type Draft = { version: number; item: ReviewItem; kept: Kept };
+export type Draft = { version: number; item: ReviewItem; kept: Kept; who: ItemWho };
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export const isChanged = (opened: Draft, draft: Draft) =>
-  changedFields(opened.item, draft.item).length > 0 || !isSame(opened.kept, draft.kept);
+  changedFields(opened.item, draft.item).length > 0 ||
+  !isSame(opened.kept, draft.kept) ||
+  !sameWho(opened.who.on, draft.who.on);
 
 /** What each field is called when talking to people. */
 export const NAMES: Record<string, string> = {
@@ -30,6 +33,7 @@ export const NAMES: Record<string, string> = {
   price: "price",
   summary: "summary",
   segments: "flights",
+  who: "who it's for",
 };
 
 /**
@@ -55,6 +59,8 @@ export function rebase(
     if (isTouched && opened.kept[field] !== latest.kept[field]) both.add(field);
     return isTouched;
   };
+  const isWhoMine = !sameWho(opened.who.on, mine.who.on);
+  if (isWhoMine && !sameWho(opened.who.on, latest.who.on)) both.add("who");
   // Stored private details are known only by their place, which may not hold the same one now.
   const isPrivateReset = !isSame(opened.kept.privateDetails, mine.kept.privateDetails);
   return {
@@ -66,6 +72,7 @@ export function rebase(
         price: !isMine("price") && latest.kept.price,
         privateDetails: latest.kept.privateDetails,
       },
+      who: isWhoMine ? { ...latest.who, on: mine.who.on } : latest.who,
     },
     both: [...both].map((field) => NAMES[field] ?? field),
     isPrivateReset,

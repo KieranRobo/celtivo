@@ -5,7 +5,12 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import type { ReviewItem } from "@/features/extraction/items/schema";
+import { useTravellers } from "@/features/travellers/components/traveller-provider";
 import type { TripItemMatch } from "@/features/trip-items/schema";
+import { sameWho, whoOf, type KnownNames } from "@/features/trip-items/who";
+import { namesHint } from "@/features/trip-items/who-words";
+import { WhoPicker } from "@/features/whos-on/components/who-picker";
+import type { WhoAnswer } from "@/features/whos-on/schema";
 
 import { confirmUpload, type UploadDraft } from "../api";
 import type { PendingUpload, ReviewEntry } from "../schema";
@@ -13,13 +18,19 @@ import { ItemFields } from "./item-fields";
 import { OriginalImages } from "./preview-images";
 
 /** `isAdding` is null until the uploader says whether a likely duplicate is the same thing. */
-export type ReviewDraft = (ReviewEntry & { isAdding: boolean | null; isEditing: boolean })[];
+export type ReviewDraft = (ReviewEntry & {
+  isAdding: boolean | null;
+  isEditing: boolean;
+  /** Who they said it's for. Null until they touch it, when the names on the booking decide. */
+  who: WhoAnswer;
+})[];
 
 export const toReviewDraft = (upload: PendingUpload): ReviewDraft =>
   upload.entries.map((entry) => ({
     ...entry,
     isAdding: entry.matches.length > 0 ? null : true,
     isEditing: entry.issues.length > 0,
+    who: null,
   }));
 
 /** "Is this right?": what was read, beside the original, for the uploader to check and confirm. */
@@ -28,6 +39,7 @@ export function ReviewForm({
   upload,
   original,
   draft,
+  known,
   onChange,
   onAdded,
   onDiscard,
@@ -37,6 +49,8 @@ export function ReviewForm({
   original?: UploadDraft;
   /** Held by the parent, so closing the dialog doesn't lose any edits. */
   draft: ReviewDraft;
+  /** Whose the names on this trip's bookings are. */
+  known: KnownNames;
   onChange: (draft: ReviewDraft) => void;
   onAdded: (count: number) => void;
   onDiscard: () => Promise<void>;
@@ -139,6 +153,7 @@ export function ReviewForm({
           <Entry
             key={index}
             entry={entry}
+            known={known}
             isFromImage={upload.kind === "images"}
             isOneOfSeveral={draft.length > 1}
             onChange={(changes) => set(index, changes)}
@@ -178,17 +193,26 @@ export function ReviewForm({
 }
 
 function Entry({
-  entry: { item, issues, matches, isAdding, isEditing },
+  entry: { item, issues, matches, isAdding, isEditing, who },
+  known,
   isFromImage,
   isOneOfSeveral,
   onChange,
 }: {
   entry: ReviewDraft[number];
+  known: KnownNames;
   isFromImage: boolean;
   isOneOfSeveral: boolean;
   onChange: (changes: Partial<ReviewDraft[number]>) => void;
 }) {
+  const { travellers } = useTravellers();
   const title = titleOf(item);
+  const read = whoOf(
+    { category: item.category, people: item.people.filter(Boolean) },
+    undefined,
+    travellers,
+    known,
+  );
   return (
     <section
       aria-label={title}
@@ -220,6 +244,14 @@ function Entry({
         <ItemFields item={item} onChange={(item) => onChange({ item })} />
       ) : (
         <Facts item={item} />
+      )}
+
+      {isAdding !== false && (
+        <WhoPicker
+          value={who ?? read.on}
+          hint={namesHint(read.names)}
+          onChange={(on) => onChange({ who: sameWho(on, read.on) ? null : on })}
+        />
       )}
 
       {isFromImage && (

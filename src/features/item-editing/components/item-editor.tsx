@@ -6,23 +6,28 @@ import { flushSync } from "react-dom";
 import { useTravellers } from "@/features/travellers/components/traveller-provider";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 import { useCheckTrip } from "@/features/trip-live/use-trip-status";
+import { undoWho } from "@/features/whos-on/api";
+import type { WhoTarget } from "@/features/whos-on/components/who-button";
+import { WhoSheet } from "@/features/whos-on/components/who-sheet";
+import type { WhoUndo } from "@/features/whos-on/schema";
 
 import { acceptItem, deleteItem, restoreItem } from "../api";
 import { sentence } from "../words";
-import { ChangeBar, type Deleted } from "./change-bar";
+import { ChangeBar, type Deleted, type Undoable } from "./change-bar";
 import { EditContext } from "./edit-button";
 import { EditDialog } from "./edit-dialog";
 
 /**
- * Lets anyone who has said who they are change or delete what's on the board, and undo a delete. The
- * open form lives here, above the board, because the board moves an item to another card as time passes.
+ * Lets anyone who has said who they are change or delete what's on the board and say who it's for, and undo
+ * the last two. The open form lives here, above the board, because the board moves an item to another card as time passes.
  */
 export function ItemEditor({ children }: { children: ReactNode }) {
   const { slug, you, withTraveller, update } = useTravellers();
   const checkTrip = useCheckTrip(slug);
   const [openId, setOpenId] = useState<string | null>(null);
-  /** What was deleted on this page and can be put back, latest last. */
-  const [deleted, setDeleted] = useState<Deleted[]>([]);
+  const [whoTarget, setWhoTarget] = useState<WhoTarget | null>(null);
+  /** What was done on this page and can be put back, latest last. */
+  const [undoable, setUndoable] = useState<Undoable[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const isDeleting = useRef(false);
@@ -42,7 +47,7 @@ export function ItemEditor({ children }: { children: ReactNode }) {
     if (outcome === "no-traveller") return outcome;
     if (outcome === "invalid") throw new Error(outcome);
     if (outcome === "deleted")
-      setDeleted((all) => [...all.filter(({ id }) => id !== item.id), item]);
+      setUndoable((all) => [...all.filter(({ id }) => id !== item.id), item]);
     isDeleting.current = true;
     setOpenId(null);
     checkTrip();
@@ -67,7 +72,9 @@ export function ItemEditor({ children }: { children: ReactNode }) {
             );
           });
           // The button they pressed has gone, so carry on from the next one on the same card.
-          (card?.querySelector<HTMLElement>("summary, button") ?? bar.current)?.focus();
+          (
+            card?.querySelector<HTMLElement>("summary, button:not([data-who])") ?? bar.current
+          )?.focus();
           break;
         case "changed":
           setNote(`${title} has just changed. Have another look at it.`);
@@ -94,12 +101,44 @@ export function ItemEditor({ children }: { children: ReactNode }) {
     isAccepting.current = false;
   }
 
-  const undo = ({ id, title }: Deleted) =>
+  /** Only the last change to who a plan is for can be undone: an older one has been overtaken. */
+  function whoSaved({ title, bookings }: WhoTarget, says: string, undo: WhoUndo) {
+    const id = bookings[0].id;
+    setNote(null);
+    setUndoable((all) => [
+      ...all.filter((one) => !(one.who && one.id === id)),
+      { id, title, who: { says, undo } },
+    ]);
+    setWhoTarget(null);
+    checkTrip();
+  }
+
+  const undo = (last: Undoable) => (last.who ? putWhoBack(last, last.who.undo) : putBack(last));
+
+  const putWhoBack = (last: Undoable, undo: WhoUndo) =>
+    withTraveller(async (you) => {
+      const { title } = last;
+      try {
+        const { outcome } = await undoWho(slug, you.id, undo);
+        if (outcome === "changed") {
+          setNote(`Someone else has changed who's on ${title} since, so it stays as it is.`);
+        } else if (outcome === "undone") {
+          setNote(`Put back who's on ${title}.`);
+        } else throw new Error(outcome);
+        setUndoable((all) => all.filter((one) => one !== last));
+        checkTrip();
+      } catch {
+        setNote(`Couldn't put back who's on ${title}. Check your connection and try again.`);
+      }
+      bar.current?.focus();
+    });
+
+  const putBack = ({ id, title }: Deleted) =>
     withTraveller(async (you) => {
       try {
         const { outcome } = await restoreItem(slug, id, you.id);
         if (outcome !== "restored") throw new Error(outcome);
-        setDeleted((all) => all.filter((one) => one.id !== id));
+        setUndoable((all) => all.filter((one) => one.who || one.id !== id));
         setNote(`Put back ${title}.`);
         checkTrip();
       } catch {
@@ -112,7 +151,17 @@ export function ItemEditor({ children }: { children: ReactNode }) {
   return (
     <EditContext
       value={
-        you ? { edit: open, accept, isAccepted: (item) => accepted.includes(markOf(item)) } : null
+        you
+          ? {
+              edit: open,
+              accept,
+              changeWho: (target) => {
+                setNote(null);
+                setWhoTarget(target);
+              },
+              isAccepted: (item) => accepted.includes(markOf(item)),
+            }
+          : null
       }
     >
       {children}
@@ -136,14 +185,21 @@ export function ItemEditor({ children }: { children: ReactNode }) {
           }}
         />
       )}
+      {whoTarget && (
+        <WhoSheet
+          target={whoTarget}
+          onClose={() => setWhoTarget(null)}
+          onSaved={(says, undo) => whoSaved(whoTarget, says, undo)}
+        />
+      )}
       <ChangeBar
         ref={bar}
         note={note}
-        deleted={deleted.at(-1)}
+        last={undoable.at(-1)}
         onUndo={undo}
         onDismiss={() => {
           setNote(null);
-          setDeleted([]);
+          setUndoable([]);
         }}
       />
     </EditContext>

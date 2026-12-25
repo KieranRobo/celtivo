@@ -8,6 +8,9 @@ import { Notice } from "@/components/ui/notice";
 import { useTravellers } from "@/features/travellers/components/traveller-provider";
 import { useHoldPage } from "@/features/trip-live/components/live-trip";
 import { ItemFields } from "@/features/uploads/components/item-fields";
+import { sameWho } from "@/features/trip-items/who";
+import { namesHint } from "@/features/trip-items/who-words";
+import { WhoPicker } from "@/features/whos-on/components/who-picker";
 
 import { fetchItem, restoreItem, saveItem } from "../api";
 import { isChanged, rebase, type Draft } from "../draft";
@@ -84,7 +87,10 @@ export function EditDialog({
   const save = ({ opened, draft }: Loaded) =>
     run(async (travellerId) => {
       const { version, item, kept } = draft;
-      const result = await saveItem(slug, id, travellerId, { version, item, kept });
+      const who = sameWho(opened.who.on, draft.who.on)
+        ? undefined
+        : { on: draft.who.on, version: opened.who.version };
+      const result = await saveItem(slug, id, travellerId, { version, item, kept, who });
       switch (result.outcome) {
         case "saved":
           onSaved(
@@ -113,6 +119,10 @@ export function EditDialog({
           };
         case "no-traveller":
           return askAgain(travellerId);
+        case "not-going":
+          return {
+            text: "Someone you picked has been taken off the trip. Say who it's for again.",
+          };
         case "not-found":
           return { text: GONE };
         case "invalid":
@@ -160,6 +170,13 @@ export function EditDialog({
               onChange: (kept) => setForm({ ...form, draft: { ...form.draft, kept } }),
             }}
             onChange={(item) => setForm({ ...form, draft: { ...form.draft, item } })}
+          />
+          <WhoPicker
+            value={form.draft.who.on}
+            hint={namesHint(form.opened.who.names)}
+            onChange={(on) =>
+              setForm({ ...form, draft: { ...form.draft, who: { ...form.draft.who, on } } })
+            }
           />
           <Footer>
             {isLeaving ? (
