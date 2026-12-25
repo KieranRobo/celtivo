@@ -186,3 +186,4 @@ separate project.
 | 2026-12-25 | The landing page only promises what works today                | It pitched polls, booking and payments, which don't exist                        |
 | 2026-12-25 | Create a trip one question at a time                           | Only two answers are needed; the rest can be skipped                             |
 | 2026-12-25 | An empty trip leads with its link, then ways to add a booking  | The board had nothing to show on day one                                         |
+| 2026-12-25 | Hide every ticket number, found by the words around it         | One booking can hold several, and hiding all codes would lose flights and stops  |
