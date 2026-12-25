@@ -12,9 +12,6 @@
       "mcp__dokploy__application-search"
     ],
     "ask": [
-      "Bash(git push *)",
-      "Bash(psql *)",
-      "Bash(pnpm dev *)",
       "Bash(pnpm extract *)",
       "Bash(pnpm inbound:reread *)",
       "Bash(pnpm inbound:deploy *)",

@@ -197,7 +197,7 @@ When adding a line: log ids and field names, never a slug, address, token or an 
 `.claude/` holds settings shared by everyone using [Claude Code](https://code.claude.com/docs) here:
 
 - **`settings.json`** lets the checks (`pnpm check` and its parts, `pnpm format`) and reading Dokploy logs run without
-  asking. Pushing, `psql`, changing anything in Dokploy, and scripts that can call Claude's API ask first.
+  asking. Changing anything in Dokploy, and scripts that call Claude's API, ask first.
 - **`hooks/format.mjs`** runs Prettier on each file Claude edits.
 - **`/investigate-trip <link, slug or id>`** compares a production trip's logs with its stored rows and
   explains what happened. It only reads.
