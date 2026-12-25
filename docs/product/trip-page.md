@@ -271,8 +271,10 @@ the database or in the logs.
   shared with emails. Each upload sets its calls aside before it starts, with the trip locked, so uploads
   arriving together can't pass either limit. A read that was cut off counts in full, though its cost isn't
   known, so the page's AI cost leaves it out.
-- **Logs name the kind of error only.** Error messages can quote what was read. For the same reason this
-  uses route handlers: `next dev` logs the arguments of Server Actions.
+- **Logs name the kind of error only,** and which fields were read, not what they say. Error messages can quote
+  what was read. For the same reason this uses route handlers: `next dev` logs the arguments of Server Actions.
+  `LOG_CONTENT=on` is the exception, for testing: it logs titles, dates, places and values that failed a check,
+  with references, private details and prices hidden (see the README, "Debugging with logs").
 - **Request size:** Next limits Server Actions to 1 MB but not route handlers, which keep uploads in memory.
   Adding a `proxy.ts` would cut request bodies off at 10 MB (`proxyClientMaxBodySize`).
 - **Anthropic still receives the images and text,** and keeps them for as long as its API terms say.

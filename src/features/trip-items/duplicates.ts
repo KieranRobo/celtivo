@@ -13,13 +13,14 @@ export type Matchable = {
 };
 
 /**
- * The positions in `incoming` of items the trip already has: same reference and category. When
+ * The positions in `incoming` of items the trip already has, each with the position in `existing` of
+ * the one it matches: same reference and category. When
  * several could match, the date and then the title decide, and each existing item is used once.
  *
  * Two dates that disagree aren't a match. A return ticket sent separately, or a rescheduled
  * booking, would otherwise vanish without a word; it's added, and `duplicateNote` flags it.
  */
-export function alreadyOnTrip(incoming: Matchable[], existing: Matchable[]): Set<number> {
+export function alreadyOnTrip(incoming: Matchable[], existing: Matchable[]): Map<number, number> {
   const pairs = incoming.flatMap((item, index) =>
     existing.flatMap((candidate, candidateIndex) => {
       if (item.category !== candidate.category || !sameReference(item, candidate)) return [];
@@ -30,11 +31,11 @@ export function alreadyOnTrip(incoming: Matchable[], existing: Matchable[]): Set
   );
   pairs.sort((a, b) => b.score - a.score);
 
-  const matched = new Set<number>();
+  const matched = new Map<number, number>();
   const used = new Set<number>();
   for (const { index, candidateIndex } of pairs) {
     if (matched.has(index) || used.has(candidateIndex)) continue;
-    matched.add(index);
+    matched.set(index, candidateIndex);
     used.add(candidateIndex);
   }
   return matched;

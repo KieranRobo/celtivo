@@ -6,7 +6,9 @@ import { aiCallsLeft, lockTrip } from "@/features/ai-usage/repository";
 import { MAX_CALLS_PER_READ } from "@/features/extraction/ai";
 import type { ReviewItem } from "@/features/extraction/items/schema";
 import { isOnTrip } from "@/features/travellers/repository";
-import { addUploadItems, matchesOnTrip } from "@/features/trip-items/repository";
+import { editedFields, logItems } from "@/features/trip-items/log";
+import { addUploadItems, matchesOnTrip, type AddedItem } from "@/features/trip-items/repository";
+import { log } from "@/lib/log";
 
 import { checkReviewItems, toReviewItem } from "./review";
 import {
@@ -81,18 +83,20 @@ export async function startUpload(
   });
 }
 
-/** Saves how a read ended, unless it ran so late that it already counts as failed. */
+/** Saves how a read ended, unless it ran so late that it already counts as failed. Returns whether it did. */
 export async function finishUpload(
   id: string,
   end:
     | { status: "ready"; result: UploadResult }
     | { status: "empty" }
     | { status: "failed"; failure: UploadFailure },
-) {
-  await db
+): Promise<boolean> {
+  const saved = await db
     .update(tripUploads)
     .set(end)
-    .where(and(eq(tripUploads.id, id), eq(tripUploads.status, "reading")));
+    .where(and(eq(tripUploads.id, id), eq(tripUploads.status, "reading")))
+    .returning({ id: tripUploads.id });
+  return saved.length > 0;
 }
 
 /** What this browser has uploaded to the trip and not dealt with yet, newest first. */
@@ -143,7 +147,8 @@ export async function confirmUpload(
   id: string,
   entries: ConfirmedEntry[],
 ): Promise<ConfirmOutcome> {
-  return db.transaction(async (tx): Promise<ConfirmOutcome> => {
+  let done: { read: ReviewItem[]; added: AddedItem[] } | undefined;
+  const result = await db.transaction(async (tx): Promise<ConfirmOutcome> => {
     const [upload] = await tx
       .select({ status: tripUploads.status })
       .from(tripUploads)
@@ -154,7 +159,7 @@ export async function confirmUpload(
     // Locks the trip too, so two uploads of one booking can't both find no match.
     await lockTrip(tx, tripId);
     const [open] = await tx
-      .select({ id: tripUploads.id })
+      .select({ result: tripUploads.result })
       .from(tripUploads)
       .where(and(ownUpload({ tripId, secretHash }, id), eq(tripUploads.status, "ready"), isKept));
     if (!open) return { outcome: "gone" };
@@ -168,13 +173,29 @@ export async function confirmUpload(
     );
     if (isUnseen) return { outcome: "duplicates", matches };
 
-    await addUploadItems(tx, { tripId, uploadId: id }, items);
+    const added = await addUploadItems(tx, { tripId, uploadId: id }, items);
     await tx
       .update(tripUploads)
       .set({ status: "confirmed", result: null })
       .where(eq(tripUploads.id, id));
+    done = { read: open.result?.items.map(toReviewItem) ?? [], added };
     return { outcome: "confirmed" };
   });
+
+  if (done) {
+    const { read, added } = done;
+    const edited = editedFields(
+      read,
+      entries.map((entry) => entry.item),
+    );
+    log.info("upload.confirmed", { read: read.length, added: added.length, edited });
+    logItems(
+      "item.added",
+      added.map(({ item }) => item),
+      (index) => ({ item: added[index].id }),
+    );
+  }
+  return result;
 }
 
 /**
@@ -182,10 +203,12 @@ export async function confirmUpload(
  * read can't be discarded: its Claude calls have to stay counted.
  */
 export async function discardUpload(uploader: Uploader, id: string) {
-  await db
+  const discarded = await db
     .update(tripUploads)
     .set({ status: "discarded", result: null })
-    .where(and(ownUpload(uploader, id), inArray(tripUploads.status, ["ready", "empty", "failed"])));
+    .where(and(ownUpload(uploader, id), inArray(tripUploads.status, ["ready", "empty", "failed"])))
+    .returning({ id: tripUploads.id });
+  if (discarded.length > 0) log.info("upload.discarded");
 }
 
 const ownUpload = ({ tripId, secretHash }: Uploader, id: string) =>
@@ -197,7 +220,7 @@ const ownUpload = ({ tripId, secretHash }: Uploader, id: string) =>
 
 /** Marks reads that a restart cut off as failed, for one trip or all of them. */
 export async function failInterrupted(tripId?: string) {
-  await db
+  const interrupted = await db
     .update(tripUploads)
     .set({ status: "failed", failure: "interrupted" })
     .where(
@@ -206,12 +229,14 @@ export async function failInterrupted(tripId?: string) {
         lt(tripUploads.readingUntil, sql`now()`),
         tripId ? eq(tripUploads.tripId, tripId) : undefined,
       ),
-    );
+    )
+    .returning({ upload: tripUploads.id, trip: tripUploads.tripId });
+  for (const ids of interrupted) log.warn("upload.interrupted", ids);
 }
 
 /** Clears results that nobody confirmed or discarded in time. */
 export async function clearOldResults() {
-  await db
+  const expired = await db
     .update(tripUploads)
     .set({ status: "expired", result: null })
     .where(
@@ -219,5 +244,7 @@ export async function clearOldResults() {
         eq(tripUploads.status, "ready"),
         lt(tripUploads.createdAt, sql`now() - make_interval(days => ${KEEP_RESULT_DAYS})`),
       ),
-    );
+    )
+    .returning({ upload: tripUploads.id, trip: tripUploads.tripId });
+  for (const ids of expired) log.info("upload.expired", ids);
 }

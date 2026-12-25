@@ -1,5 +1,7 @@
 import { tripItemCategories } from "@/features/trip-items/schema";
 
+import { log } from "@/lib/log";
+
 import { MAX_CALLS_PER_READ, type AiUsage, type OnAiCall } from "../ai";
 import type { ReadItems } from "./claude";
 import { applyFlightMarkup } from "./markup";
@@ -36,6 +38,11 @@ export async function extractItems(
   let missing = missingParts(output);
   let calls = 1;
 
+  if (missing.length > 0) {
+    // Only the categories: the rest of a missing part is its name.
+    const categories = missing.map((part) => part.split(":")[0]);
+    log.warn("read.incomplete", { missing: categories, retrying: maxCalls > 1 });
+  }
   if (missing.length > 0 && maxCalls > 1) {
     const retry = await read(source, trip, onCall);
     calls++;

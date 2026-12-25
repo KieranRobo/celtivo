@@ -27,3 +27,20 @@ decision is made or a phase moves on, update these docs in the same change.
 - Ask before any write, and show the SQL first. Schema changes go through migrations, never by hand.
 - It holds real people's data. Select only the columns needed, and avoid references, `private_details`,
   prices, tokens and `trip_uploads.result` unless the task needs them.
+
+## Production logs
+
+When investigating how the deployed app behaved, read its logs with the Dokploy MCP
+(`application-readLogs`). Celtivo is the application named "Main App" (`celtivo-frontend-…`);
+"Main Website" is a different project.
+
+- Start from the trip's id (look it up from its slug in the database) and `search` for it. The events are
+  explained in the README under "Debugging with logs".
+- Use `since` (e.g. `1h`) and a high `tail`: the default is only 100 lines. Logs from before the last
+  deploy are gone.
+- Only read. Ask before any Dokploy call that changes something: deploy, redeploy, reload, stop,
+  start, delete, or saving environment or settings.
+- `application-one` may return environment variables, so avoid it unless needed and never repeat secrets.
+- Logs say what happened; the database says what was stored. Use both, matching on ids.
+- The Email Worker's logs are in Cloudflare, not Dokploy: `pnpm wrangler tail celtivo-inbound-email`
+  (live only).

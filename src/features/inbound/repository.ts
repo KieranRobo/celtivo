@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { inboundEmails, travellers, trips } from "@/db/schema";
 import { listTripSecrets } from "@/features/trip-items/repository";
 import { hideLikelyReferences, hider } from "@/features/trip-items/secrets";
+import { log, tagLog } from "@/lib/log";
 
 import type { EmailHeaders } from "./headers";
 import { NOTIFY_CHANNEL, type InboundEmail, type InboundNotice } from "./schema";
@@ -22,8 +23,9 @@ export async function storeInboundEmail(
 ): Promise<StoreOutcome> {
   const recipient = await findRecipient(token);
   if (!recipient) return "unknown-trip";
+  tagLog({ trip: recipient.tripId });
 
-  const stored = await db.transaction(async (tx) => {
+  const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(inboundEmails)
       .values({
@@ -43,14 +45,22 @@ export async function storeInboundEmail(
       .returning({ id: inboundEmails.id });
     // Wakes the extraction job. Postgres delivers it on commit, so the row is there to claim.
     if (row) await tx.execute(sql`select pg_notify(${NOTIFY_CHANNEL}, ${row.id})`);
-    return Boolean(row);
+    return row?.id;
   });
-  if (stored) return "stored";
+  if (id) {
+    log.info("email.received", {
+      email: id,
+      traveller: recipient.travellerId,
+      bytes: notice.rawSize,
+    });
+    return "stored";
+  }
 
   const sameKey = await db.query.inboundEmails.findFirst({
     columns: { id: true },
     where: eq(inboundEmails.rawKey, notice.key),
   });
+  tagLog({ email: sameKey?.id });
   return sameKey ? "stored" : "duplicate";
 }
 
