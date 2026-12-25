@@ -41,6 +41,31 @@ test("an upload to put right", async ({ page, request }, info) => {
   await capture(page, info, "needs-checking", { fullPage: false });
 });
 
+test("editing, deleting and undoing", async ({ page, request }, info) => {
+  await openTrip(page, await createTrip(request));
+  await addText(page, "[fake:several]");
+  const review = page.getByRole("dialog", { name: "Is this right?" });
+  await review.getByRole("button", { name: "Add to trip" }).click();
+  await expect(review).toBeHidden();
+
+  const card = page.locator("[data-live]").filter({ hasText: "Check in to Hotel Falso" }).first();
+  await card.getByText("Details", { exact: true }).click();
+  await capture(page, info, "details-open");
+  await card.getByRole("button", { name: "Edit Hotel Falso" }).click();
+  const form = page.getByRole("dialog", { name: "Edit" });
+  await expect(form.getByRole("button", { name: "Save" })).toBeVisible();
+  await capture(page, info, "edit", { fullPage: false });
+  await form.getByRole("button", { name: "Change booking reference" }).click();
+  await capture(page, info, "edit-hidden", { fullPage: false });
+  await form.getByRole("button", { name: "Close" }).click();
+  await capture(page, info, "edit-unsaved", { fullPage: false });
+  await form.getByRole("button", { name: "Keep editing" }).click();
+  await form.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("button", { name: "Undo deleting Hotel Falso" })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await capture(page, info, "deleted", { fullPage: false });
+});
+
 async function capture(page: Page, info: TestInfo, name: string, { fullPage = true } = {}) {
   const path = info.outputPath(`${name}.png`);
   await page.screenshot({ path, fullPage, animations: "disabled" });

@@ -17,7 +17,16 @@ export type TripItemStatus = (typeof tripItemStatusValues)[number];
 export const extractionPathValues = ["schema_org", "ai"] as const;
 export type ExtractionPath = (typeof extractionPathValues)[number];
 
+/**
+ * An issue for something forwarded again after it was deleted. It's added, since someone sent it, but
+ * marked, since someone else took it off.
+ */
+export const DELETED_BEFORE = "matches something deleted from the trip";
+
 export type Detail = { label: string; value: string };
+
+/** What an item said when it was read, to know it again when its email is read again after an edit. */
+export type ReadAs = { category: TripItemCategory; title: string; starts: string[] };
 
 /** Money as integer minor units (pence, cents) with its ISO currency. */
 export type Price = { minor: number; currency: string };
@@ -68,7 +77,7 @@ export type SharedTripItem = {
   legs: FlightLeg[];
   /** Our checks found something wrong, or it may be a duplicate. */
   needsCheck: boolean;
-  /** Set when it may be a duplicate: says why, in words the group can read. */
+  /** Set when it may be a duplicate or was deleted before: says why, in words the group can read. */
   duplicateNote: string | null;
 };
 

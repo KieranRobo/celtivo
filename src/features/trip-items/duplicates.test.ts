@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { alreadyOnTrip, duplicateNote, likelyMatches, type Matchable } from "./duplicates";
+import {
+  alreadyOnTrip,
+  duplicateNote,
+  likelyMatches,
+  readBefore,
+  type Matchable,
+} from "./duplicates";
 
 const stay = (title: string, start: string | null, reference: string | null = "TRV909131") => ({
   category: "stay" as const,
@@ -99,5 +105,30 @@ describe("duplicateNote", () => {
     expect(
       duplicateNote(flight("K7PQ2M", "2027-06-11T07:10"), flight("K7PQ2M", "2027-06-12T07:10")),
     ).toMatch(/different date/);
+  });
+});
+
+describe("readBefore", () => {
+  const hotelA = stay("Hotel Sol", "2027-06-11T15:00");
+  const hotelB = stay("Casa Luna", "2027-06-14T15:00");
+
+  it("knows an item again when its date or its name was read differently", () => {
+    const laterDate = { ...hotelA, starts: ["2027-06-12T15:00"] };
+    const otherName = { ...hotelA, title: "Your stay" };
+    expect(readBefore([laterDate], [hotelA])).toEqual(new Map([[0, 0]]));
+    expect(readBefore([otherName], [hotelA])).toEqual(new Map([[0, 0]]));
+  });
+
+  it("tells two stays under one reference apart, in any order", () => {
+    expect(readBefore([hotelB, hotelA], [hotelA, hotelB])).toEqual(
+      new Map([
+        [0, 1],
+        [1, 0],
+      ]),
+    );
+  });
+
+  it("doesn't take a part that was missed the first time for one that was read", () => {
+    expect(readBefore([hotelB], [hotelA])).toEqual(new Map());
   });
 });

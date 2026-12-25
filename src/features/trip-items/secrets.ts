@@ -16,7 +16,13 @@ const HIDDEN = "[hidden]";
  * text, but Haiku still slips now and then, and some senders put the reference in the subject line.
  * For a whole item, use `hideInItem`.
  */
-export function hider({ references, privateValues, prices = [] }: Secrets) {
+export function hider(secrets: Secrets) {
+  const hideValues = valueHider(secrets);
+  return (text: string): string => hideValues(hideBookingNumbers(text));
+}
+
+/** Hides only the given values, for text that's changed for good: it leaves other ticket numbers alone. */
+export function valueHider({ references, privateValues, prices = [] }: Secrets) {
   const anyCase = new Set<string>();
   const exactCase = new Set<string>();
 
@@ -50,8 +56,11 @@ export function hider({ references, privateValues, prices = [] }: Secrets) {
     ...wholeWords(exactCase, "gu"),
   ];
   return (text: string): string =>
-    patterns.reduce((result, pattern) => result.replace(pattern, HIDDEN), hideBookingNumbers(text));
+    patterns.reduce((result, pattern) => result.replace(pattern, HIDDEN), text);
 }
+
+/** The fields of an item that the whole group reads as text, besides its `details`. */
+export const sharedTextFields = ["kind", "title", "summary", "provider", "location"] as const;
 
 /** What an item says to the whole group. A flight that's still being read has only some of it. */
 export type GroupText = {
@@ -69,7 +78,7 @@ export type GroupText = {
  */
 export function hideInItem<T extends GroupText>(item: T, hide: (text: string) => string): T {
   const safe = { ...item };
-  for (const field of ["kind", "title", "summary", "provider", "location"] as const) {
+  for (const field of sharedTextFields) {
     const text = item[field];
     if (text) Object.assign(safe, { [field]: hide(text) });
   }

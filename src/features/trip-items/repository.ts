@@ -1,4 +1,4 @@
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db, type Transaction } from "@/db";
 import {
@@ -12,45 +12,120 @@ import {
 import { lockTrip } from "@/features/ai-usage/repository";
 import type { TripItem } from "@/features/extraction/items/schema";
 
-import { alreadyOnTrip, duplicateNote, likelyMatches, type Matchable } from "./duplicates";
-import type { FlightLeg, SharedTripItem, TripItemMatch } from "./schema";
-import { bookingNumbersIn, hideInItem, hider, type Secrets } from "./secrets";
+import { changedFields } from "./changed-fields";
+import {
+  alreadyOnTrip,
+  duplicateNote,
+  likelyMatches,
+  readBefore,
+  type Matchable,
+} from "./duplicates";
+import {
+  DELETED_BEFORE,
+  type FlightLeg,
+  type ReadAs,
+  type SharedTripItem,
+  type TripItemMatch,
+} from "./schema";
+import {
+  bookingNumbersIn,
+  hideInItem,
+  hider,
+  sharedTextFields,
+  valueHider,
+  type Secrets,
+} from "./secrets";
+
+/** Deleted items keep their row, so every query that lists items for people needs this. */
+const isLive = isNull(tripItems.deletedAt);
 
 /** What was saved, for the log. That has to wait until the transaction commits. */
 export type AddedItem = { id: string; item: TripItem };
 
+/** `left` are items a person has edited or deleted, which reading the email again doesn't undo. */
+export type EmailItems = {
+  added: AddedItem[];
+  matched: AddedItem[];
+  left: (AddedItem & { because: "edited" | "deleted" })[];
+  replaced: number;
+};
+
 /**
  * Saves what an email yielded in place of anything it yielded before, leaving out items the
- * trip already has from elsewhere. Items added from an upload are never touched.
+ * trip already has from elsewhere. Items added from an upload are never touched, and nor is one that someone
+ * has edited or deleted.
  */
 export async function replaceEmailItems(
   tx: Transaction,
   { tripId, emailId }: { tripId: string; emailId: string },
   items: TripItem[],
-): Promise<{ added: AddedItem[]; matched: AddedItem[]; replaced: number }> {
+): Promise<EmailItems> {
   // One email at a time per trip, or two copies of a confirmation could both find no match.
   await lockTrip(tx, tripId);
-  const onTrip = await itemsOnTrip(tx, tripId);
-  await tx.delete(tripItems).where(eq(tripItems.sourceEmailId, emailId));
+  const all = await allItems(tx, tripId);
+  const onTrip = all.filter((item) => !item.deletedAt);
+  const ownBefore = all.filter((item) => item.sourceEmailId === emailId);
+  const isKept = (item: StoredItem) => item.readAs !== null || item.deletedAt !== null;
+  const replaced = ownBefore.filter((item) => !isKept(item));
+  if (replaced.length > 0) {
+    await tx.delete(tripItems).where(
+      inArray(
+        tripItems.id,
+        replaced.map(({ id }) => id),
+      ),
+    );
+  }
+  const before = readBefore(
+    items.map(matchable),
+    ownBefore.map((item) => ({ ...item, ...item.readAs })),
+  );
 
   // Someone may have uploaded a match for this email's item and said it was a different one. Reading
   // the email again must not take that upload for its item, which would then vanish.
-  const own = onTrip.filter((item) => item.sourceEmailId === emailId);
   const uploaded = onTrip.filter((item) => item.sourceUploadId !== null);
   const keptApart = new Set(
-    [...alreadyOnTrip(uploaded, own).keys()].map((index) => uploaded[index].id),
+    [...alreadyOnTrip(uploaded, ownBefore).keys()].map((index) => uploaded[index].id),
   );
 
   const others = onTrip.filter((item) => item.sourceEmailId !== emailId && !keptApart.has(item.id));
-  const matches = alreadyOnTrip(items.map(matchable), others);
-  const added: AddedItem[] = [];
-  const matched: AddedItem[] = [];
+  const result: EmailItems = { added: [], matched: [], left: [], replaced: replaced.length };
+  const fresh: { item: TripItem; previous?: StoredItem }[] = [];
   for (const [index, item] of items.entries()) {
-    const match = matches.get(index);
-    if (match !== undefined) matched.push({ id: others[match].id, item });
-    else added.push({ id: await insertItem(tx, tripId, { sourceEmailId: emailId }, item), item });
+    const previous = ownBefore[before.get(index) ?? -1];
+    if (previous && isKept(previous)) {
+      const because = previous.deletedAt ? "deleted" : "edited";
+      result.left.push({ id: previous.id, item, because });
+    } else fresh.push({ item, previous });
   }
-  return { added, matched, replaced: own.length };
+
+  const incoming = fresh.map(({ item }) => matchable(item));
+  const matches = alreadyOnTrip(incoming, others);
+  const deleted = all.filter((item) => item.deletedAt && item.sourceEmailId !== emailId);
+  const deletedMatches = alreadyOnTrip(incoming, deleted);
+  const email = await tx.query.inboundEmails.findFirst({
+    // The path is only set by a reading that worked.
+    columns: { receivedAt: true, extractionPath: true },
+    where: eq(inboundEmails.id, emailId),
+  });
+  for (const [index, { item, previous }] of fresh.entries()) {
+    const match = others[matches.get(index) ?? -1];
+    if (match) {
+      result.matched.push({ id: match.id, item });
+      continue;
+    }
+    const gone = deleted[deletedMatches.get(index) ?? -1];
+    if (gone && !previous && email?.extractionPath && email.receivedAt < gone.deletedAt!) {
+      // Nobody has sent this since it was deleted: an older email is only being read again.
+      result.left.push({ id: gone.id, item, because: "deleted" });
+      continue;
+    }
+    const saved = gone ? { ...item, issues: [...item.issues, DELETED_BEFORE] } : item;
+    // The same row as before, so that anyone editing it is told it changed, not that it's gone.
+    const row = previous && { id: previous.id, version: previous.version + 1 };
+    const id = await insertItem(tx, tripId, { sourceEmailId: emailId, ...row }, saved);
+    result.added.push({ id, item: saved });
+  }
+  return result;
 }
 
 /** Adds what an uploader confirmed. They've checked it, so nothing is left to flag. */
@@ -77,7 +152,7 @@ export async function matchesOnTrip(
   tripId: string,
   items: TripItem[],
 ): Promise<TripItemMatch[][]> {
-  const onTrip = await itemsOnTrip(tx, tripId);
+  const onTrip = (await allItems(tx, tripId)).filter((item) => !item.deletedAt);
   const hide = hider(await listTripSecrets(tripId, tx));
   return items.map((item) =>
     likelyMatches(matchable(item), onTrip).map((index) => {
@@ -87,7 +162,10 @@ export async function matchesOnTrip(
   );
 }
 
-async function itemsOnTrip(tx: Transaction | typeof db, tripId: string) {
+type StoredItem = Awaited<ReturnType<typeof allItems>>[number];
+
+/** What duplicates are matched on, for every item, deleted ones included. */
+async function allItems(tx: Transaction | typeof db, tripId: string) {
   const rows = await tx
     .select({
       id: tripItems.id,
@@ -97,6 +175,9 @@ async function itemsOnTrip(tx: Transaction | typeof db, tripId: string) {
       startsLocal: tripItems.startsLocal,
       sourceEmailId: tripItems.sourceEmailId,
       sourceUploadId: tripItems.sourceUploadId,
+      version: tripItems.version,
+      readAs: tripItems.readAs,
+      deletedAt: tripItems.deletedAt,
     })
     .from(tripItems)
     .where(eq(tripItems.tripId, tripId))
@@ -142,40 +223,47 @@ type NewItem = typeof tripItems.$inferInsert;
 async function insertItem(
   tx: Transaction,
   tripId: string,
-  source: Pick<NewItem, "sourceEmailId" | "sourceUploadId" | "status">,
+  row: Pick<NewItem, "id" | "version" | "sourceEmailId" | "sourceUploadId" | "status">,
   item: TripItem,
 ): Promise<string> {
   const [{ id }] = await tx
     .insert(tripItems)
-    .values({
-      tripId,
-      ...source,
-      category: item.category,
-      provider: item.provider,
-      reference: item.reference,
-      details: item.details,
-      issues: item.issues,
-      priceMinor: item.price?.minor,
-      priceCurrency: item.price?.currency,
-      extractionPath: item.path,
-      ...(item.category === "flight"
-        ? flightColumns(item.provider, item.segments)
-        : {
-            kind: item.kind,
-            title: item.title,
-            summary: item.summary || null,
-            location: item.location,
-            startsLocal: item.startsLocal,
-            endsLocal: item.endsLocal,
-            timeZone: item.timeZone,
-            endTimeZone: item.endTimeZone,
-            startsAt: toDate(item.startsAt),
-            endsAt: toDate(item.endsAt),
-            privateDetails: item.privateDetails,
-          }),
-    })
+    .values({ tripId, ...row, ...itemColumns(item) })
     .returning({ id: tripItems.id });
+  await insertPeopleAndLegs(tx, id, item);
+  return id;
+}
 
+/** What the item says, as columns. Empty ones are null, not undefined, which an update would skip. */
+function itemColumns(item: TripItem) {
+  return {
+    category: item.category,
+    provider: item.provider,
+    reference: item.reference,
+    details: item.details,
+    issues: item.issues,
+    priceMinor: item.price?.minor ?? null,
+    priceCurrency: item.price?.currency ?? null,
+    extractionPath: item.path,
+    ...(item.category === "flight"
+      ? flightColumns(item.provider, item.segments)
+      : {
+          kind: item.kind,
+          title: item.title,
+          summary: item.summary || null,
+          location: item.location,
+          startsLocal: item.startsLocal,
+          endsLocal: item.endsLocal,
+          timeZone: item.timeZone,
+          endTimeZone: item.endTimeZone,
+          startsAt: toDate(item.startsAt),
+          endsAt: toDate(item.endsAt),
+          privateDetails: item.privateDetails,
+        }),
+  };
+}
+
+async function insertPeopleAndLegs(tx: Transaction, id: string, item: TripItem) {
   if (item.people.length > 0) {
     await tx
       .insert(tripItemPeople)
@@ -201,7 +289,182 @@ async function insertItem(
       })),
     );
   }
-  return id;
+}
+
+/** An item as it's stored, private values included, for changing it. Never send it to a browser. */
+export type EditableItem = {
+  item: TripItem;
+  version: number;
+  isDeleted: boolean;
+};
+
+/** One of the trip's items, deleted or not. An item of another trip isn't found. */
+export async function findItem(
+  tx: Transaction | typeof db,
+  tripId: string,
+  id: string,
+): Promise<EditableItem | null> {
+  // The version comes first: if someone saves in between, it's too old and saving over it is refused.
+  const row = await tx.query.tripItems.findFirst({
+    where: and(eq(tripItems.id, id), eq(tripItems.tripId, tripId)),
+  });
+  if (!row) return null;
+  const people = await tx
+    .select({ name: tripItemPeople.nameAsWritten })
+    .from(tripItemPeople)
+    .where(eq(tripItemPeople.itemId, id))
+    .orderBy(asc(tripItemPeople.position));
+  const base = {
+    provider: row.provider,
+    reference: row.reference,
+    people: people.map(({ name }) => name),
+    details: row.details,
+    price:
+      row.priceMinor !== null && row.priceCurrency
+        ? { minor: row.priceMinor, currency: row.priceCurrency }
+        : null,
+    path: row.extractionPath,
+    issues: row.issues,
+  };
+  const found = { version: row.version, isDeleted: row.deletedAt !== null };
+  if (row.category === "flight") {
+    const legs = await tx
+      .select()
+      .from(flightSegments)
+      .where(eq(flightSegments.itemId, id))
+      .orderBy(asc(flightSegments.position));
+    return { ...found, item: { ...base, category: row.category, segments: legs.map(toLeg) } };
+  }
+  return {
+    ...found,
+    item: {
+      ...base,
+      category: row.category,
+      kind: row.kind,
+      title: row.title,
+      summary: row.summary ?? "",
+      location: row.location,
+      startsLocal: row.startsLocal,
+      endsLocal: row.endsLocal,
+      timeZone: row.timeZone,
+      endTimeZone: row.endTimeZone,
+      startsAt: row.startsAt?.toISOString() ?? null,
+      endsAt: row.endsAt?.toISOString() ?? null,
+      privateDetails: row.privateDetails,
+    },
+  };
+}
+
+/** Replaces what an item says with a person's edit of it. Lock the trip and check the version first. */
+export async function updateItem(tx: Transaction, id: string, before: TripItem, item: TripItem) {
+  const { category, title, starts } = matchable(before);
+  const readAs: ReadAs = { category, title, starts };
+  await tx
+    .update(tripItems)
+    .set({
+      ...itemColumns(item),
+      status: "confirmed",
+      version: sql`${tripItems.version} + 1`,
+      readAs: sql`coalesce(${tripItems.readAs}, ${JSON.stringify(readAs)}::jsonb)`,
+    })
+    .where(eq(tripItems.id, id));
+  await tx.delete(tripItemPeople).where(eq(tripItemPeople.itemId, id));
+  await tx.delete(flightSegments).where(eq(flightSegments.itemId, id));
+  await insertPeopleAndLegs(tx, id, item);
+}
+
+/** Takes an item off the trip, or puts it back. */
+export async function setDeleted(tx: Transaction, id: string, isDeleted: boolean) {
+  await tx
+    .update(tripItems)
+    // Deleting it again keeps the first time.
+    .set({ deletedAt: isDeleted ? sql`coalesce(${tripItems.deletedAt}, now())` : null })
+    .where(eq(tripItems.id, id));
+}
+
+/**
+ * Hides values for good in the rest of the trip's text and its emails' subjects. The page hides a private
+ * value wherever it turns up only while an item still has it, so clearing one would otherwise reveal it.
+ */
+export async function hideForGood(tx: Transaction, tripId: string, dropped: Secrets) {
+  const hide = valueHider(dropped);
+  const items = await tx
+    .select({
+      id: tripItems.id,
+      kind: tripItems.kind,
+      title: tripItems.title,
+      summary: tripItems.summary,
+      provider: tripItems.provider,
+      location: tripItems.location,
+      details: tripItems.details,
+    })
+    .from(tripItems)
+    .where(eq(tripItems.tripId, tripId));
+  for (const item of items) {
+    const safe = {
+      ...item,
+      details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
+    };
+    for (const field of sharedTextFields) {
+      const text = item[field];
+      if (text) Object.assign(safe, { [field]: hide(text) });
+    }
+    if (changedFields(item, safe).length > 0) {
+      const { id, ...text } = safe;
+      await tx.update(tripItems).set(text).where(eq(tripItems.id, id));
+    }
+  }
+  await hideInNames(tx, tripId, dropped);
+  const emails = await tx
+    .select({ id: inboundEmails.id, subject: inboundEmails.subject })
+    .from(inboundEmails)
+    .where(eq(inboundEmails.tripId, tripId));
+  for (const { id, subject } of emails) {
+    const safe = subject && hide(subject);
+    if (safe !== subject) {
+      await tx.update(inboundEmails).set({ subject: safe }).where(eq(inboundEmails.id, id));
+    }
+  }
+}
+
+/** The same for people's names and airlines. A private value can be someone's name, which stays. */
+async function hideInNames(tx: Transaction, tripId: string, dropped: Secrets) {
+  const hide = valueHider(dropped);
+  const hideInName = valueHider({ ...dropped, privateValues: [] });
+  const people = await tx
+    .select({
+      itemId: tripItemPeople.itemId,
+      position: tripItemPeople.position,
+      name: tripItemPeople.nameAsWritten,
+    })
+    .from(tripItemPeople)
+    .innerJoin(tripItems, eq(tripItems.id, tripItemPeople.itemId))
+    .where(eq(tripItems.tripId, tripId));
+  for (const { itemId, position, name } of people) {
+    const nameAsWritten = hideInName(name);
+    if (nameAsWritten === name) continue;
+    await tx
+      .update(tripItemPeople)
+      .set({ nameAsWritten })
+      .where(and(eq(tripItemPeople.itemId, itemId), eq(tripItemPeople.position, position)));
+  }
+  const legs = await tx
+    .select({
+      itemId: flightSegments.itemId,
+      position: flightSegments.position,
+      airline: flightSegments.airline,
+    })
+    .from(flightSegments)
+    .innerJoin(tripItems, eq(tripItems.id, flightSegments.itemId))
+    .where(eq(tripItems.tripId, tripId));
+  for (const { itemId, position, airline } of legs) {
+    const safe = airline && hide(airline);
+    if (safe === airline) continue;
+    await tx
+      .update(flightSegments)
+      .set({ airline: safe })
+      .where(and(eq(flightSegments.itemId, itemId), eq(flightSegments.position, position)));
+  }
 }
 
 /** The shared columns of a flight: it starts with its first leg and ends with its last. */
@@ -211,10 +474,10 @@ function flightColumns(provider: string | null, legs: FlightLeg[]) {
   return {
     kind: "flight",
     title: flightTitle(provider),
-    startsLocal: start?.localTime,
-    endsLocal: end?.localTime,
-    timeZone: start?.timeZone,
-    endTimeZone: end?.timeZone === start?.timeZone ? null : end?.timeZone,
+    startsLocal: start?.localTime ?? null,
+    endsLocal: end?.localTime ?? null,
+    timeZone: start?.timeZone ?? null,
+    endTimeZone: (end?.timeZone !== start?.timeZone && end?.timeZone) || null,
     startsAt: toDate(start?.at ?? null),
     endsAt: toDate(end?.at ?? null),
   };
@@ -233,8 +496,11 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       priceCurrency: false,
       extractionPath: false,
       endsAt: false,
+      version: false,
+      readAs: false,
+      deletedAt: false,
     },
-    where: eq(tripItems.tripId, tripId),
+    where: and(eq(tripItems.tripId, tripId), isLive),
     orderBy: [asc(tripItems.createdAt), asc(tripItems.id)],
   });
   if (rows.length === 0) return [];
@@ -297,7 +563,9 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       addedBy: adders.find((adder) => adder.itemId === row.id)?.name ?? null,
       legs,
       needsCheck: row.issues.length > 0 || note !== undefined,
-      duplicateNote: note ?? null,
+      duplicateNote:
+        note ??
+        (row.issues.includes(DELETED_BEFORE) ? "Matches something deleted from the trip" : null),
     };
   });
 }
@@ -342,7 +610,10 @@ export async function listSharedItems(tripId: string): Promise<SharedTripItem[]>
   }));
 }
 
-/** Everything about the trip's items that must not appear in text the group reads. */
+/**
+ * Everything about the trip's items that must not appear in text the group reads. Deleted items count
+ * too, or deleting one would reveal its values wherever else they turn up.
+ */
 export async function listTripSecrets(
   tripId: string,
   tx: Transaction | typeof db = db,

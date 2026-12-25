@@ -5,6 +5,7 @@ import { AiCostLine } from "@/features/ai-usage/components/ai-cost-line";
 import type { AiSpend } from "@/features/ai-usage/schema";
 import { InboundEmailList } from "@/features/inbound/components/inbound-email-list";
 import type { InboundEmail } from "@/features/inbound/schema";
+import { ItemEditor } from "@/features/item-editing/components/item-editor";
 import { TripBoard } from "@/features/trip-board/components/trip-board";
 import { TripDay } from "@/features/trip-board/components/trip-day";
 import { airportNames } from "@/features/trip-items/airports";
@@ -79,16 +80,19 @@ export function TripDashboard({
           {addSomething}
         </header>
 
-        {isEmpty ? (
-          <FirstSteps name={trip.name} url={trip.url} />
-        ) : (
-          <TripBoard
-            items={items}
-            now={now}
-            travellers={travellers.map(({ name }) => name)}
-            airports={airportNames(items)}
-          />
-        )}
+        {/* Around both, so that Undo is still there after deleting the only item. */}
+        <ItemEditor>
+          {isEmpty ? (
+            <FirstSteps name={trip.name} url={trip.url} />
+          ) : (
+            <TripBoard
+              items={items}
+              now={now}
+              travellers={travellers.map(({ name }) => name)}
+              airports={airportNames(items)}
+            />
+          )}
+        </ItemEditor>
 
         <div
           className={cn(

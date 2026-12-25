@@ -1,6 +1,7 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { EditContext } from "@/features/item-editing/components/edit-button";
 import { flight, item, leg, stay } from "@/features/trip-items/test-items";
 
 import { TripBoard } from "./trip-board";
@@ -64,6 +65,29 @@ describe("TripBoard", () => {
       "item-hotel", // Checking in, done.
     ]);
     expect(marks[0]).toHaveTextContent("Added by Sam");
+  });
+
+  it("lets every entry be edited, wherever it is and however little it says", () => {
+    const edit = vi.fn();
+    const items = [hotel, kayak, lunch, sam, jack];
+    const board = <TripBoard items={items} now={now} />;
+    const { container, rerender } = render(<EditContext value={edit}>{board}</EditContext>);
+    const entries = [...container.querySelectorAll<HTMLElement>("[data-live]")].filter(
+      (entry) => !entry.closest('[aria-label="Arrivals"], [aria-label="Still missing"]'),
+    );
+    for (const entry of entries) {
+      const id = entry.dataset.live!.replace("item-", "");
+      fireEvent.click(within(entry).getAllByRole("button", { name: /^Edit /, hidden: true })[0]);
+      expect(edit).toHaveBeenLastCalledWith(id);
+    }
+    expect(new Set(edit.mock.calls.flat())).toEqual(new Set(items.map(({ id }) => id)));
+    expect(within(container).getByRole("region", { name: "On now" })).not.toHaveTextContent(
+      "Details",
+    );
+
+    // Someone just looking isn't offered it.
+    rerender(board);
+    expect(screen.queryByRole("button", { name: /^Edit /, hidden: true })).not.toBeInTheDocument();
   });
 
   it("moves on as time passes", () => {

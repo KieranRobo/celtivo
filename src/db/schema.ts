@@ -21,6 +21,7 @@ import {
   tripItemCategories,
   tripItemStatusValues,
   type Detail,
+  type ReadAs,
 } from "../features/trip-items/schema";
 import {
   uploadFailureValues,
@@ -224,6 +225,15 @@ export const tripItems = pgTable(
     sourceUploadId: uuid().references(() => tripUploads.id, { onDelete: "set null" }),
     extractionPath: text({ enum: extractionPathValues }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+
+    // Goes up with every change, so someone saving over a newer version can be told.
+    version: integer().notNull().default(0),
+    // What it said when it was read, kept from the first edit on. Set means a person has edited it, and
+    // reading its email again leaves it alone.
+    readAs: jsonb().$type<ReadAs>(),
+    // Taken off the trip. The row stays, so it can be put back and so that reading its email again
+    // doesn't bring it back. Whatever lists items has to leave these out.
+    deletedAt: timestamptz(),
   },
   // Duplicates are matched in code (features/trip-items/duplicates.ts), not by a unique key: a
   // package can hold two stays under one reference.

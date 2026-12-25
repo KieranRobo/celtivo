@@ -1,10 +1,10 @@
 "use client";
 
-import { PlusIcon, XIcon } from "@phosphor-icons/react";
-import { Dialog } from "radix-ui";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormDialog } from "@/components/ui/form-dialog";
 import { useTravellers } from "@/features/travellers/components/traveller-provider";
 import { useHoldPage } from "@/features/trip-live/components/live-trip";
 import { useCheckTrip } from "@/features/trip-live/use-trip-status";
@@ -104,77 +104,57 @@ export function AddSomething({ slug }: { slug: string }) {
         </section>
       )}
 
-      <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-[color-mix(in_srgb,var(--color-neutral-900)_55%,transparent)]" />
-          <Dialog.Content
-            aria-describedby={undefined}
-            // A stray tap beside a long form shouldn't close it.
-            onInteractOutside={(event) => event.preventDefault()}
-            className="fixed inset-0 z-50 flex flex-col bg-neutral-100 text-ink sm:inset-x-4 sm:inset-y-auto sm:top-1/2 sm:mx-auto sm:max-h-[92dvh] sm:max-w-[1040px] sm:-translate-y-1/2 sm:rounded-[30px] sm:shadow-card-lg"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-neutral-300 py-2 pr-2 pl-5 sm:pl-7">
-              <Dialog.Title className="m-0 text-[26px] tracking-[-0.03em]">{title}</Dialog.Title>
-              <Dialog.Close asChild>
-                <Button variant="ghost" aria-label="Close" className="size-11 px-0">
-                  <XIcon size={18} />
-                </Button>
-              </Dialog.Close>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 sm:px-7">
-              {!shown ? (
-                <ComposeForm
-                  startWith={kind}
-                  onSend={(draft) => withTraveller((you) => setShownId(send(draft, you.id)))}
-                />
-              ) : isReview ? (
-                <ReviewForm
-                  key={shown.id}
-                  slug={slug}
-                  upload={review}
-                  original={shown.draft}
-                  draft={reviews[shown.id] ?? toReviewDraft(review)}
-                  onChange={(draft) => setReviews((all) => ({ ...all, [shown.id]: draft }))}
-                  onAdded={(count) => {
-                    setIsOpen(false);
-                    setAdded(`Added ${count} ${count === 1 ? "item" : "items"} to the trip.`);
-                    forget(shown.id);
-                    checkTrip();
-                  }}
-                  onDiscard={async () => {
-                    await discard(shown);
-                    setIsOpen(false);
-                  }}
-                />
-              ) : message ? (
-                <Outcome
-                  key={shown.id}
-                  body={message.body}
-                  onRetry={
-                    message.canRetry && shown.draft
-                      ? () => {
-                          const { draft } = shown;
-                          if (!draft) return;
-                          withTraveller((you) => {
-                            setShownId(send(draft, you.id));
-                            // Failing to tidy up the old one only leaves it listed.
-                            discard(shown).catch(() => {});
-                          });
-                        }
-                      : undefined
+      <FormDialog title={title} isOpen={isOpen} onOpenChange={setIsOpen}>
+        {!shown ? (
+          <ComposeForm
+            startWith={kind}
+            onSend={(draft) => withTraveller((you) => setShownId(send(draft, you.id)))}
+          />
+        ) : isReview ? (
+          <ReviewForm
+            key={shown.id}
+            slug={slug}
+            upload={review}
+            original={shown.draft}
+            draft={reviews[shown.id] ?? toReviewDraft(review)}
+            onChange={(draft) => setReviews((all) => ({ ...all, [shown.id]: draft }))}
+            onAdded={(count) => {
+              setIsOpen(false);
+              setAdded(`Added ${count} ${count === 1 ? "item" : "items"} to the trip.`);
+              forget(shown.id);
+              checkTrip();
+            }}
+            onDiscard={async () => {
+              await discard(shown);
+              setIsOpen(false);
+            }}
+          />
+        ) : message ? (
+          <Outcome
+            key={shown.id}
+            body={message.body}
+            onRetry={
+              message.canRetry && shown.draft
+                ? () => {
+                    const { draft } = shown;
+                    if (!draft) return;
+                    withTraveller((you) => {
+                      setShownId(send(draft, you.id));
+                      // Failing to tidy up the old one only leaves it listed.
+                      discard(shown).catch(() => {});
+                    });
                   }
-                  onStartAgain={() => {
-                    setShownId(null);
-                    discard(shown).catch(() => {});
-                  }}
-                />
-              ) : (
-                <Working key={shown.id} />
-              )}
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+                : undefined
+            }
+            onStartAgain={() => {
+              setShownId(null);
+              discard(shown).catch(() => {});
+            }}
+          />
+        ) : (
+          <Working key={shown.id} />
+        )}
+      </FormDialog>
     </div>
   );
 }

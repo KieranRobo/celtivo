@@ -13,7 +13,7 @@ const STUCK_AFTER_MINUTES = 5;
  *
  * Whatever the page shows belongs in here, or open pages won't notice it changing. Rows that are only
  * written when something visible changes go in by id and xmin, the transaction that last wrote them,
- * so no reference or door code is hashed. inbound_emails also holds job state, so its
+ * so no reference or door code is hashed. Deleted items are left out, as on the page. inbound_emails also holds job state, so its
  * rows go in by column. Raw email keys are random and never shown, which keeps anyone from testing guesses
  * at a subject's hidden reference against the hash.
  *
@@ -30,11 +30,13 @@ export async function getTripStatus(slug: string): Promise<TripStatus | null> {
         (select jsonb_agg(jsonb_build_array(m.id, m.xmin::text) order by m.id)
            from travellers m where m.trip_id = t.id),
         (select jsonb_agg(jsonb_build_array(i.id, i.xmin::text) order by i.id)
-           from trip_items i where i.trip_id = t.id),
+           from trip_items i where i.trip_id = t.id and i.deleted_at is null),
         (select jsonb_agg(jsonb_build_array(p.id, p.xmin::text) order by p.id)
-           from trip_item_people p join trip_items i on i.id = p.item_id where i.trip_id = t.id),
+           from trip_item_people p join trip_items i on i.id = p.item_id
+           where i.trip_id = t.id and i.deleted_at is null),
         (select jsonb_agg(jsonb_build_array(s.id, s.xmin::text) order by s.id)
-           from flight_segments s join trip_items i on i.id = s.item_id where i.trip_id = t.id),
+           from flight_segments s join trip_items i on i.id = s.item_id
+           where i.trip_id = t.id and i.deleted_at is null),
         (select jsonb_agg(jsonb_build_array(
                   e.id, e.raw_key, e.subject, e.header_from, e.header_from_name, e.envelope_from,
                   e.received_at, e.missing_parts,

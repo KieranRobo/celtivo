@@ -136,7 +136,7 @@ Built for flights in 2b, and for any kind of trip item since 2c. Code is in
   (`EXTRACTION_DAILY_AI_CAP`; over it, emails wait an hour), and text capped at 100k characters.
   Set a spend limit in the Anthropic Console too. Every call is logged in `ai_calls`.
 - Reading again: `pnpm inbound:reread <email-id>` puts a stored email back in the queue, and the new
-  reading replaces its items. It only works while the raw email exists (30 days).
+  reading replaces its items, except any [edited or deleted](./trip-page.md#editing-and-deleting) on the trip. It only works while the raw email exists (30 days).
 
 **Model:** `claude-haiku-5-5` by default (`EXTRACTION_MODEL` to change), at effort `medium`.
 Chosen for cost before accuracy has been measured on real emails, which is still to do. `pnpm extract`

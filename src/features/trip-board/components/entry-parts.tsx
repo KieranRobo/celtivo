@@ -1,5 +1,6 @@
 import { HourglassMediumIcon } from "@phosphor-icons/react/ssr";
 
+import { EditButton } from "@/features/item-editing/components/edit-button";
 import { ItemDetails } from "@/features/trip-items/components/item-details";
 import { joined } from "@/features/trip-items/format";
 import { whoFor } from "@/features/trip-items/people";
@@ -97,12 +98,13 @@ export function Gap({ entry, above }: { entry: BoardEntry; above: BoardEntry | n
 export function CheckThis({ item }: { item: SharedTripItem }) {
   if (!item.needsCheck) return null;
   return (
-    <p className="relative m-0 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-[1.35]">
+    <div className="relative m-0 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] leading-[1.35]">
       <span className="rounded-full border-2 border-current px-2 text-[13px] font-bold">
         Check this
       </span>
       {item.duplicateNote}
-    </p>
+      <EditButton item={item} />
+    </div>
   );
 }
 

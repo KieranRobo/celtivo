@@ -52,6 +52,56 @@ test("ticket numbers in a new item are kept for the uploader only", async ({ pag
   await expect(page.locator("body")).not.toContainText(PRIVATE);
 });
 
+test("editing an item stored earlier neither shows its ticket numbers nor loses them", async ({
+  page,
+  request,
+}) => {
+  const slug = await createTrip(request);
+  await storeCoach(slug);
+  await storeCoach(slug);
+  const stored = () =>
+    query(
+      `select i.id, i.title, i.summary, i.details, i.private_details, i.version from trip_items i
+       join trips t on t.id = i.trip_id where t.slug = $1 order by i.version desc, i.id`,
+      [slug],
+    );
+  const [{ id }, other] = await stored();
+  const view = await (await request.get(`/api/trips/${slug}/items/${id}`)).text();
+  expect(view).toContain("Coach to the hotel");
+  expect(view).not.toMatch(PRIVATE);
+
+  await openTrip(page, slug);
+  const card = page.locator(`[data-live="item-${id}"]`).first();
+  await card.getByText("Details", { exact: true }).click();
+  await card.getByRole("button", { name: /^Edit / }).click();
+  const form = page.getByRole("dialog", { name: "Edit" });
+  await form.getByLabel("Title").fill("Coach to the mountains");
+  await form.getByLabel("Summary").fill("Be there early.");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toBeHidden();
+
+  const [edited, untouched] = await stored();
+  expect(edited).toMatchObject({ title: "Coach to the mountains", summary: "Be there early." });
+  // The voucher is still in the details, which nobody touched.
+  expect(edited.details).toHaveLength(2);
+  const kept = (edited.private_details as { value: string }[]).map(({ value }) => value);
+  expect(kept.sort()).toEqual(["B00000002", "B00000003"]);
+  // Another item's own voucher isn't this edit's to remove.
+  expect(untouched.id).toBe(other.id);
+  expect(JSON.stringify(untouched.details)).toContain("PR000001");
+  expect(await (await request.get(`/trip/${slug}`)).text()).not.toMatch(PRIVATE);
+});
+
+async function query(text: string, values: string[]) {
+  const client = new Client({ connectionString: e2eEnv().DATABASE_URL });
+  await client.connect();
+  try {
+    return (await client.query(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
 /** As an item was saved before ticket numbers were taken out of its text. */
 async function storeCoach(slug: string) {
   const client = new Client({ connectionString: e2eEnv().DATABASE_URL });

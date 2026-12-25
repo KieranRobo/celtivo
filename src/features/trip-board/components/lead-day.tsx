@@ -18,9 +18,17 @@ export function LeadDay({ board, lead, view }: { board: Board; lead: BoardEntry;
           <DayHeading date={lead.date} today={view.today} />
         </div>
       )}
-      <EntryCard entry={lead} view={view} label={leadLabel(board)} isOn={isLeadOn} size="lg" />
+      {/* Keyed, or one thing's open details would pass to whatever takes its place. */}
+      <EntryCard
+        key={lead.key}
+        entry={lead}
+        view={view}
+        label={leadLabel(board)}
+        isOn={isLeadOn}
+        size="lg"
+      />
       {next && (
-        <div>
+        <div key={next.key}>
           <Gap entry={next} above={lead} />
           <EntryCard entry={next} view={view} label={isLeadOn ? "Next" : "After that"} size="md" />
         </div>

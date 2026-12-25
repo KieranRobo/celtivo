@@ -1,6 +1,7 @@
 import type { ReviewItem, TripItem } from "@/features/extraction/items/schema";
 import { log, type Fields } from "@/lib/log";
 
+import { changedFields } from "./changed-fields";
 import { hideMoney, hider } from "./secrets";
 
 /**
@@ -95,24 +96,4 @@ export function editedFields(read: ReviewItem[], sent: ReviewItem[]): string[] {
       .reduce<string[] | null>((a, b) => (a && a.length <= b.length ? a : b), null),
   );
   return [...new Set(edits.flatMap((names) => names ?? []))];
-}
-
-const changedFields = (a: ReviewItem, b: ReviewItem) =>
-  [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
-    (key) => JSON.stringify(sorted(a, key)) !== JSON.stringify(sorted(b, key)),
-  );
-
-/** A field's value with its keys in order, as the browser may send them back in another. */
-function sorted(item: object, key: string): unknown {
-  const sort = (value: unknown): unknown =>
-    Array.isArray(value)
-      ? value.map(sort)
-      : value && typeof value === "object"
-        ? Object.fromEntries(
-            Object.entries(value)
-              .sort(([x], [y]) => x.localeCompare(y))
-              .map(([name, inner]) => [name, sort(inner)]),
-          )
-        : value;
-  return sort((item as Record<string, unknown>)[key]);
 }

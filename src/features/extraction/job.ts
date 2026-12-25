@@ -167,7 +167,7 @@ async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItem
 
     logItems("item.read", items, () => ({}));
 
-    const { added, matched, replaced } = await db.transaction(async (tx) => {
+    const { added, matched, left, replaced } = await db.transaction(async (tx) => {
       const saved = await replaceEmailItems(tx, context, items);
       await tx
         .update(inboundEmails)
@@ -193,10 +193,14 @@ async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItem
     for (const { id, item } of matched) {
       log.info("item.already_on_trip", { matches: id, category: item.category });
     }
+    for (const { id, item, because } of left) {
+      log.info("item.left_alone", { item: id, category: item.category, because });
+    }
     log.info("email.read", {
       result: items.length > 0 ? "extracted" : "ignored",
       added: added.length,
       already_on_trip: matched.length,
+      left_alone: left.length,
       replaced,
       missing: missing.length,
       calls,
