@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => {
 });
 
 const slug = "ski-k3x9q";
-const travellers = [{ id: "t1", name: "Kieran", inboundAddress: "ski-kieran-7hd2kq9x@x" }];
+const travellers = [{ id: "t1", name: "Sam", inboundAddress: "ski-sam-7hd2kq9x@x" }];
 const dinner = item("i1", {
   category: "food",
   title: "Casa Falsa",
