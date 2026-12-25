@@ -16,6 +16,9 @@ import { alreadyOnTrip, duplicateNote, likelyMatches, type Matchable } from "./d
 import type { FlightLeg, SharedTripItem, TripItemMatch } from "./schema";
 import type { Secrets } from "./secrets";
 
+/** What was saved, for the log. That has to wait until the transaction commits. */
+export type AddedItem = { id: string; item: TripItem };
+
 /**
  * Saves what an email yielded in place of anything it yielded before, leaving out items the
  * trip already has from elsewhere. Items added from an upload are never touched.
@@ -24,7 +27,7 @@ export async function replaceEmailItems(
   tx: Transaction,
   { tripId, emailId }: { tripId: string; emailId: string },
   items: TripItem[],
-): Promise<{ added: number; matched: number }> {
+): Promise<{ added: AddedItem[]; matched: AddedItem[]; replaced: number }> {
   // One email at a time per trip, or two copies of a confirmation could both find no match.
   await lockTrip(tx, tripId);
   const onTrip = await itemsOnTrip(tx, tripId);
@@ -34,15 +37,20 @@ export async function replaceEmailItems(
   // the email again must not take that upload for its item, which would then vanish.
   const own = onTrip.filter((item) => item.sourceEmailId === emailId);
   const uploaded = onTrip.filter((item) => item.sourceUploadId !== null);
-  const keptApart = new Set([...alreadyOnTrip(uploaded, own)].map((index) => uploaded[index].id));
-
-  const matched = alreadyOnTrip(
-    items.map(matchable),
-    onTrip.filter((item) => item.sourceEmailId !== emailId && !keptApart.has(item.id)),
+  const keptApart = new Set(
+    [...alreadyOnTrip(uploaded, own).keys()].map((index) => uploaded[index].id),
   );
-  const added = items.filter((_, index) => !matched.has(index));
-  for (const item of added) await insertItem(tx, tripId, { sourceEmailId: emailId }, item);
-  return { added: added.length, matched: matched.size };
+
+  const others = onTrip.filter((item) => item.sourceEmailId !== emailId && !keptApart.has(item.id));
+  const matches = alreadyOnTrip(items.map(matchable), others);
+  const added: AddedItem[] = [];
+  const matched: AddedItem[] = [];
+  for (const [index, item] of items.entries()) {
+    const match = matches.get(index);
+    if (match !== undefined) matched.push({ id: others[match].id, item });
+    else added.push({ id: await insertItem(tx, tripId, { sourceEmailId: emailId }, item), item });
+  }
+  return { added, matched, replaced: own.length };
 }
 
 /** Adds what an uploader confirmed. They've checked it, so nothing is left to flag. */
@@ -50,11 +58,14 @@ export async function addUploadItems(
   tx: Transaction,
   { tripId, uploadId }: { tripId: string; uploadId: string },
   items: TripItem[],
-) {
+): Promise<AddedItem[]> {
+  const added: AddedItem[] = [];
   for (const item of items) {
     const source = { sourceUploadId: uploadId, status: "confirmed" as const };
-    await insertItem(tx, tripId, source, { ...item, issues: [] });
+    const checked = { ...item, issues: [] };
+    added.push({ id: await insertItem(tx, tripId, source, checked), item: checked });
   }
+  return added;
 }
 
 /**
@@ -132,7 +143,7 @@ async function insertItem(
   tripId: string,
   source: Pick<NewItem, "sourceEmailId" | "sourceUploadId" | "status">,
   item: TripItem,
-) {
+): Promise<string> {
   const [{ id }] = await tx
     .insert(tripItems)
     .values({
@@ -189,6 +200,7 @@ async function insertItem(
       })),
     );
   }
+  return id;
 }
 
 /** The shared columns of a flight: it starts with its first leg and ends with its last. */

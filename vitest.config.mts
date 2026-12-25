@@ -9,5 +9,7 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "workers/**/*.test.ts"],
     css: false,
+    // The app logs a lot; show it only for tests that fail.
+    silent: "passed-only",
   },
 });

@@ -3,8 +3,10 @@ import path from "node:path";
 
 import { AwsClient } from "aws4fetch";
 
+import { LoggableError } from "@/lib/loggable-error";
+
 /** The stored raw message is gone: expired by the bucket's 30-day lifecycle, or deleted. */
-export class RawEmailMissing extends Error {}
+export class RawEmailMissing extends LoggableError {}
 
 export type RawEmailStore = { read(key: string): Promise<Uint8Array> };
 
@@ -42,7 +44,9 @@ function r2Store(
       if (!response.ok) {
         // R2's XML error names the cause: SignatureDoesNotMatch, InvalidAccessKeyId, AccessDenied…
         const code = /<Code>([^<]+)<\/Code>/.exec(await response.text())?.[1];
-        throw new Error(`R2 answered ${response.status}${code ? ` (${code})` : ""} for ${key}`);
+        throw new LoggableError(
+          `R2 answered ${response.status}${code ? ` (${code})` : ""} for ${key}`,
+        );
       }
       return new Uint8Array(await response.arrayBuffer());
     },

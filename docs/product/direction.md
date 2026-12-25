@@ -177,3 +177,4 @@ separate project.
 | 2026-12-24 | The list of names replaces the group size question             | The two could disagree, and "6 of 9 added" needs names                           |
 | 2026-12-24 | Open trip pages poll for changes; nothing is pushed            | One cheap query, no open connections to manage, and it survives restarts         |
 | 2026-12-24 | Hold page updates while an upload is unfinished                | A refresh can become a full reload, which would lose what's typed                |
+| 2026-12-25 | Logs follow a trip by its id; `LOG_CONTENT=on` adds content    | Shows each step while testing, without private data unless asked for             |

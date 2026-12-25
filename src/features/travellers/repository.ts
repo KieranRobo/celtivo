@@ -4,6 +4,7 @@ import { db, type Transaction } from "@/db";
 import { travellers, trips } from "@/db/schema";
 import { lockTrip } from "@/features/ai-usage/repository";
 import { inboundAddress, inboundToken } from "@/features/inbound/address";
+import { log, tagLog } from "@/lib/log";
 
 import { MAX_TRAVELLERS, type Traveller, type TravellerRefusal } from "./schema";
 
@@ -62,7 +63,8 @@ export async function addTraveller(
   slug: string,
   name: string,
 ): Promise<Traveller | TravellerRefusal> {
-  return changeList(slug, async (tx, trip) => {
+  let isBack = false;
+  const result = await changeList(slug, async (tx, trip) => {
     if (await isTaken(tx, trip.id, name)) return "name-taken";
     const [{ going }] = await tx
       .select({ going: count() })
@@ -74,6 +76,7 @@ export async function addTraveller(
       columns: { id: true },
       where: and(eq(travellers.tripId, trip.id), hasName(name), isNotNull(travellers.removedAt)),
     });
+    isBack = removed !== undefined;
     const [row] = removed
       ? await tx
           .update(travellers)
@@ -86,6 +89,10 @@ export async function addTraveller(
           .returning();
     return toTraveller(trip, row);
   });
+  if (typeof result !== "string") {
+    log.info("traveller.added", { traveller: result.id, back_again: isBack });
+  }
+  return result;
 }
 
 /** Their address changes to match, but mail to the old one still reaches them. */
@@ -94,7 +101,7 @@ export async function renameTraveller(
   id: string,
   name: string,
 ): Promise<Traveller | TravellerRefusal> {
-  return changeList(slug, async (tx, trip) => {
+  const result = await changeList(slug, async (tx, trip) => {
     if (await isTaken(tx, trip.id, name, id)) return "name-taken";
     const [row] = await tx
       .update(travellers)
@@ -103,6 +110,8 @@ export async function renameTraveller(
       .returning();
     return row ? toTraveller(trip, row) : "not-found";
   });
+  if (typeof result !== "string") log.info("traveller.renamed", { traveller: id });
+  return result;
 }
 
 /** Takes someone off the list. The row stays, so what they added keeps their name. */
@@ -110,7 +119,7 @@ export async function removeTraveller(
   slug: string,
   id: string,
 ): Promise<"removed" | TravellerRefusal> {
-  return changeList(slug, async (tx, trip) => {
+  const result = await changeList(slug, async (tx, trip) => {
     const [row] = await tx
       .update(travellers)
       .set({ removedAt: sql`now()` })
@@ -118,6 +127,8 @@ export async function removeTraveller(
       .returning({ id: travellers.id });
     return row ? "removed" : "not-found";
   });
+  if (result === "removed") log.info("traveller.removed", { traveller: id });
+  return result;
 }
 
 const hasName = (name: string) => sql`lower(${travellers.name}) = lower(${name})`;
@@ -141,6 +152,7 @@ async function changeList<T>(
       where: eq(trips.slug, slug),
     });
     if (!trip) return "not-found";
+    tagLog({ trip: trip.id });
     await lockTrip(tx, trip.id);
     return change(tx, trip);
   });

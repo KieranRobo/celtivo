@@ -156,8 +156,41 @@ Anything new shown on the page must be added to the query there. Design:
 Optional: `EXTRACTION_MODEL` (default `claude-haiku-5-5`), `EXTRACTION_DAILY_AI_CAP` (default
 50 Claude calls per trip per day, for emails and uploads together; pages have
 their own limit of 30), `TRIP_PAGE=off`, `EXTRACTION_JOB=off` (stops both reading emails and arranging pages). Each email's outcome and error are on its
-`inbound_emails` row, every Claude call and its cost is in `ai_calls`, and the server log has a line per
-email.
+`inbound_emails` row, every Claude call and its cost is in `ai_calls`, and the server log follows each email
+step by step.
+
+## Debugging with logs
+
+The server logs one line per event, as `event key=value` (`src/lib/log.ts`). In production they're in Dokploy,
+under the app's **Logs**. Search for a trip's id to see everything that happened to it, in order:
+
+```
+trip.created req=611dfa3c trip=9f27… travellers=2 has=name,destination
+upload.started req=91c8… trip=9f27… upload=49b3… kind=text chars=17 max_calls=2
+claude.call req=91c8… trip=9f27… upload=49b3… reading=text in=4210 out=890 cost=0.000866 ms=5120 stop=end_turn
+item.read req=91c8… trip=9f27… upload=49b3… category=stay has=provider,location,start lacks=end issues=end
+upload.confirmed req=7245… trip=9f27… upload=49b3… read=1 added=1 edited=endsLocal
+item.added req=7245… trip=9f27… upload=49b3… item=7c5d… category=stay
+```
+
+- **Finding the id:** logs never hold the trip's link, because it opens the trip. Look it up with
+  `select id from trips where slug = '<the last part of the link>'`.
+- **Ids:** `trip`, `upload`, `email`, `item` and `traveller` are database ids. `req` ties together the lines of
+  one request, and `request` on a `claude.call` is Anthropic's request id. Email read by the job has no `req`.
+- **Events:** `request` closes every request that changes something, with its status and, if it was turned down,
+  `refused`. The rest are named after what they're about: `trip.*`, `traveller.*`, `upload.*`, `email.*`,
+  `item.*`, `claude.*`, `page.viewed`. `app.started` lists the settings in use.
+- **Problems:** search for `level=warn` or `level=error`.
+- **Not logged:** health checks, and polling by open pages unless it fails.
+- **Lost on redeploy:** Dokploy shows only the running container's logs.
+- **The Email Worker** logs to Cloudflare, with the same `key` as the app's `email.received`.
+
+`LOG_CONTENT=on` adds what items say: titles, dates, places and values that failed a check. References, private
+details and prices are hidden in them, as on the trip page, but that can miss one. **Turn it off before anyone
+else uses the app.**
+
+When adding a line: log ids and field names, never a slug, address, token or an error's message (use
+`describeError`), and log a database change only once its transaction has committed.
 
 ## Stack
 
