@@ -1,13 +1,17 @@
 import type { Detail, FlightLeg, LegEnd, Price } from "@/features/trip-items/schema";
-import { currencyDecimals, hideInItem, hider, isPriceDetail } from "@/features/trip-items/secrets";
+import {
+  bookingNumbersIn,
+  currencyDecimals,
+  hideInItem,
+  hider,
+  isPriceDetail,
+} from "@/features/trip-items/secrets";
 
 import { isTimeZone, normalizeLocalTime, zonedTimeToInstant } from "../time";
 import type { FlightItem, GeneralItem, RawFlight, RawItem, RawLegEnd, TripItem } from "./schema";
 
 // Structured outputs guarantee the shape of Claude's answer, not its sense. These checks blank
 // a field that can't be right, keep the item, and say what happened in `issues`.
-
-export const PRIVATE_IN_SHARED = "private value in shared text";
 
 /** Checks everything read from one source, then hides private values across all of it. */
 export function validateItems(flights: RawFlight[], items: RawItem[]): TripItem[] {
@@ -193,22 +197,42 @@ function price(raw: string, issues: string[]): Price | null {
 const CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
 
 /**
- * Hides references, prices and private values in any text the group reads. One item's code can
- * turn up in another item's summary, so every item is searched for every item's secrets.
+ * Hides references, prices, private values and ticket numbers in any text the group reads. One item's
+ * code can turn up in another item's summary, so every item is searched for every item's secrets.
  */
 function hideSecrets(items: TripItem[]): TripItem[] {
+  const numbers = items.map(bookingNumbersIn);
+  const kept = items.map((item, index) => keepNumbers(item, numbers[index]));
   const hide = hider({
-    references: items.map((item) => item.reference),
-    privateValues: items.flatMap((item) =>
+    references: [
+      ...items.map((item) => item.reference),
+      ...numbers.flat().map(({ value }) => value),
+    ],
+    privateValues: kept.flatMap((item) =>
       item.category === "flight" ? [] : item.privateDetails.map(({ value }) => value),
     ),
     prices: items.map((item) => item.price),
   });
 
-  return items.map((item) => {
-    const safe: TripItem = hideInItem(item, hide);
-    return JSON.stringify(safe) === JSON.stringify(item)
-      ? item
-      : { ...safe, issues: [...safe.issues, PRIVATE_IN_SHARED] };
+  return kept.map((item) => {
+    const safe = hideInItem(item, hide);
+    // Like a detail that repeats the price, one that's only a number goes without a word.
+    const left = safe.details.length === item.details.length ? item.details : safe.details;
+    return JSON.stringify(safe) === JSON.stringify({ ...item, details: left })
+      ? safe
+      : { ...safe, issues: [...safe.issues, "private value in shared text"] };
   });
+}
+
+/** Moves ticket numbers found in shared text to the private details. A flight has nowhere to keep them. */
+function keepNumbers(item: TripItem, numbers: Detail[]): TripItem {
+  if (item.category === "flight") return item;
+  const known = new Set(
+    [item.reference, ...item.privateDetails.map(({ value }) => value)].map(squash),
+  );
+  const added = numbers
+    .filter(({ value }) => !known.has(squash(value)))
+    // In one piece, or "4839 201 176" would later hide any 4839, as with a password's parts.
+    .map(({ label, value }) => ({ label, value: value.replace(/\s+/g, "") }));
+  return { ...item, privateDetails: [...item.privateDetails, ...added] };
 }

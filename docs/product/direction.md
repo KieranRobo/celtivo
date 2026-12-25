@@ -182,6 +182,7 @@ separate project.
 | 2026-12-24 | Clash alerts return only if real trips show the need           | Two of five trips with a missed clash, then 19 of 20 found with no wrong facts     |
 | 2026-12-24 | Keep the unused `trip_pages` table for one release             | Dropping it in the same deploy would break the old version and rollback            |
 | 2026-12-25 | Logs follow a trip by its id; `LOG_CONTENT=on` adds content    | Shows each step while testing, without private data unless asked for               |
+| 2026-12-25 | Hide every ticket number, found by the words around it         | One booking can hold several, and hiding all codes would lose flights and stops    |
 | 2026-12-25 | Anyone in the group can edit or delete any item                | Without accounts a rule about who couldn't be enforced; mistakes get fixed fastest |
 | 2026-12-25 | Deletes are recoverable: the row stays, with Undo after        | No "are you sure?", and reading an email again can't bring the item back           |
 | 2026-12-25 | Editors see that a private value exists, never what it is      | A picked name isn't a login; they can still replace or clear it                    |

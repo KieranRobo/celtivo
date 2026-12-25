@@ -27,7 +27,14 @@ import {
   type SharedTripItem,
   type TripItemMatch,
 } from "./schema";
-import { hideInItem, hider, type Secrets } from "./secrets";
+import {
+  bookingNumbersIn,
+  hideInItem,
+  hider,
+  sharedTextFields,
+  valueHider,
+  type Secrets,
+} from "./secrets";
 
 /** Deleted items keep their row, so every query that lists items for people needs this. */
 const isLive = isNull(tripItems.deletedAt);
@@ -146,10 +153,11 @@ export async function matchesOnTrip(
   items: TripItem[],
 ): Promise<TripItemMatch[][]> {
   const onTrip = (await allItems(tx, tripId)).filter((item) => !item.deletedAt);
+  const hide = hider(await listTripSecrets(tripId, tx));
   return items.map((item) =>
     likelyMatches(matchable(item), onTrip).map((index) => {
       const { id, title, starts } = onTrip[index];
-      return { id, title, startsLocal: starts.at(0) ?? null };
+      return { id, title: hide(title), startsLocal: starts.at(0) ?? null };
     }),
   );
 }
@@ -379,7 +387,7 @@ export async function setDeleted(tx: Transaction, id: string, isDeleted: boolean
  * value wherever it turns up only while an item still has it, so clearing one would otherwise reveal it.
  */
 export async function hideForGood(tx: Transaction, tripId: string, dropped: Secrets) {
-  const hide = hider(dropped);
+  const hide = valueHider(dropped);
   const items = await tx
     .select({
       id: tripItems.id,
@@ -393,11 +401,20 @@ export async function hideForGood(tx: Transaction, tripId: string, dropped: Secr
     .from(tripItems)
     .where(eq(tripItems.tripId, tripId));
   for (const item of items) {
-    const { id, ...text } = hideInItem(item, hide);
-    if (changedFields(item, { id, ...text }).length > 0) {
+    const safe = {
+      ...item,
+      details: item.details.map(({ label, value }) => ({ label: hide(label), value: hide(value) })),
+    };
+    for (const field of sharedTextFields) {
+      const text = item[field];
+      if (text) Object.assign(safe, { [field]: hide(text) });
+    }
+    if (changedFields(item, safe).length > 0) {
+      const { id, ...text } = safe;
       await tx.update(tripItems).set(text).where(eq(tripItems.id, id));
     }
   }
+  await hideInNames(tx, tripId, dropped);
   const emails = await tx
     .select({ id: inboundEmails.id, subject: inboundEmails.subject })
     .from(inboundEmails)
@@ -407,6 +424,46 @@ export async function hideForGood(tx: Transaction, tripId: string, dropped: Secr
     if (safe !== subject) {
       await tx.update(inboundEmails).set({ subject: safe }).where(eq(inboundEmails.id, id));
     }
+  }
+}
+
+/** The same for people's names and airlines. A private value can be someone's name, which stays. */
+async function hideInNames(tx: Transaction, tripId: string, dropped: Secrets) {
+  const hide = valueHider(dropped);
+  const hideInName = valueHider({ ...dropped, privateValues: [] });
+  const people = await tx
+    .select({
+      itemId: tripItemPeople.itemId,
+      position: tripItemPeople.position,
+      name: tripItemPeople.nameAsWritten,
+    })
+    .from(tripItemPeople)
+    .innerJoin(tripItems, eq(tripItems.id, tripItemPeople.itemId))
+    .where(eq(tripItems.tripId, tripId));
+  for (const { itemId, position, name } of people) {
+    const nameAsWritten = hideInName(name);
+    if (nameAsWritten === name) continue;
+    await tx
+      .update(tripItemPeople)
+      .set({ nameAsWritten })
+      .where(and(eq(tripItemPeople.itemId, itemId), eq(tripItemPeople.position, position)));
+  }
+  const legs = await tx
+    .select({
+      itemId: flightSegments.itemId,
+      position: flightSegments.position,
+      airline: flightSegments.airline,
+    })
+    .from(flightSegments)
+    .innerJoin(tripItems, eq(tripItems.id, flightSegments.itemId))
+    .where(eq(tripItems.tripId, tripId));
+  for (const { itemId, position, airline } of legs) {
+    const safe = airline && hide(airline);
+    if (safe === airline) continue;
+    await tx
+      .update(flightSegments)
+      .set({ airline: safe })
+      .where(and(eq(flightSegments.itemId, itemId), eq(flightSegments.position, position)));
   }
 }
 
@@ -537,11 +594,20 @@ function toLeg(segment: typeof flightSegments.$inferSelect): FlightLeg {
   };
 }
 
-/** The trip's items with its private values hidden, wherever another booking repeats them. */
+/**
+ * The trip's items with its private values hidden, wherever another booking repeats them. This also
+ * covers items stored before ticket numbers were kept out of their text.
+ */
 export async function listSharedItems(tripId: string): Promise<SharedTripItem[]> {
   const [items, secrets] = await Promise.all([listTripItems(tripId), listTripSecrets(tripId)]);
   const hide = hider(secrets);
-  return items.map((item) => hideInItem(item, hide));
+  // A private value can be the name a booking is under, which isn't a secret here.
+  const hideInName = hider({ ...secrets, privateValues: [] });
+  return items.map((item) => ({
+    ...hideInItem(item, hide),
+    people: item.people.map(hideInName),
+    legs: item.legs.map((leg) => ({ ...leg, airline: leg.airline && hide(leg.airline) })),
+  }));
 }
 
 /**
@@ -558,11 +624,20 @@ export async function listTripSecrets(
       privateDetails: tripItems.privateDetails,
       minor: tripItems.priceMinor,
       currency: tripItems.priceCurrency,
+      kind: tripItems.kind,
+      title: tripItems.title,
+      summary: tripItems.summary,
+      provider: tripItems.provider,
+      location: tripItems.location,
+      details: tripItems.details,
     })
     .from(tripItems)
     .where(eq(tripItems.tripId, tripId));
   return {
-    references: rows.map((row) => row.reference),
+    references: rows.flatMap((row) => [
+      row.reference,
+      ...bookingNumbersIn(row).map(({ value }) => value),
+    ]),
     privateValues: rows.flatMap((row) => row.privateDetails.map(({ value }) => value)),
     prices: rows.map(({ minor, currency }) =>
       minor !== null && currency ? { minor, currency } : null,

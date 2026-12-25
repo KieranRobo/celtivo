@@ -218,7 +218,9 @@ The real cost risk is abuse or a reprocessing bug, not normal use:
 - **Prompt injection:** email content is data. The extraction call has no tools and its output is
   validated against the schema; nothing in an email can trigger an action.
 - **Show extracted fields only.** The group never sees the raw email. Booking references are
-  hidden behind a tap and visible only to the travellers on that booking and the forwarder.
+  hidden behind a tap and visible only to the travellers on that booking and the forwarder. Ticket,
+  voucher and other booking numbers count as references
+  ([how they're found](./trip-page.md#ticket-numbers-in-shared-text)).
 - **Data minimisation:** don't store passport numbers or payment card fragments at all; strip
   them before storage where possible.
 - **Uploads are never stored.** Screenshots and pasted text are held in memory while they're read. What was

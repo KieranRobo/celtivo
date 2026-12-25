@@ -203,6 +203,60 @@ describe("private values in text the group reads", () => {
   });
 });
 
+describe("ticket numbers stored in shared text before they were kept out of it", () => {
+  const old = {
+    ...stay,
+    title: "Hotel Falso, ticket B00000002",
+    summary: "Ticket numbers are B00000002 and B00000003.",
+    people: ["Sam Smith", "Jo, ticket B00000002"],
+    details: [
+      { label: "Voucher", value: "PR000001" },
+      { label: "Breakfast", value: "Included" },
+    ],
+  } as TripItem;
+
+  it("aren't in the form, and stay stored when left alone", () => {
+    expect(JSON.stringify(toEditView(old, 0, secrets))).not.toMatch(/B0000|PR000/);
+    expect(edit(old, () => {})).toEqual({ item: old, problems: [], isTextHidden: false });
+  });
+
+  it("move to the private details when the text around them changes", () => {
+    const { item, isTextHidden } = edit(old, (view) => {
+      Object.assign(view.item, { summary: "Three nights." });
+      view.item.details[0].value = "Not included";
+    });
+    expect(item).toMatchObject({
+      title: "Hotel Falso, ticket B00000002",
+      summary: "Three nights.",
+      people: ["Sam Smith", "Jo, ticket B00000002"],
+      details: [{ label: "Breakfast", value: "Not included" }],
+    });
+    const values = item.category === "flight" ? [] : item.privateDetails.map(({ value }) => value);
+    expect(values).toEqual(["in the porch", "sardinas2027", "B00000003", "PR000001"]);
+    expect(isTextHidden).toBe(false);
+    expect(droppedSecrets(old, item)?.references).toEqual(["B00000003", "PR000001"]);
+  });
+
+  it("hides a new one, and keeps it once", () => {
+    const { item, isTextHidden } = edit(stay, (view) => {
+      Object.assign(view.item, { summary: "Voucher number PR000009, booking HIDE1234" });
+    });
+    expect(item).toMatchObject({ summary: "Voucher number [hidden], booking [hidden]" });
+    const values = item.category === "flight" ? [] : item.privateDetails.map(({ value }) => value);
+    expect(values).toEqual(["in the porch", "sardinas2027", "PR000009"]);
+    expect(isTextHidden).toBe(true);
+  });
+
+  it("aren't in a flight's airline either", () => {
+    const stored = structuredClone(flight);
+    if (stored.category === "flight") stored.segments[0].airline = "Fake Air, booking FLYREF1";
+    expect(JSON.stringify(toEditView(stored, 0, secrets))).not.toContain("FLYREF1");
+    expect(edit(stored, ({ item }) => (item.people = ["Jo"])).item).toMatchObject({
+      segments: [{ airline: "Fake Air, booking FLYREF1" }],
+    });
+  });
+});
+
 it("names the private values an edit dropped, to hide them for good", () => {
   expect(droppedSecrets(stay, { ...stay, title: "Other" } as TripItem)).toBeNull();
   const after = { ...stay, reference: "NEW9876", privateDetails: [] } as TripItem;
