@@ -188,13 +188,51 @@ describe("validateItems", () => {
       ],
     ) as [FlightItem, GeneralItem, GeneralItem];
 
-    expect(flown.details).toEqual([{ label: "Check in with", value: "[hidden]" }]);
+    expect(flown).toMatchObject({ details: [], issues: [] });
     expect(stay.title).toBe("Hotel Sol ([hidden])");
     expect(stay.summary).toBe(
       "Password [hidden]. Three nights from 11 June 2027. Call +34 4839201176000.",
     );
     expect(stay.issues).toEqual(["private value in shared text"]);
     expect(other.summary).toBe("WiFi is [hidden].");
+  });
+
+  it("moves ticket and voucher numbers from shared text to the private details", () => {
+    const coach = validItem({
+      title: "Coach to the hotel",
+      reference: "B00000001",
+      summary: "Ticket numbers are B00000001, B00000002 and B00000003. Bus stop 14.",
+      details: [
+        { label: "Voucher", value: "PR000001" },
+        { label: "Order number", value: "4839 201 555" },
+        { label: "Platform", value: "7" },
+      ],
+      privateDetails: [],
+    });
+    expect(coach.summary).toBe("Ticket numbers are [hidden]. Bus stop 14.");
+    expect(coach.details).toEqual([{ label: "Platform", value: "7" }]);
+    expect(coach.privateDetails).toEqual([
+      { label: "Ticket numbers", value: "B00000002" },
+      { label: "Ticket numbers", value: "B00000003" },
+      { label: "Voucher", value: "PR000001" },
+      { label: "Order number", value: "4839201555" },
+    ]);
+  });
+
+  it("doesn't flag an item when all it did was drop a number", () => {
+    const item = validItem({ details: [{ label: "Voucher", value: "PR000001" }] });
+    expect(item).toMatchObject({ details: [], issues: [] });
+  });
+
+  it("hides a number labelled in one item wherever another repeats it", () => {
+    const [, other] = validateItems(
+      [],
+      [
+        { ...hotel, details: [{ label: "Voucher", value: "PR000001" }] },
+        { ...hotel, title: "Dinner PR000001" },
+      ],
+    ) as GeneralItem[];
+    expect(other.title).toBe("Dinner [hidden]");
   });
 });
 

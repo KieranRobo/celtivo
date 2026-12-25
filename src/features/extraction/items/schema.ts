@@ -72,7 +72,11 @@ const item = z.object({
   location: z.string().describe(`Address or meeting point. ${OR_EMPTY}`),
   people: z.array(z.string()).describe("People named on the booking, exactly as written"),
   details: z.array(detail).describe("Any other fact the group would find useful, one per entry"),
-  privateDetails: z.array(detail).describe("Door and lockbox codes, wifi passwords, booking PINs"),
+  privateDetails: z
+    .array(detail)
+    .describe(
+      "Ticket, voucher and order numbers, door and lockbox codes, wifi passwords, booking PINs",
+    ),
   price,
   summary: z.string().describe("One or two plain sentences for the group"),
   endTimeZone: z

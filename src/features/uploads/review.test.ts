@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { RawFlight, RawItem, ReviewItem } from "@/features/extraction/items/schema";
+import type {
+  GeneralItem,
+  RawFlight,
+  RawItem,
+  ReviewItem,
+} from "@/features/extraction/items/schema";
 import { validateItems } from "@/features/extraction/items/validate";
 
 import { checkReviewItems, toReviewItem } from "./review";
@@ -80,5 +85,34 @@ describe("reviewing what was read", () => {
     ]);
     expect(problems).toEqual([]);
     expect(items[0]).toMatchObject({ title: "Ferry [hidden]", summary: "Gate [hidden]" });
+  });
+
+  it("keeps ticket numbers private through confirming, and still shows them to the uploader", () => {
+    const [coach] = validateItems(
+      [],
+      [
+        {
+          ...ferry,
+          reference: "B00000001",
+          summary: "Ticket numbers are B00000001, B00000002 and B00000003.",
+          details: [{ label: "Voucher", value: "PR000001" }],
+        },
+      ],
+    );
+    const shown = toReviewItem(coach) as RawItem;
+    expect(shown.privateDetails.map(({ value }) => value)).toEqual([
+      "5519#",
+      "B00000002",
+      "B00000003",
+      "PR000001",
+    ]);
+
+    // They type one back in where the group reads.
+    const edited = { ...shown, details: [{ label: "Bono", value: "PR000009" }] };
+    const [confirmed] = checkReviewItems([edited]).items;
+    const { reference, privateDetails, ...shared } = confirmed as GeneralItem;
+    expect(JSON.stringify(shared)).not.toMatch(/B0000|PR0000/);
+    expect(reference).toBe("B00000001");
+    expect(privateDetails).toContainEqual({ label: "Bono", value: "PR000009" });
   });
 });
