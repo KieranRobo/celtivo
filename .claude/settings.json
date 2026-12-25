@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(pnpm check)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm format)",
+      "Bash(pnpm format:check)",
+      "Bash(pnpm test:run)",
+      "mcp__dokploy__application-readLogs",
+      "mcp__dokploy__application-search"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(psql *)",
+      "Bash(pnpm dev *)",
+      "Bash(pnpm extract *)",
+      "Bash(pnpm inbound:reread *)",
+      "Bash(pnpm inbound:deploy *)",
+      "mcp__dokploy__application-cancel*",
+      "mcp__dokploy__application-clean*",
+      "mcp__dokploy__application-clear*",
+      "mcp__dokploy__application-create*",
+      "mcp__dokploy__application-delete*",
+      "mcp__dokploy__application-deploy*",
+      "mcp__dokploy__application-disconnect*",
+      "mcp__dokploy__application-drop*",
+      "mcp__dokploy__application-kill*",
+      "mcp__dokploy__application-mark*",
+      "mcp__dokploy__application-move*",
+      "mcp__dokploy__application-one",
+      "mcp__dokploy__application-readAppMonitoring",
+      "mcp__dokploy__application-readTraefikConfig",
+      "mcp__dokploy__application-redeploy*",
+      "mcp__dokploy__application-refresh*",
+      "mcp__dokploy__application-reload*",
+      "mcp__dokploy__application-save*",
+      "mcp__dokploy__application-start*",
+      "mcp__dokploy__application-stop*",
+      "mcp__dokploy__application-update*"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/format.mjs"],
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

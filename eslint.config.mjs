@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "playwright-report/**",
     "test-results/**",
+    // Other checkouts, made by Claude Code inside this one.
+    ".claude/worktrees/**",
   ]),
 ]);
 

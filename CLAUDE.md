@@ -32,7 +32,7 @@ decision is made or a phase moves on, update these docs in the same change.
 
 When investigating how the deployed app behaved, read its logs with the Dokploy MCP
 (`application-readLogs`). Celtivo is the application named "Main App" (`celtivo-frontend-…`);
-"Main Website" is a different project.
+"Main Website" is a different project. To look into one trip, use the `investigate-trip` skill.
 
 - Start from the trip's id (look it up from its slug in the database) and `search` for it. The events are
   explained in the README under "Debugging with logs".
