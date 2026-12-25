@@ -45,6 +45,17 @@ docker run --rm -p 3000:3000 celtivo
 `GET /api/health` returns `{"status":"ok"}` and backs the image's `HEALTHCHECK`. Set
 `PORT` to change the port the server listens on inside the container.
 
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs one job, **Check, build and e2e**, on every pull request and
+every push to `main`: `pnpm check`, `pnpm build`, then `pnpm test:e2e` against a throwaway Postgres, which also
+applies every migration to an empty database.
+
+- It has no secrets and no `ANTHROPIC_API_KEY`, so nothing in it can call Claude.
+- When it fails after the end-to-end tests start, the Playwright report is attached to the run for 7 days.
+- With `CI` set, `pnpm test:e2e` doesn't build the app, so run `pnpm build` first.
+- Dokploy doesn't wait for it: a push to `main` deploys even if CI fails.
+
 ## Database
 
 **Postgres** via **Drizzle ORM** (`pg` driver). Production uses the Postgres service on
