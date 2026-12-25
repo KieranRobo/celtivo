@@ -27,6 +27,15 @@ for (const { name, slug } of [
   });
 }
 
+for (const name of ["Maya", "Jonas"]) {
+  test(`flying apart, as ${name}`, async ({ page }, info) => {
+    await openTrip(page, "fake-apart", name);
+    await capture(page, info, `apart-${name.toLowerCase()}`);
+    await page.getByRole("button", { name: "Who's this for? LGW to BCN" }).click();
+    await capture(page, info, "who-is-on-this", { fullPage: false });
+  });
+}
+
 test("checking an upload", async ({ page, request }, info) => {
   await openTrip(page, await createTrip(request));
   await addText(page, "[fake:several]");

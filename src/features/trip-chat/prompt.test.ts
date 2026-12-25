@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flight, item, leg, stay } from "@/features/trip-items/test-items";
+import { flight, going, item, leg, stay, who } from "@/features/trip-items/test-items";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 
 import { userPrompt, type ChatInput } from "./prompt";
@@ -27,7 +27,7 @@ const prompt = (trip: SharedTripItem[], more: Partial<ChatInput> = {}) =>
       name: "Ski",
       destination: null,
       roughDates: null,
-      travellers: ["Maya", "Jonah"],
+      travellers: going("Maya", "Jonah"),
       items: trip,
       hidden: new Map([["hut", { reference: true, price: false, privateDetails: 2 }]]),
     },
@@ -53,6 +53,13 @@ describe("what Claude is told", () => {
 
   it("says that private values are there, and nothing more", () => {
     expect(prompt(items)).toContain('"savedButHidden":["reference","2 private details"]');
+  });
+
+  it("gives who a plan is for once that's known, not the names on its booking", () => {
+    const hire = item("hire", { people: ["Maya Example"] });
+    expect(prompt([hire])).toContain('"people":["Maya Example"]');
+    expect(prompt([{ ...hire, who: who(["Jonah"]) }])).toContain('"people":["Jonah"]');
+    expect(prompt([{ ...hire, who: who("everyone") }])).toContain('"people":["Maya","Jonah"]');
   });
 
   it("keeps an item on one line, whatever it says", () => {

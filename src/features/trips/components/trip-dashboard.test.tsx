@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InboundEmail } from "@/features/inbound/schema";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 
+import { who } from "@/features/trip-items/test-items";
+
 import type { Trip } from "../schema";
 import { TripDashboard } from "./trip-dashboard";
 
@@ -62,6 +64,7 @@ const ferry: SharedTripItem = {
   endTimeZone: "Africa/Casablanca",
   startsAt: "2027-06-12T07:00:00.000Z",
   people: ["Aoife Byrne"],
+  who: who([], { names: [{ name: "Aoife Byrne", is: null, isRemembered: false }] }),
   addedBy: "Kieran",
   details: [{ label: "Bring", value: "Passport" }],
   legs: [],
@@ -152,7 +155,8 @@ describe("TripDashboard", () => {
       provider: "British Airways",
       startsLocal: "2027-02-06T22:15",
       endsLocal: "2027-02-07",
-      people: ["ROBERTSON/KIERAN MR"],
+      people: ["EXAMPLE/KIERAN MR"],
+      who: who(["t1"], { names: [{ name: "Kieran Example", is: "t1", isRemembered: false }] }),
       needsCheck: true,
       legs: [
         {
@@ -175,7 +179,7 @@ describe("TripDashboard", () => {
     expect(screen.getByRole("heading", { name: "Saturday 6 Feb" })).toBeInTheDocument();
     expect(lead).toHaveTextContent(/22:15.*London Heathrow.*Time not given.*Sun 7 Feb/);
     expect(lead).toHaveTextContent("British Airways · Flight number not given");
-    expect(lead).toHaveTextContent("On the booking: Kieran");
+    expect(lead).toHaveTextContent("Just you");
     expect(screen.getByText("6 Feb 2027 to 7 Feb 2027")).toBeInTheDocument();
     expect(lead).toHaveTextContent("Check this");
   });

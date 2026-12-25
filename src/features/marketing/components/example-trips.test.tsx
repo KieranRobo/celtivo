@@ -29,7 +29,7 @@ describe("ExampleTrips", () => {
     const flight = screen.getByRole("region", { name: "Up next" });
     expect(flight).toHaveTextContent("LGW to BCN");
     expect(flight).toHaveTextContent("London Gatwick");
-    expect(flight).toHaveTextContent("On the booking: Sam, Aoife, Tom");
+    expect(flight).toHaveTextContent("Sam, Aoife and Tom");
     expect(screen.getByRole("region", { name: "Still missing" })).toHaveTextContent(
       /^Still missingPriya has no return flight yet$/,
     );

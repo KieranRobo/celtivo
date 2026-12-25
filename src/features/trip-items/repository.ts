@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import { lockTrip } from "@/features/ai-usage/repository";
 import type { TripItem } from "@/features/extraction/items/schema";
+import { readWhoFacts } from "@/features/whos-on/store";
 
 import { changedFields } from "./changed-fields";
 import {
@@ -41,6 +42,7 @@ import {
   valueHider,
   type Secrets,
 } from "./secrets";
+import { whoOf } from "./who";
 
 /** Deleted items keep their row, so every query that lists items for people needs this. */
 const isLive = isNull(tripItems.deletedAt);
@@ -665,7 +667,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.id);
-  const [people, segments, adders, dismissed] = await Promise.all([
+  const [people, segments, adders, dismissed, facts] = await Promise.all([
     db
       .select()
       .from(tripItemPeople)
@@ -687,6 +689,7 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       )
       .where(eq(tripItems.tripId, tripId)),
     dismissals(db, tripId),
+    readWhoFacts(db, tripId),
   ]);
 
   const items = rows.map((row) => {
@@ -708,6 +711,9 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       const found = openDuplicate(comparable, other.comparable, dismissed);
       return found ? [{ note: found.note, id: other.row.id, version: other.row.version }] : [];
     });
+    const names = people
+      .filter((person) => person.itemId === row.id)
+      .map((person) => person.nameAsWritten);
     return {
       id: row.id,
       category: row.category,
@@ -723,9 +729,13 @@ export async function listTripItems(tripId: string): Promise<SharedTripItem[]> {
       endTimeZone: row.endTimeZone,
       startsAt: row.startsAt?.toISOString() ?? null,
       details: row.details,
-      people: people
-        .filter((person) => person.itemId === row.id)
-        .map((person) => person.nameAsWritten),
+      people: names,
+      who: whoOf(
+        { category: row.category, people: names },
+        facts.choices.get(row.id),
+        facts.travellers,
+        facts.known,
+      ),
       addedBy: adders.find((adder) => adder.itemId === row.id)?.name ?? null,
       legs,
       version: row.version,
@@ -774,6 +784,10 @@ export async function listSharedItems(tripId: string): Promise<SharedTripItem[]>
   return items.map((item) => ({
     ...hideInItem(item, hide),
     people: item.people.map(hideInName),
+    who: {
+      ...item.who,
+      names: item.who.names.map((one) => ({ ...one, name: hideInName(one.name) })),
+    },
     issues: item.issues.map(hide),
     legs: item.legs.map((leg) => ({ ...leg, airline: leg.airline && hide(leg.airline) })),
   }));

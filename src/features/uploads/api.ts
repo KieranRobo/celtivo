@@ -1,3 +1,5 @@
+import type { WhoAnswer } from "@/features/whos-on/schema";
+
 import type { ConfirmOutcome, PendingUpload, ReviewEntry, UploadRefusal } from "./schema";
 import { ensureSecret, savedSecret } from "./secret";
 
@@ -56,14 +58,15 @@ export async function discardUpload(slug: string, id: string) {
 export async function confirmUpload(
   slug: string,
   id: string,
-  entries: ReviewEntry[],
+  entries: (ReviewEntry & { who: WhoAnswer })[],
 ): Promise<ConfirmOutcome> {
   const response = await fetch(urlFor(slug, `/${id}/confirm`), {
     method: "POST",
     headers: { ...bearer(ensureSecret(slug)), "Content-Type": "application/json" },
     body: JSON.stringify({
-      entries: entries.map(({ item, matches }) => ({
+      entries: entries.map(({ item, matches, who }) => ({
         item,
+        who,
         notSameAs: matches.map((match) => match.id),
       })),
     }),

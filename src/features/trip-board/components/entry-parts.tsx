@@ -1,6 +1,7 @@
 "use client";
 
 import { HourglassMediumIcon } from "@phosphor-icons/react/ssr";
+import type { ReactNode } from "react";
 
 import {
   EditButton,
@@ -9,22 +10,22 @@ import {
 } from "@/features/item-editing/components/edit-button";
 import { sentence } from "@/features/item-editing/words";
 import { ItemDetails } from "@/features/trip-items/components/item-details";
-import { joined } from "@/features/trip-items/format";
-import { whoFor } from "@/features/trip-items/people";
+import { capitalised, joined } from "@/features/trip-items/format";
+import { listed } from "@/features/trip-items/who-words";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import { itemKey } from "@/features/trip-live/keep-place";
+import { WhoButton, type WhoTarget } from "@/features/whos-on/components/who-button";
 import { cn } from "@/lib/utils";
 
-import type { BoardEntry } from "../board";
+import type { BoardEntry, Group } from "../board";
 import { journeyOf } from "../journey";
-import { gapBefore, nightsOf, timesOf, whereOf } from "../words";
+import { gapBefore, namesOnBooking, nightsOf, timesOf, whenOf, whereOf, whoIsOn } from "../words";
 import { JourneyTimes, Place } from "./journey-times";
 
 /** What every part of the board needs to know. */
-export type View = {
+export type View = Group & {
   today: string;
   now: number;
-  /** The names of everyone going. */
-  travellers: string[];
   /** Airport names by code. */
   airports: Record<string, string>;
 };
@@ -48,8 +49,6 @@ export function EntryBody({
   const { item, opensAt } = entry;
   const where = whereOf(item);
   const journey = journeyOf(entry, view.airports);
-  // Often only whoever booked, so it doesn't say who the plan is for.
-  const people = whoFor(item.people, view.travellers);
   const nights = nightsOf(entry);
   const provider = journey ? journey.provider : null;
   // "Fake Coaches" under "Fake Coaches to Andorra" says nothing new.
@@ -78,14 +77,54 @@ export function EntryBody({
           </>
         )}
       </div>
-      {people && (
-        <p className="m-0 mt-1.5 text-[15px] leading-[1.35] font-medium">
-          On the booking: {people}
+      <Who entry={entry} view={view} />
+      <Bookings entry={entry} />
+    </div>
+  );
+}
+
+/** Who it's for, and the names on the booking while those say something else. */
+export function Who({ entry, view }: { entry: BoardEntry; view: View }) {
+  const names = namesOnBooking(entry);
+  return (
+    <>
+      {names && (
+        <p className="m-0 mt-1.5 text-[15px] leading-[1.35] font-medium [overflow-wrap:anywhere]">
+          On the booking: {names}
         </p>
       )}
-      <CheckThis item={item} />
-      <ItemDetails item={item} />
-    </div>
+      {view.travellers.length > 1 && (
+        <WhoButton label={whoIsOn(entry, view)} target={targetOf(entry, view)} />
+      )}
+    </>
+  );
+}
+
+/** What "Who's on this?" is about, for an entry. */
+export const targetOf = (entry: BoardEntry, { today }: View): WhoTarget => ({
+  title: entry.leg ? entry.title : entry.item.title,
+  when: whenOf(entry, today),
+  bookings: entry.bookings,
+});
+
+/** What there is to check, and the details. A flight booked separately has each booking's own. */
+export function Bookings({ entry, children }: { entry: BoardEntry; children?: ReactNode }) {
+  const [first, ...others] = entry.bookings;
+  return (
+    <>
+      <CheckThis item={first} />
+      <ItemDetails item={first}>{children}</ItemDetails>
+      {others.map((item) => (
+        <div key={item.id} data-live={itemKey(item.id)} className="mt-2">
+          <p className="m-0 text-[14px] leading-[1.45] font-bold">
+            Also booked separately
+            {item.who.names.length > 0 && ` for ${listed(item.who.names.map(({ name }) => name))}`}
+          </p>
+          <CheckThis item={item} />
+          <ItemDetails item={item} />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -119,5 +158,3 @@ export function CheckThis({ item }: { item: SharedTripItem }) {
     </div>
   );
 }
-
-export const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

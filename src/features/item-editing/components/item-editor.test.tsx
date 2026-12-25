@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { TravellerProvider } from "@/features/travellers/components/traveller-provider";
 import { TripBoard } from "@/features/trip-board/components/trip-board";
-import { item } from "@/features/trip-items/test-items";
+import { item, who } from "@/features/trip-items/test-items";
 import { LiveTrip } from "@/features/trip-live/components/live-trip";
 
 import type { EditView } from "../schema";
@@ -48,6 +48,7 @@ const view: EditView = {
   },
   kept: { reference: true, price: false, privateDetails: [] },
   issues: ["ends before it starts"],
+  who: who([]),
 };
 
 type Call = { method: string; url: string; body: Record<string, unknown> };

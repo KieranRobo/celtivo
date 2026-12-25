@@ -24,6 +24,7 @@ import {
   type Detail,
   type ReadAs,
 } from "../features/trip-items/schema";
+import type { WhoIsOn } from "../features/trip-items/who";
 import {
   uploadFailureValues,
   uploadKindValues,
@@ -250,8 +251,6 @@ export const tripItems = pgTable(
   (table) => [index().on(table.tripId), index().on(table.sourceEmailId)],
 );
 
-// The people named on an item, exactly as written ("ROBERTSON/KIERAN MR"). Matching them to
-// trip members comes with the board (phase 3).
 // "Looks right" on a possible duplicate: these two items were compared and are fine as they are. Kept by
 // what they were compared on, so the warning returns if that changes.
 export const tripItemDismissals = pgTable(
@@ -271,6 +270,44 @@ export const tripItemDismissals = pgTable(
   (table) => [primaryKey({ columns: [table.tripId, table.itemId, table.otherId] })],
 );
 
+// Who someone said a plan is for. Only what a person chose: until then it's worked out from the names on the
+// booking (features/trip-items/who.ts), so nothing we guessed is ever stored.
+export const tripItemWho = pgTable(
+  "trip_item_who",
+  {
+    // Not a foreign key, as in trip_item_dismissals: reading an email again mustn't forget what was chosen.
+    itemId: uuid().primaryKey(),
+    tripId: uuid()
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    // "everyone", which includes people who join later, or a list of traveller ids. An empty list means
+    // someone said it isn't known. Null once the choice is undone, when the names count again. Someone taken
+    // off the trip stays in here and is left out when it's read, so adding them back restores their plans.
+    choice: jsonb().$type<WhoIsOn>(),
+    // Goes up with every change. Apart from the item's own, so that this and an edit don't get in each other's way.
+    version: integer().notNull().default(1),
+  },
+  (table) => [index().on(table.tripId)],
+);
+
+// Whose name it is when a booking says "James" and the trip says "Jimmy". Asked once for each trip.
+export const tripBookingNames = pgTable(
+  "trip_booking_names",
+  {
+    tripId: uuid()
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    // First and last name in lower case, however the booking writes them (`bookingNameKey` in
+    // features/trip-items/people.ts).
+    nameKey: text().notNull(),
+    // Null when it's someone who isn't on the list.
+    travellerId: uuid().references(() => travellers.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.tripId, table.nameKey] })],
+);
+
+// The people named on an item, exactly as written ("SMITH/SAM MR"). Who that makes it for is worked out in
+// features/trip-items/who.ts.
 export const tripItemPeople = pgTable(
   "trip_item_people",
   {

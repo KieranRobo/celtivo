@@ -207,3 +207,10 @@ separate project.
 | 2026-12-25 | The chat runs on Haiku; Sonnet only if the need shows          | 20 times cheaper, and no wrong date or item in the last live test                  |
 | 2026-12-25 | Up to 15¢ of real Claude calls to test the chat                | A fake can't show how well it understands people; 14.3¢ was used                   |
 | 2026-12-25 | Hire and its activity match only if they share a reference     | Ski hire and skiing often start on the same day                                    |
+| 2026-12-25 | Every plan is for everyone, some travellers, or not said       | "Everyone" has to include whoever joins later; not said is shown to all, and asked |
+| 2026-12-25 | Store only what people say about who; work out the rest        | No backfill, no guess is kept, and it follows people joining and leaving           |
+| 2026-12-25 | One name settles a flight, but only suggests on the rest       | Airlines name everyone flying; a hire or a table often names only who booked       |
+| 2026-12-25 | The board leads with your plans; others' are small             | On a travel day it could lead with someone else's flight                           |
+| 2026-12-25 | A flight booked separately stays two items, drawn as one       | Each keeps its own reference, and can be changed or deleted by itself              |
+| 2026-12-25 | Who you are is also in a cookie, as a label only               | The first page the server draws is already yours, so nothing jumps                 |
+| 2026-12-25 | In the chat "we" is everyone, and one name is enough           | Nobody tells the chat who paid; when nobody is mentioned, the trip asks            |

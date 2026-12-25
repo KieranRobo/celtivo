@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EditContext } from "@/features/item-editing/components/edit-button";
-import { flight, item, leg, stay } from "@/features/trip-items/test-items";
+import { flight, going, item, leg, stay, who } from "@/features/trip-items/test-items";
+
+import type { SharedTripItem } from "@/features/trip-items/schema";
 
 import { TripBoard } from "./trip-board";
 
@@ -25,7 +27,7 @@ const hotel = stay("hotel", {
 });
 const sam = flight(
   "sam",
-  ["SMITH/SAM MR"],
+  ["Sam"],
   [
     leg("LGW 2027-06-11T07:10", "AGP 2027-06-11T11:00"),
     leg("AGP 2027-06-14T18:30", "LGW 2027-06-14T20:25", "U28602"),
@@ -33,7 +35,7 @@ const sam = flight(
 );
 const jack = flight(
   "jack",
-  ["BYRNE/JACK MR"],
+  ["Jack"],
   [leg("DUB 2027-06-11T15:55", "AGP 2027-06-11T20:15", "FR7052")],
 );
 const now = Date.parse("2027-06-12T14:20:00+02:00");
@@ -72,7 +74,9 @@ describe("TripBoard", () => {
     const items = [hotel, kayak, lunch, sam, jack];
     const board = <TripBoard items={items} now={now} />;
     const { container, rerender } = render(
-      <EditContext value={{ edit, accept: vi.fn(), isAccepted: () => false }}>{board}</EditContext>,
+      <EditContext value={{ edit, accept: vi.fn(), changeWho: vi.fn(), isAccepted: () => false }}>
+        {board}
+      </EditContext>,
     );
     const entries = [...container.querySelectorAll<HTMLElement>("[data-live]")].filter(
       (entry) => !entry.closest('[aria-label="Arrivals"], [aria-label="Still missing"]'),
@@ -104,28 +108,29 @@ describe("TripBoard", () => {
   });
 
   it("finds a missing return flight", () => {
-    render(<TripBoard items={[jack]} now={dayBefore} />);
-    expect(screen.getByRole("region", { name: "Still missing" })).toHaveTextContent("Jack Byrne");
+    render(<TripBoard items={[jack]} now={dayBefore} travellers={going("Jack", "Sam")} />);
+    expect(screen.getByRole("region", { name: "Still missing" })).toHaveTextContent(
+      "Jack has no return flight yet",
+    );
   });
 
   it("shows who lands and leaves when", () => {
-    render(<TripBoard items={[sam, jack]} now={dayBefore} />);
+    render(<TripBoard items={[sam, jack]} now={dayBefore} travellers={going("Sam", "Jack")} />);
     const arrivals = within(screen.getByRole("region", { name: "Arrivals" }));
     const [samLands, jackLands, samLeaves] = arrivals.getAllByRole("listitem");
-    expect(samLands).toHaveTextContent("Fri 11 Jun, 11:00 Sam Smith");
-    expect(jackLands).toHaveTextContent("Fri 11 Jun, 20:15 Jack Byrne");
+    expect(samLands).toHaveTextContent("Fri 11 Jun, 11:00 Sam");
+    expect(jackLands).toHaveTextContent("Fri 11 Jun, 20:15 Jack");
     expect(jackLands).toHaveTextContent("AGP from DUB · FR7052");
-    expect(samLeaves).toHaveTextContent("Mon 14 Jun, 18:30 Sam Smith");
+    expect(samLeaves).toHaveTextContent("Mon 14 Jun, 18:30 Sam");
   });
 
   it("leaves arrivals out when everyone is on the same flights", () => {
     const [there, back] = sam.legs;
-    const group = ["SMITH/SAM MR", "BYRNE/JACK MR"];
-    const items = [flight("there", group, [there]), flight("back", group, [back])];
-    render(<TripBoard items={items} now={dayBefore} travellers={["Sam", "Jack"]} />);
+    const everyones = (one: SharedTripItem) => ({ ...one, who: who("everyone") });
+    const items = [flight("there", [], [there]), flight("back", [], [back])].map(everyones);
+    render(<TripBoard items={items} now={dayBefore} travellers={going("Sam", "Jack")} />);
     expect(screen.queryByRole("region", { name: "Arrivals" })).not.toBeInTheDocument();
-    // The whole group, so nobody is named.
-    expect(document.body).not.toHaveTextContent(/On the booking/);
+    expect(screen.getAllByText("Everyone")).toHaveLength(2);
   });
 
   it("shows a journey's two ends, and the gap until the next", () => {
@@ -138,22 +143,24 @@ describe("TripBoard", () => {
       startsLocal: "2027-06-11T12:30",
       endsLocal: "2027-06-11T14:00",
       timeZone: "Europe/Madrid",
-      people: ["Sam Smith"],
+      who: who([], { names: [{ name: "Sam Smith", is: "Sam", isRemembered: false }] }),
     });
     render(
       <TripBoard
         items={[sam, coach]}
         now={dayBefore}
-        travellers={["Sam", "Jack"]}
+        travellers={going("Sam", "Jack")}
         airports={{ LGW: "London Gatwick" }}
       />,
     );
     const lead = screen.getByRole("region", { name: "Up next" });
     expect(lead).toHaveTextContent(/U28601.*07:10.*London Gatwick.*2 h 50 min.*11:00.*AGP/);
-    expect(lead).toHaveTextContent("On the booking: Sam");
+    expect(lead).not.toHaveTextContent("On the booking");
     expect(screen.getByText("1 h 30 min until the coach")).toBeInTheDocument();
     const next = screen.getByRole("region", { name: "After that" });
     expect(next).toHaveTextContent(/Fake Coaches.*12:30 Leaves.*1 h 30 min.*14:00 Arrives/);
+    // It names only one of them, who may just have booked it, so the names are all it says.
+    expect(next).toHaveTextContent("On the booking: Sam Smith");
     expect(within(next).getByText("Bay 5, then the square")).toBeInTheDocument();
   });
 
@@ -213,7 +220,7 @@ describe("TripBoard", () => {
   });
 
   it("says what to check, and offers to accept it unless it can't be right", () => {
-    const editing = { edit: vi.fn(), accept: vi.fn(), isAccepted: () => false };
+    const editing = { edit: vi.fn(), accept: vi.fn(), changeWho: vi.fn(), isAccepted: () => false };
     const flagged = (issues: string[], mustFix = false) => (
       <EditContext value={editing}>
         <TripBoard items={[{ ...lunch, needsCheck: true, issues, mustFix }]} now={now} />

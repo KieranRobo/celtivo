@@ -4,6 +4,8 @@ import { reviewItemSchema } from "@/features/extraction/items/schema";
 import type { ItemEdit } from "@/features/item-editing/schema";
 import type { ReviewItem } from "@/features/extraction/items/schema";
 import type { TripItemCategory } from "@/features/trip-items/schema";
+import type { WhoIsOn } from "@/features/trip-items/who";
+import { whoIsOnSchema } from "@/features/whos-on/schema";
 
 // What the browser and the server say to each other in the trip chat. The design is in
 // docs/product/trip-chat.md. The conversation lives in the browser: the server keeps only what it changed.
@@ -43,6 +45,8 @@ export const addRequestSchema = z.object({
   /** The id it will have, so that trying again adds nothing. */
   itemId: z.string(),
   item: reviewItemSchema,
+  /** Who they said it's for. */
+  who: whoIsOnSchema.nullish(),
   /** The items they were asked about, and said are different. */
   notSameAs: z.array(z.string()).max(200),
 });
@@ -64,7 +68,14 @@ export type FieldChange = { name: string; from: string; to: string };
 export type ChatCard =
   | { type: "edit"; item: ItemLine; edit: ItemEdit; changes: FieldChange[] }
   | { type: "remove"; item: ItemLine }
-  | { type: "duplicate"; item: ItemLine; review: ReviewItem; matches: ItemLine[] };
+  | {
+      type: "duplicate";
+      item: ItemLine;
+      review: ReviewItem;
+      /** Who they said it's for. Missing in a conversation from before plans had that. */
+      who?: WhoIsOn | null;
+      matches: ItemLine[];
+    };
 
 export type ChatAnswer = {
   outcome: "answered";

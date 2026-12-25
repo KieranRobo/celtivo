@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/ui/form-dialog";
 import { useTravellers } from "@/features/travellers/components/traveller-provider";
+import { NOTHING_KNOWN, type KnownNames } from "@/features/trip-items/who";
 import { useHoldPage } from "@/features/trip-live/components/live-trip";
 import { useCheckTrip } from "@/features/trip-live/use-trip-status";
 
@@ -17,7 +18,14 @@ import { ComposeForm } from "./compose-form";
 import { ReviewForm, toReviewDraft, type ReviewDraft } from "./review-form";
 
 /** Adds plans from screenshots or pasted text, and lists this browser's uploads still to check. */
-export function AddSomething({ slug }: { slug: string }) {
+export function AddSomething({
+  slug,
+  known = NOTHING_KNOWN,
+}: {
+  slug: string;
+  /** Whose the names on this trip's bookings are. */
+  known?: KnownNames;
+}) {
   const checkTrip = useCheckTrip(slug);
   const { withTraveller, update } = useTravellers();
   const { uploads, send, discard, forget } = useUploads(slug, {
@@ -116,6 +124,7 @@ export function AddSomething({ slug }: { slug: string }) {
             slug={slug}
             upload={review}
             original={shown.draft}
+            known={known}
             draft={reviews[shown.id] ?? toReviewDraft(review)}
             onChange={(draft) => setReviews((all) => ({ ...all, [shown.id]: draft }))}
             onAdded={(count) => {

@@ -1,9 +1,10 @@
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
-import { whoFor } from "@/features/trip-items/people";
+import { isOn } from "@/features/trip-items/who";
+import { whoLabel } from "@/features/trip-items/who-words";
 import type { SharedTripItem } from "@/features/trip-items/schema";
 import { addDays, localDate, tripDates, tripTimeZone } from "@/features/trip-items/dates";
 
-import type { Board, BoardDay, BoardEntry } from "./board";
+import type { Board, BoardDay, BoardEntry, Group } from "./board";
 import { isHire, shortName } from "./kinds";
 
 // What the board says about times. Printed times are shown as printed; "in 4 h" comes from instants.
@@ -130,17 +131,28 @@ export function flightName({ item, leg }: BoardEntry): string {
 export const whereOf = ({ location, endLocation }: SharedTripItem): string | null =>
   endLocation ? (location ? `${location} to ${endLocation}` : `To ${endLocation}`) : location;
 
-/** Where it is and who it's for, if that isn't everyone. A flight has its number instead of a place. */
-export function placeOf(entry: BoardEntry, travellers: string[]): string {
-  const { item, leg } = entry;
-  return joined([leg ? flightName(entry) : whereOf(item), whoFor(item.people, travellers)]);
+/** Where it is. A flight has its number instead of a place. */
+export const placeOf = (entry: BoardEntry): string | null =>
+  entry.leg ? flightName(entry) : whereOf(entry.item);
+
+/** "You and Gwen". Null when nobody has said, or there's only one person it could be. */
+export const whoIsOn = ({ on }: Pick<BoardEntry, "on">, { travellers, youId }: Group) =>
+  travellers.length > 1 ? whoLabel(on, travellers, youId) : null;
+
+/** The names on its bookings, where they say something its people don't. */
+export function namesOnBooking({ on, bookings }: BoardEntry): string | null {
+  const names = bookings.flatMap(({ who }) => who.names);
+  const isTold =
+    on === "everyone" || (on.length > 0 && names.every(({ is }) => is && isOn(on, is)));
+  return isTold ? null : [...new Set(names.map(({ name }) => name))].join(", ") || null;
 }
 
 /** Over the biggest block. */
 export function leadLabel(board: Board): string {
   const { lead, isLeadOn, today } = board;
   if (isLeadOn) return "On now";
-  if (board.done.length === 0 && board.ongoing.length === 0) return "Up first";
+  const isFirst = [...board.done, ...board.ongoing].every(({ isOthers }) => isOthers);
+  if (isFirst) return "Up first";
   return lead?.time && lead.date === today ? `Free until ${lead.time}` : "Up next";
 }
 

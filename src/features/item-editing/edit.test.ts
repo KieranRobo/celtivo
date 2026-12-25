@@ -55,7 +55,7 @@ const secretsOf = (...items: TripItem[]): Secrets => ({
 const secrets = secretsOf(flight, stay);
 
 /** Opens the form, changes some fields, and saves it. */
-function edit(stored: TripItem, change: (view: EditView) => void, known = secrets) {
+function edit(stored: TripItem, change: (view: Omit<EditView, "who">) => void, known = secrets) {
   const view = structuredClone(toEditView(stored, 3, known));
   change(view);
   return applyEdit(stored, view, known);
@@ -123,7 +123,7 @@ describe("saving an edit", () => {
       ],
       [],
     );
-    const arrival = (change: (view: EditView) => void) => {
+    const arrival = (change: (view: Omit<EditView, "who">) => void) => {
       const { item } = edit(marked, change);
       return item.category === "flight" ? item.segments[0].arrival.at : undefined;
     };

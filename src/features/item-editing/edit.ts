@@ -16,7 +16,11 @@ import type { EditView, ItemEdit } from "./schema";
 type Hide = (text: string) => string;
 
 /** What the edit form may show: the item as the group reads it, and which private values it has. */
-export function toEditView(stored: TripItem, version: number, tripSecrets: Secrets): EditView {
+export function toEditView(
+  stored: TripItem,
+  version: number,
+  tripSecrets: Secrets,
+): Omit<EditView, "who"> {
   const hide = hider(tripSecrets);
   return {
     version,

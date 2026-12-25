@@ -39,14 +39,10 @@ The page answers "what's on now, and what's next?", and the sooner something is,
   04:00. It stays under the day it began. A guess is never shown. Something with a date but no time is never called "on now".
 - **One colour per category,** always with an icon, so colour is never the only signal. Travellers get no colours,
   because colour already means the kind of plan.
-- **Names are the group's own,** where a booking's name can be only one traveller: "SMITH/SAM MR" is Sam. The
-  first name must be the same and written out, so James is never taken for Jimmy.
-- **Nobody is named when it's for everyone:** the booking names as many different people as are going, and at least
-  one is known to be. That gets round nicknames. It's wrong only if someone who isn't on the list replaces someone who is.
-  Other names follow "On the booking:", because many bookings name only whoever booked.
+- **Each plan says who it's for,** and the board leads with the reader's own: see [who's on what](#whos-on-what). Until
+  that's known, the names follow "On the booking:", because many bookings name only whoever booked.
 - **Who you are is in the header** ("You're Sam"), and tapping it changes it. "Added by Sam" is inside an item's
-  details, or in plain sight when there are none. The list of who's going sits below the board. The board isn't
-  personal yet: on a travel day it can lead with someone else's flight (phase 3b).
+  details, or in plain sight when there are none. The list of who's going sits below the board.
 - **"Reading 1 email…" floats at the bottom of the screen,** so it's seen from anywhere and nothing moves for it.
 - **Arrivals come from code:** who lands and who heads home, in order. They show only when people travel on different
   flights, because otherwise the timeline says it all, and go once every flight is over.
@@ -60,8 +56,9 @@ A group still on a coach at 15:00 hasn't checked in, whatever time check-in open
 they arrive ("After you arrive", "Check-in from 15:00"), and stays there for 2 hours or until the next plan. The rule is in
 `check-in.ts`:
 
-1. Take the flights and rides of the day check-in opens, leaving out hire.
-2. Go on only if they carry the whole group: each names everyone, or nobody, and no two overlap. Separate bookings for
+1. Take the flights and rides of the day check-in opens, leaving out hire: the reader's own if they're staying there, and
+   otherwise those of whoever is.
+2. Go on only if each carries all of those people, or isn't said, and no two overlap. Separate bookings for
    the same flight count together. Otherwise people arrive separately, and whoever is first can check in at 15:00.
 3. Rides within 3 hours of each other are one trip there.
 4. The trip there counts if it's under way when check-in opens. One that sets off later counts only if it's the day's first
@@ -69,7 +66,7 @@ they arrive ("After you arrive", "Check-in from 15:00"), and stays there for 2 h
    evening out from the hotel.
 
 Where a booking doesn't give the arrival, the guessed end is used to place the check-in, and never shown. **It can be wrong**
-when a booking that names nobody is only for some of the group. Even then the card says when check-in opens.
+when a plan isn't said and is only for some of the group. Even then the card says when check-in opens.
 
 ## Summary
 
@@ -130,7 +127,8 @@ open-ended remainder.
   columns. Nothing else gets its own table until a feature needs one.
   Every column can be empty except the leg's position, because an email may not give a flight number,
   airport or time. The item's own start and end are copied from its first and last leg.
-- **People** have their own table, `trip_item_people`.
+- **People** have their own table, `trip_item_people`: the names as printed. Who a plan is for is
+  [kept apart from them](#how-its-stored).
 - **`details` is a list of pairs, not a free-form object,** because structured outputs can't return
   keys that aren't in the schema. Code must not depend on a particular label. If a feature needs one,
   promote it to a column.
@@ -398,6 +396,65 @@ the database or in the logs.
 - Images and PDFs attached to forwarded emails, which we ignore today, could use the same extraction next.
   PDFs are untested.
 
+## Who's on what
+
+_Built 2026-12-25. The rules are in `trip-items/who.ts` and `who-words.ts`, and changing it is in `src/features/whos-on/`._
+
+A plan is for **everyone** (whoever joins later included), for **certain travellers**, or **not said**. The names on a booking
+are something else: a hire often names only whoever paid.
+
+### What the names settle
+
+| The booking names…                                      | It's for                                             |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| As many people as are going, at least one of them known | Everyone. This gets round nicknames                  |
+| Anyone we can't place                                   | Not said. The ones we know may not be all, so we ask |
+| Only people we know, on a flight                        | Those people                                         |
+| Two or more, all known, on anything else                | Those people                                         |
+| One person, on anything but a flight                    | Not said, with that person as a suggestion           |
+| Nobody                                                  | Not said                                             |
+
+- **A name is a traveller's** when it can be only one of them: "SMITH/SAM MR" is Sam. The first name must be the same and
+  written out, so James is never taken for Jimmy.
+- **"Who's James Smith?" is asked once.** The answer, a traveller or someone not on the list, holds for every booking on
+  the trip. A name can also be added to the trip from there.
+- **What a person says always wins.** Reading an email again never changes it.
+- **Someone taken off the trip** comes off their plans, and a plan with nobody left isn't said. Putting them back on the
+  list restores it.
+
+### Your own board
+
+- **"Just you", "You and Gwen", "You, Gwen and Jimmy",** then "You, Gwen and 4 others", or "Everyone except Jimmy" when
+  only one or two are missing. "Who's this for?" when nobody has said. Tapping it opens the list, and anyone on the trip
+  can change it, with Undo.
+- **Your plans are full size, and so is anything not said.** What's only for others is a slim row led by their names, in
+  its place in time. "Just mine" hides those. The switch is there only when the trip has some.
+- **The lead, what's on now, gaps and check-in are yours.** Someone just looking sees everything in full, in time order.
+- **On a trip of one** none of this shows.
+- **It isn't private.** It decides how big a plan is, and everyone can still see everything.
+
+### How it's stored
+
+- **`trip_item_who`** holds only what someone chose, with a version so that a change made over a newer one is refused, as
+  with editing. **`trip_booking_names`** holds whose each name is.
+- **Everything else is worked out when the page is read.** So existing trips needed no backfill: the migration only adds
+  two empty tables. A guess is never kept, and it changes when someone joins, leaves or is given a name.
+- **One flight, booked separately, is two items shown as one card,** for everyone on either. They're the same when the
+  airports and the departure time agree, and so do the arrival and flight number where both are known. Each booking keeps
+  its reference and can be edited or deleted by itself. A change to who's on the card is shared out: anyone taken off comes
+  off all of them, and anyone added goes on the first that isn't said, or else the first.
+- **Who the reader is** is in the browser's storage and, for the server, in a cookie for that trip's page, so that the
+  first page drawn is already theirs. It unlocks nothing. Someone who picked a name before the cookie existed sees the
+  board switch once.
+- **Saying who a plan is for isn't an edit:** an email's item is still replaced when it's read again.
+
+### From the chat
+
+A plan added in the [chat](./trip-chat.md) is for whoever they said. Claude gives the names, with the writer's for "I", and
+none for "we". None can also mean that nobody said, so `trip-chat/who.ts` looks for "we", "us", "our" or "everyone" in the
+message itself. It leaves the plan unsaid when the message says "except" or "two of us", or is longer than 400 characters and
+so likely pasted. One name is enough, unlike on a booking. A name it can't place leaves the plan unsaid.
+
 ## Editing and deleting
 
 _Built 2026-12-25 in `src/features/item-editing/`._
@@ -486,7 +543,7 @@ Built in `src/features/trip-live/`. An open page polls `GET /api/trips/<slug>/st
 
 - **The answer is a fingerprint and whether work is in progress,** never trip content. It's one query, about
   1 ms, never cached, with no Claude call.
-- **The fingerprint covers everything the page shows,** and so leaves out deleted items. Travellers, items, people and flight legs go in by
+- **The fingerprint covers everything the page shows,** and so leaves out deleted items. Travellers, items, people, who's on what and flight legs go in by
   row version, so no reference, door code or forwarding address is hashed. **Anything new on the page has to be added to that query**
   (`repository.ts`), or open pages won't notice it.
 - **Pending uploads aren't in it.** Reading one changes the AI cost, which the page already shows everyone.

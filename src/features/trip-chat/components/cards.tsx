@@ -201,6 +201,8 @@ function EditCard({ exchange, card: { item, edit, changes } }: CardProps<"edit">
           return `That can't be saved. ${result.problems.map(sentence).join(" ")}`;
         case "deleted":
           return { state: "failed", note: GONE };
+        case "not-going":
+          return { state: "failed", note: "Someone in that isn't going any more. Ask me again." };
         default:
           return refusal(result.outcome);
       }
@@ -297,7 +299,7 @@ function RemoveCard({ exchange, card: { item } }: CardProps<"remove">) {
 
 function DuplicateCard({
   exchange,
-  card: { item, review, matches },
+  card: { item, review, who, matches },
   index,
 }: CardProps<"duplicate"> & { index: number }) {
   const card = useCard(exchange, keyOf("duplicate", item));
@@ -309,10 +311,17 @@ function DuplicateCard({
         chatId: exchange.id,
         itemId: item.id,
         item: review,
+        who,
         notSameAs: matches.map(({ id }) => id),
       });
       if (result.outcome === "added") return { state: "done", note: "Added to the trip." };
-      setCard(exchange.id, index, { type: "duplicate", item, review, matches: result.matches });
+      setCard(exchange.id, index, {
+        type: "duplicate",
+        item,
+        review,
+        who,
+        matches: result.matches,
+      });
       return "Something else like it is on the trip now. Have another look.";
     });
   return (

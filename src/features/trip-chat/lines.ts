@@ -6,6 +6,8 @@ import { whereOf } from "@/features/trip-board/words";
 import { changedFields } from "@/features/trip-items/changed-fields";
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import type { Person, WhoIsOn } from "@/features/trip-items/who";
+import { whoLabel } from "@/features/trip-items/who-words";
 
 import type { FieldChange, ItemLine } from "./schema";
 
@@ -30,8 +32,14 @@ function spanText(start: string | null, end: string | null): string {
   return end.slice(11) ? `${whenText(start)} to ${end.slice(11)}` : whenText(start);
 }
 
-export function itemLine(item: SharedTripItem): ItemLine {
+/** Who's going, and who's asking: they're "you". */
+export type Asking = { travellers: Person[]; youId?: string | null };
+const NOBODY: Asking = { travellers: [] };
+
+export function itemLine(item: SharedTripItem, { travellers, youId }: Asking = NOBODY): ItemLine {
   const { id, category, title, legs, people } = item;
+  // Until someone says who it's for, the names on its booking.
+  const who = whoLabel(item.who.on, travellers, youId) ?? people.join(", ");
   const lines =
     legs.length > 0
       ? legs.map(({ flightNumber, departure, arrival }) =>
@@ -42,19 +50,25 @@ export function itemLine(item: SharedTripItem): ItemLine {
           ]),
         )
       : [spanText(item.startsLocal, item.endsLocal), whereOf(item) ?? ""];
-  return { id, category, title, lines: [...lines, people.join(", ")].filter(Boolean) };
+  return { id, category, title, lines: [...lines, who].filter(Boolean) };
 }
 
 /** The same for an item that isn't on the trip yet. */
-export function reviewLine(id: string, item: ReviewItem): ItemLine {
+export function reviewLine(
+  id: string,
+  item: ReviewItem,
+  on: WhoIsOn | null = null,
+  asking: Asking = NOBODY,
+): ItemLine {
   const title =
     item.category === "flight"
       ? item.provider
         ? `${item.provider} flight`
         : "Flight"
       : item.title;
-  return itemLine({
+  const line: SharedTripItem = {
     ...NOTHING,
+    who: { ...NOTHING.who, on: on ?? [] },
     id,
     category: item.category,
     title,
@@ -74,7 +88,8 @@ export function reviewLine(id: string, item: ReviewItem): ItemLine {
           startsLocal: item.startsLocal,
           endsLocal: item.endsLocal,
         }),
-  });
+  };
+  return itemLine(line, asking);
 }
 
 const NOTHING: Omit<SharedTripItem, "id" | "category" | "title"> = {
@@ -89,6 +104,7 @@ const NOTHING: Omit<SharedTripItem, "id" | "category" | "title"> = {
   endTimeZone: null,
   startsAt: null,
   people: [],
+  who: { on: [], isChosen: false, names: [], version: 0 },
   addedBy: null,
   details: [],
   legs: [],
@@ -104,7 +120,11 @@ const NOTHING: Omit<SharedTripItem, "id" | "category" | "title"> = {
  * Everything an edit would change, field by field. It has to be everything: the tap on the card is all that
  * stands between a hidden instruction in someone's email and the trip.
  */
-export function editChanges(view: EditView, edit: ItemEdit): FieldChange[] {
+export function editChanges(
+  view: EditView,
+  edit: ItemEdit,
+  { travellers, youId }: Asking = NOBODY,
+): FieldChange[] {
   const [before, after]: Record<string, unknown>[] = [view.item, edit.item];
   const changes = changedFields(view.item, edit.item).flatMap((field): FieldChange[] => {
     if (field === "segments") return legChanges(view.item, edit.item);
@@ -123,6 +143,12 @@ export function editChanges(view: EditView, edit: ItemEdit): FieldChange[] {
     if (view.kept[field] && !edit.kept[field] && !edit.item[field]) {
       changes.push({ name: NAMES[field], from: "saved, and hidden", to: "" });
     }
+  }
+  if (edit.who) {
+    const [from, to] = [view.who.on, edit.who.on].map(
+      (on) => whoLabel(on, travellers, youId) ?? "",
+    );
+    changes.push({ name: NAMES.who, from, to });
   }
   return changes;
 }

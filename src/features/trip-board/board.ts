@@ -1,7 +1,15 @@
 import { zonedTimeToInstant } from "@/features/extraction/time";
 import type { FlightLeg, SharedTripItem, TripItemCategory } from "@/features/trip-items/schema";
 import { addDays, localDate, tripDates, tripTimeZone } from "@/features/trip-items/dates";
-import { mayShareSomeone } from "@/features/trip-items/people";
+import { isSameFlight } from "@/features/trip-items/flights";
+import {
+  isOn as isFor,
+  isUnsaid,
+  mayShareSomeone,
+  whoTogether,
+  type Person,
+  type WhoIsOn,
+} from "@/features/trip-items/who";
 
 import { arrivalBefore } from "./check-in";
 import { isHire, isParty } from "./kinds";
@@ -10,6 +18,12 @@ import { isHire, isParty } from "./kinds";
 export type BoardEntry = {
   key: string;
   item: SharedTripItem;
+  /** `item` and any other bookings for the same flight, shown as one card. */
+  bookings: SharedTripItem[];
+  /** Everyone it's for, whichever booking they're on. */
+  on: WhoIsOn;
+  /** It's for other people, and not for whoever is looking. */
+  isOthers: boolean;
   leg?: FlightLeg;
   title: string;
   /** The day it's listed under, as printed: "2027-06-11". Null when nothing says. */
@@ -48,14 +62,31 @@ export type BoardDay = {
   during: string[];
 };
 
+/** Who's going, and who's looking. */
+export type Group = {
+  travellers: Person[];
+  /** Null for someone who hasn't said, to whom every plan is the same. */
+  youId?: string | null;
+  /** Leaves out what's only for other people. */
+  isJustYours?: boolean;
+};
+
 export type Board = {
   /** The group's today, where the trip is. */
   today: string;
-  /** What the board leads with: what's on now, or else what's next. Null on a free day. */
+  /**
+   * What the board leads with: what's on now for whoever is looking, or else what's next. Null on a free day,
+   * and when only other people have anything left.
+   */
   lead: BoardEntry | null;
   isLeadOn: boolean;
   /** Set when the board leads with today itself, because the next plan is some way off. */
-  freeDay: { next: BoardEntry; hadPlans: boolean } | null;
+  freeDay: {
+    next: BoardEntry;
+    hadPlans: boolean;
+    /** Only other people have plans that day. */
+    othersHavePlans: boolean;
+  } | null;
   /** What follows the lead on its day. */
   restOfDay: BoardEntry[];
   /** Also on now: the hotel, the hire car, and anything else that overlaps the lead. */
@@ -65,6 +96,12 @@ export type Board = {
   undated: BoardEntry[];
   /** In the order it happened. */
   done: BoardEntry[];
+  /** What's on the board: the whole trip, or only what's theirs. */
+  items: SharedTripItem[];
+  /** Whether anything on the trip is only for other people. */
+  hasOthers: boolean;
+  /** Whether any of that is still to come. */
+  hasOthersAhead: boolean;
 };
 
 const HOUR = 3_600_000;
@@ -88,23 +125,38 @@ const EVENING = "18:00";
 const LATE_EVENING = "20:00";
 const MOSTLY_OVER = "04:00";
 
-/** `travellers` are the names of everyone going. They settle whether a journey carries the whole group. */
-export function buildBoard(items: SharedTripItem[], now: number, travellers: string[] = []): Board {
+/** Lead, gaps and what's on now are for whoever is looking. Other people's plans keep their place in time. */
+export function buildBoard(
+  items: SharedTripItem[],
+  now: number,
+  group: Group = { travellers: [] },
+): Board {
+  const { youId } = group;
   const zone = tripTimeZone(items);
-  const all = items.map((item) => entriesOf(item, zone));
-  const unmoved = all.flatMap(({ moments }) => moments);
-  for (const entries of all) waitForArrival(entries, unmoved, travellers);
-  const moments = withGaps(all.flatMap(({ moments }) => moments).sort(inOrder));
-  const lasting = all.flatMap(({ lasting }) => lasting ?? []);
+  const each = items.map((item) => entriesOf(item, zone));
+  const together = () => withWho(oncePerFlight(each.flatMap(({ moments }) => moments)), group);
+  const unmoved = together();
+  for (const entries of each) waitForArrival(entries, unmoved, group);
+  const all = together().sort(inOrder);
+  const isShown = (entry: BoardEntry) => !group.isJustYours || !entry.isOthers;
+  const gaps = new Map(withGaps(all.filter(isYours)).map(({ key, gap }) => [key, gap]));
+  const moments = all.filter(isShown).map((entry) => {
+    const gap = gaps.get(entry.key);
+    return gap ? { ...entry, gap } : entry;
+  });
+  const lasting = withWho(
+    each.flatMap(({ lasting }) => lasting ?? []),
+    group,
+  ).filter(isShown);
   const isOn = ({ start, end }: BoardEntry) => start <= now && now < end;
 
   // Something with no time could be at any point in its day, so it's never said to be on now.
-  const on = moments.filter((entry) => entry.time && isOn(entry));
+  const on = moments.filter((entry) => isYours(entry) && entry.time && isOn(entry));
   const ahead = moments.filter((entry) => entry.date && !on.includes(entry) && now < entry.end);
   const today = localDate(new Date(now), zone);
   const trip = tripDates(items);
 
-  const first = on.at(-1) ?? ahead.at(0) ?? null;
+  const first = on.at(-1) ?? ahead.find(isYours) ?? null;
   const isFree =
     first !== null &&
     on.length === 0 &&
@@ -139,20 +191,60 @@ export function buildBoard(items: SharedTripItem[], now: number, travellers: str
     }
   }
 
+  const shownIds = new Set(moments.flatMap(({ bookings }) => bookings.map(({ id }) => id)));
   return {
     today,
     lead,
     isLeadOn: on.length > 0,
-    freeDay: isFree ? { next: first, hadPlans: booked.has(today) } : null,
+    freeDay: isFree
+      ? {
+          next: first,
+          hadPlans: moments.some((entry) => isYours(entry) && entry.date === today),
+          othersHavePlans: all.some((entry) => entry.isOthers && entry.date === today),
+        }
+      : null,
     restOfDay: lead ? rest.filter((entry) => entry.date === lead.date) : [],
     ongoing: [
       ...on.filter((entry) => entry !== lead),
-      ...lasting.filter(isOn).sort((a, b) => a.end - b.end),
+      ...lasting.filter(isOn).sort((a, b) => yoursFirst(a, b) || a.end - b.end),
     ],
     days: runTogether(days.sort((a, b) => a.date.localeCompare(b.date))),
-    undated: moments.filter((entry) => !entry.date),
+    undated: moments.filter((entry) => !entry.date).sort(yoursFirst),
     done: moments.filter((entry) => entry.date && entry.end <= now),
+    items: youId && group.isJustYours ? items.filter(({ id }) => shownIds.has(id)) : items,
+    hasOthers: all.some(({ isOthers }) => isOthers),
+    hasOthersAhead: all.some((entry) => entry.isOthers && entry.date && now < entry.end),
   };
+}
+
+const isYours = ({ isOthers }: BoardEntry) => !isOthers;
+const yoursFirst = (a: BoardEntry, b: BoardEntry) => Number(a.isOthers) - Number(b.isOthers);
+
+/** Bookings for the same flight become one entry, told by whichever says the most. */
+function oncePerFlight(moments: BoardEntry[]): BoardEntry[] {
+  const flights: BoardEntry[][] = [];
+  for (const moment of moments) {
+    const { leg } = moment;
+    const same = leg && flights.find(([{ leg: other }]) => other && isSameFlight(other, leg));
+    if (same) same.push(moment);
+    else flights.push([moment]);
+  }
+  return flights.map((same) => {
+    const best = same.find(({ leg, knownEnd }) => leg?.flightNumber && knownEnd !== null);
+    const shown = best ?? same[0];
+    const others = same.filter((moment) => moment !== shown);
+    return { ...shown, bookings: [shown.item, ...others.map(({ item }) => item)] };
+  });
+}
+
+function withWho(entries: BoardEntry[], { travellers, youId }: Group): BoardEntry[] {
+  return entries.map((entry) => {
+    const on = whoTogether(
+      entry.bookings.map(({ who }) => who),
+      travellers,
+    );
+    return { ...entry, on, isOthers: Boolean(youId) && !isUnsaid(on) && !isFor(on, youId!) };
+  });
 }
 
 /** Joins days in a row with nothing booked, so that a long trip isn't a wall of blanks. */
@@ -312,15 +404,33 @@ function momentOf({
   starts: Point | null;
   ends: Point | null;
 }): BoardEntry {
+  const { item } = entry;
+  const base = { ...entry, bookings: [item], on: item.who.on, isOthers: false };
+  return { ...base, ...timesFrom(item, starts, ends) };
+}
+
+type Times = Pick<
+  BoardEntry,
+  | "date"
+  | "time"
+  | "endDate"
+  | "endTime"
+  | "start"
+  | "end"
+  | "isEndGuessed"
+  | "knownStart"
+  | "knownEnd"
+>;
+
+function timesFrom(item: SharedTripItem, starts: Point | null, ends: Point | null): Times {
   const unknown = { endDate: null, endTime: null, knownStart: null, knownEnd: null };
   // With only an end ("return the car by 14 June"), it belongs on that day.
   const first = starts ?? ends;
   if (!first) {
-    return { ...entry, ...unknown, date: null, time: null, start: 0, end: 0, isEndGuessed: true };
+    return { ...unknown, date: null, time: null, start: 0, end: 0, isEndGuessed: true };
   }
   const { date, time } = first;
   const base = {
-    ...entry,
     ...unknown,
     date,
     time,
@@ -340,7 +450,7 @@ function momentOf({
   if (ends && !ends.time && ends.date > date) {
     return { ...base, endDate: ends.date, end: ends.to, isEndGuessed: false };
   }
-  return { ...base, end: guessedEnd(entry.item, first), isEndGuessed: true };
+  return { ...base, end: guessedEnd(item, first), isEndGuessed: true };
 }
 
 /** Nobody leaves an evening out after two hours: a meal has until midnight, a party until 4. */
@@ -353,14 +463,10 @@ function guessedEnd(item: SharedTripItem, starts: Point): number {
 }
 
 /** Moves a check-in to after the journey that takes the group there. The rule is in check-in.ts. */
-function waitForArrival(
-  { moments, lasting }: Entries,
-  unmoved: BoardEntry[],
-  travellers: string[],
-) {
+function waitForArrival({ moments, lasting }: Entries, unmoved: BoardEntry[], group: Group) {
   const checkIn = moments.at(0);
   if (!lasting || checkIn?.edge !== "start" || checkIn.item.category !== "stay") return;
-  const arrival = arrivalBefore(checkIn, unmoved, travellers);
+  const arrival = arrivalBefore(checkIn, unmoved, group);
   if (!arrival) return;
   const { opensAt, start, end } = arrival;
   // Nobody is staying there yet, either.
@@ -379,7 +485,7 @@ function withGaps(moments: BoardEntry[]): BoardEntry[] {
     const isLastToEnd = moments
       .slice(0, index)
       .every(({ knownEnd }) => (knownEnd ?? 0) <= previous.knownEnd!);
-    if (!isLastToEnd || !mayShareSomeone(previous.item.people, entry.item.people)) return entry;
+    if (!isLastToEnd || !mayShareSomeone(previous.on, entry.on)) return entry;
     const length = entry.knownStart - previous.knownEnd;
     return length > 0 ? { ...entry, gap: { after: previous.key, length } } : entry;
   });

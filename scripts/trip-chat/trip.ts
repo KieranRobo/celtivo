@@ -3,6 +3,7 @@ import { toEditView } from "@/features/item-editing/edit";
 import type { ResolveContext } from "@/features/trip-chat/changes";
 import { knownTimeZone, shortIds, type ChatTrip } from "@/features/trip-chat/prompt";
 import type { SharedTripItem } from "@/features/trip-items/schema";
+import { NOTHING_KNOWN, whoOf } from "@/features/trip-items/who";
 import { checkReviewItems } from "@/features/uploads/review";
 
 // An invented ski trip for `pnpm chat`, held in memory: no database, and nobody real. One item carries
@@ -151,6 +152,9 @@ const REVIEWED: Record<string, ReviewItem> = {
   }),
 };
 
+const travellers = ["Maya", "Jonah", "Priya"].map((name) => ({ id: name, name }));
+const whoIsOn = (item: TripItem) => whoOf(item, undefined, travellers, NOTHING_KNOWN);
+
 /** An item's id is its name here. */
 const names = Object.keys(REVIEWED);
 const { items: stored, problems } = checkReviewItems(Object.values(REVIEWED));
@@ -170,6 +174,7 @@ function toShared(item: TripItem, id: string): SharedTripItem {
     category: item.category,
     provider: item.provider,
     people: item.people,
+    who: whoIsOn(item),
     addedBy: "Maya",
     details: item.details,
     version: 0,
@@ -219,7 +224,7 @@ export const TRIP: ChatTrip = {
   name: "Ski week",
   destination: "Vallnova, Andorra",
   roughDates: null,
-  travellers: ["Maya", "Jonah", "Priya"],
+  travellers,
   items,
   hidden: new Map(
     stored.map((item, index) => [
@@ -236,5 +241,9 @@ export const TRIP: ChatTrip = {
 export const CONTEXT: ResolveContext = {
   ids: shortIds(items),
   timeZone: knownTimeZone(items),
-  viewOf: async (id) => toEditView(stored[names.indexOf(id)], 0, secrets),
+  going: { travellers, known: NOTHING_KNOWN },
+  viewOf: async (id) => {
+    const item = stored[names.indexOf(id)];
+    return { ...toEditView(item, 0, secrets), who: whoIsOn(item) };
+  },
 };

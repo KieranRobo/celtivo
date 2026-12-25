@@ -4,13 +4,21 @@ import { reviewItemSchema } from "@/features/extraction/items/schema";
 import { asUploader, refuse, reply } from "@/features/uploads/http";
 import { isUuid, readUpTo } from "@/features/uploads/input";
 import { confirmUpload } from "@/features/uploads/repository";
+import { whoIsOnSchema } from "@/features/whos-on/schema";
 import { logged, tagLog } from "@/lib/log";
 
 const MAX_BYTES = 256 * 1024;
 
 const confirmSchema = z.object({
   entries: z
-    .array(z.object({ item: reviewItemSchema, notSameAs: z.array(z.string()) }))
+    .array(
+      z.object({
+        item: reviewItemSchema,
+        notSameAs: z.array(z.string()),
+        // Left out when they didn't say.
+        who: whoIsOnSchema.nullish(),
+      }),
+    )
     .min(1)
     .max(50),
 });

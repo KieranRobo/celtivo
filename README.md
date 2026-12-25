@@ -41,8 +41,8 @@ pnpm install
 pnpm dev:fake     # http://localhost:3000, with no .env.local needed
 ```
 
-This starts Postgres if it isn't running, a fake Claude, and the dev server. It prints links to four sample trips
-(empty, upcoming, mid-trip and a ski trip) and a command that forwards a sample email. Nothing it does costs money.
+This starts Postgres if it isn't running, a fake Claude, and the dev server. It prints links to five sample trips
+(empty, upcoming, mid-trip, a ski trip and one where people fly separately) and a command that forwards a sample email. Nothing it does costs money.
 
 The app is unchanged: its Anthropic client is sent to the fake by `ANTHROPIC_BASE_URL`. The code is in
 `scripts/fake-claude/`.
@@ -272,6 +272,10 @@ pnpm chat --only skiing                # the messages with this in their name
 pnpm chat --message "When do we land?" # one of your own
 ```
 
+**Who each plan is for** is in `src/features/whos-on/`, with its rules in `trip-items/who.ts`. Only what people choose is
+stored; the rest is worked out from the names on the booking. `changeWho` changes it inside a transaction. Design:
+[trip-page.md](./docs/product/trip-page.md#whos-on-what).
+
 **An open trip page** updates itself by polling `GET /api/trips/<slug>/status` (`src/features/trip-live/`).
 Anything new shown on the page must be added to the query there. Design:
 [trip-page.md](./docs/product/trip-page.md#keeping-an-open-page-up-to-date).
@@ -303,7 +307,7 @@ chat.answered req=e2b8… trip=9f27… chat=a41c… chars=51 calls=1 added=1 dup
   one request, and `request` on a `claude.call` is Anthropic's request id. Email read by the job has no `req`.
 - **Events:** `request` closes every request that changes something, with its status and, if it was turned down,
   `refused`. The rest are named after what they're about: `trip.*`, `traveller.*`, `upload.*`, `email.*`,
-  `item.*`, `chat.*`, `claude.*`, `page.viewed`. `app.started` lists the settings in use.
+  `item.*`, `who.*`, `chat.*`, `claude.*`, `page.viewed`. `app.started` lists the settings in use.
 - **Problems:** search for `level=warn` or `level=error`.
 - **Not logged:** health checks, and polling by open pages unless it fails.
 - **Lost on redeploy:** Dokploy shows only the running container's logs.
