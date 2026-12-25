@@ -1,10 +1,10 @@
 // Looks after the reader when the trip page is replaced by a newer one: what they were looking at stays
 // where it was on screen, and new things fade in.
 //
-// It goes by `data-live` keys in the DOM, not by React's keys, because the composed page can move an
-// item into a different block, where React makes it anew. A flight has one element per leg or direction,
-// so a key can repeat. Items and emails start with "item-" and "email-", "alert" is a
-// clash Claude found, and anything else only marks a place.
+// It goes by `data-live` keys in the DOM, not by React's keys, because the board moves an item to
+// a different card as its time comes, where React makes it anew. A flight has one element per leg or direction,
+// so a key can repeat. Items and emails start with "item-" and "email-", and anything else
+// only marks a place.
 
 export const itemKey = (id: string) => `item-${id}`;
 export const emailKey = (id: string) => `email-${id}`;
@@ -39,7 +39,7 @@ const isAdded = (key: string) => isItem(key) || key.startsWith("email-");
 /** Sorted, so that items only changing places isn't a difference worth announcing. */
 const textOf = (marked: Marked[]) =>
   marked
-    .filter(({ key }) => isItem(key) || key === "alert")
+    .filter(({ key }) => isItem(key))
     .map(({ element, name }) => `${name} ${element.textContent}`)
     .sort()
     .join("\n");

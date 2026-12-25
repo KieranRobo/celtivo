@@ -1,6 +1,6 @@
 import { zonedTimeToInstant } from "@/features/extraction/time";
 import type { FlightLeg, SharedTripItem, TripItemCategory } from "@/features/trip-items/schema";
-import { addDays, localDate, tripTimeZone } from "@/features/trip-page/schedule";
+import { addDays, localDate, tripTimeZone } from "@/features/trip-items/dates";
 
 /** One thing on the board: an item, one leg of a flight, or one end of something that lasts days. */
 export type BoardEntry = {

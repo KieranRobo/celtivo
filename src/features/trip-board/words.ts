@@ -1,7 +1,7 @@
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
-import { displayName } from "@/features/trip-page/people";
+import { displayName } from "@/features/trip-items/people";
 import type { SharedTripItem } from "@/features/trip-items/schema";
-import { addDays, localDate, tripDates, tripTimeZone } from "@/features/trip-page/schedule";
+import { addDays, localDate, tripDates, tripTimeZone } from "@/features/trip-items/dates";
 
 import type { Board, BoardEntry } from "./board";
 

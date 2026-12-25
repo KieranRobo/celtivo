@@ -14,7 +14,6 @@ import { ItemDetails } from "@/features/trip-items/components/item-details";
 import { dayOf, joined, shortDay } from "@/features/trip-items/format";
 import type { SharedTripItem, TripItemCategory } from "@/features/trip-items/schema";
 import { itemKey } from "@/features/trip-live/keep-place";
-import type { TripPageView } from "@/features/trip-page/view";
 import { cn } from "@/lib/utils";
 
 import { buildBoard, type Board, type BoardEntry } from "../board";
@@ -29,8 +28,8 @@ import {
   untilStart,
   whenOf,
 } from "../words";
-import { Note } from "./note";
-import { TripAlerts, TripNotes } from "./trip-notes";
+import { Arrivals } from "./arrivals";
+import { Missing } from "./missing";
 
 /** Each kind of plan has one colour, wherever it appears. */
 const KINDS: Record<TripItemCategory, { icon: typeof BedIcon; colour: string }> = {
@@ -46,19 +45,14 @@ type Shown = {
   entry: BoardEntry;
   today: string;
   now: number;
-  /** What Claude noted about the item, if anything. */
-  note: string | undefined;
 };
 
 /** What's on now, what's next, then everything else. The sooner it is, the bigger it is. */
 export function TripBoard({
   items,
-  page,
   now: rendered,
 }: {
   items: SharedTripItem[];
-  /** Claude's words about the trip. Null when there are none. */
-  page: TripPageView | null;
   /** When the server rendered this, in milliseconds. */
   now: number;
 }) {
@@ -82,17 +76,10 @@ export function TripBoard({
 
   const board = buildBoard(items, now);
   const { today, lead, next, then, ongoing, later, undated, done } = board;
-  const notes = notesOf(page);
   const ahead = [lead, next, then, ...ongoing, ...undated, ...later.flatMap((day) => day.entries)];
   const overIds = new Set(done.map(({ item }) => item.id));
   for (const entry of ahead) if (entry) overIds.delete(entry.item.id);
-  const show = (entry: BoardEntry): Shown => ({
-    entry,
-    today,
-    now,
-    // Once is enough for something that shows at both its start and its end.
-    note: entry.edge === "end" ? undefined : notes.get(entry.item.id),
-  });
+  const show = (entry: BoardEntry): Shown => ({ entry, today, now });
 
   return (
     <div className="flex flex-col gap-2">
@@ -114,7 +101,7 @@ export function TripBoard({
         </ul>
       )}
 
-      <TripAlerts items={items} page={page} overIds={overIds} />
+      <Missing items={items} overIds={overIds} />
 
       {(later.length > 0 || undated.length > 0) && (
         <div className="grid gap-x-12 gap-y-7 px-3 pt-6 pb-4 md:grid-cols-2 lg:grid-cols-3">
@@ -130,14 +117,14 @@ export function TripBoard({
         </div>
       )}
 
-      <TripNotes items={items} page={page} />
+      <Arrivals items={items} overIds={overIds} />
 
       {done.length > 0 && <Done entries={done} />}
     </div>
   );
 }
 
-function Lead({ entry, today, now, note, board }: Shown & { board: Board }) {
+function Lead({ entry, today, now, board }: Shown & { board: Board }) {
   const { icon: KindIcon, colour } = KINDS[entry.item.category];
   const { isLeadOn } = board;
   const left = isLeadOn && timeLeft(entry, today, now);
@@ -178,14 +165,14 @@ function Lead({ entry, today, now, note, board }: Shown & { board: Board }) {
           <p className="m-0">
             {joined([isLeadOn ? timesOf(entry) : whenOf(entry, today), placeOf(entry)])}
           </p>
-          <More item={entry.item} note={note} />
+          <ItemDetails item={entry.item} />
         </div>
       </div>
     </section>
   );
 }
 
-function Next({ entry, today, now, note, label }: Shown & { label: string }) {
+function Next({ entry, today, now, label }: Shown & { label: string }) {
   return (
     <section
       aria-label={label}
@@ -206,14 +193,14 @@ function Next({ entry, today, now, note, label }: Shown & { label: string }) {
         <div className="mt-2.5 text-[17px] leading-[1.35] font-medium [overflow-wrap:anywhere]">
           <p className="m-0">{joined([whenOf(entry, today), placeOf(entry)])}</p>
           <CheckThis item={entry.item} />
-          <More item={entry.item} note={note} />
+          <ItemDetails item={entry.item} />
         </div>
       </div>
     </section>
   );
 }
 
-function Then({ entry, today, note }: Shown) {
+function Then({ entry, today }: Shown) {
   return (
     <section
       aria-label="Then"
@@ -227,13 +214,13 @@ function Then({ entry, today, note }: Shown) {
         </h2>
         <p className="m-0 mt-0.5">{joined([whenOf(entry, today), placeOf(entry)])}</p>
         <CheckThis item={entry.item} />
-        <More item={entry.item} note={note} />
+        <ItemDetails item={entry.item} />
       </div>
     </section>
   );
 }
 
-function Ongoing({ entry, today, now, note, isWide }: Shown & { isWide: boolean }) {
+function Ongoing({ entry, today, now, isWide }: Shown & { isWide: boolean }) {
   return (
     <li
       data-live={itemKey(entry.item.id)}
@@ -251,7 +238,6 @@ function Ongoing({ entry, today, now, note, isWide }: Shown & { isWide: boolean 
         <CheckThis item={entry.item} />
         <ItemDetails item={entry.item}>
           {placeOf(entry) && <p className="m-0 mt-1.5">{placeOf(entry)}</p>}
-          {note && <Note>{note}</Note>}
         </ItemDetails>
       </div>
       <p className="m-0 text-[16px] font-bold">{timeLeft(entry, today, now)}</p>
@@ -271,7 +257,7 @@ function Day({ title, date, entries }: { title: string; date?: string; entries: 
         )}
       </h2>
       <ul className="m-0 list-none p-0">
-        {entries.map(({ entry, note }) => (
+        {entries.map(({ entry }) => (
           <li
             key={entry.key}
             data-live={itemKey(entry.item.id)}
@@ -290,7 +276,7 @@ function Day({ title, date, entries }: { title: string; date?: string; entries: 
                 ])}
               </p>
               <CheckThis item={entry.item} />
-              <More item={entry.item} note={note} />
+              <ItemDetails item={entry.item} />
             </div>
             {entry.date && (
               <p className="m-0 text-[17px] font-bold whitespace-nowrap tabular-nums">
@@ -366,24 +352,6 @@ function CheckThis({ item }: { item: SharedTripItem }) {
       {item.duplicateNote}
     </p>
   );
-}
-
-function More({ item, note }: { item: SharedTripItem; note: string | undefined }) {
-  return (
-    <>
-      {note && <Note>{note}</Note>}
-      <ItemDetails item={item} />
-    </>
-  );
-}
-
-function notesOf(page: TripPageView | null): Map<string, string> {
-  const notes = (page?.blocks ?? []).flatMap((block): [string, string][] =>
-    (block.type === "stay" || block.type === "card") && block.note
-      ? [[block.item.id, block.note]]
-      : [],
-  );
-  return new Map(notes);
 }
 
 const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

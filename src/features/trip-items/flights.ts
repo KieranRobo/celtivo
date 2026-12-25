@@ -1,6 +1,5 @@
-import type { FlightLeg, SharedTripItem } from "@/features/trip-items/schema";
-
 import { displayName, maybeSamePerson } from "./people";
+import type { FlightLeg, SharedTripItem } from "./schema";
 
 /** Legs flown one after another, such as LHR → MAD → AGP. A return is a second journey. */
 export type Journey = { item: SharedTripItem; legs: FlightLeg[] };
@@ -68,6 +67,11 @@ export function missingReturns(items: SharedTripItem[]): string[] {
       return !theirs.some((journey) => isWayHome(journey, trip));
     })
     .map(displayName);
+}
+
+/** What's missing, worked out by code: left to Claude, it was mentioned in 1 plan of 10. */
+export function findGaps(items: SharedTripItem[]): string[] {
+  return missingReturns(items).map((name) => `${name} has no return flight yet`);
 }
 
 type TripFlights = { journeys: Journey[]; stayZones: Set<string> };
