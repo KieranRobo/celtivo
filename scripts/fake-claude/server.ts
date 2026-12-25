@@ -3,7 +3,6 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
 
 import { FAKE_API_KEY, FAKE_HOST } from "./env.ts";
-import { isPagePlan, planPage } from "./page-plan.ts";
 import { readSource, type FakeImage, type FakeSource } from "./read.ts";
 
 // A stand-in for Anthropic's Messages API, just enough of it for the calls this app makes. The app's
@@ -66,7 +65,6 @@ async function reply(request: Request, slowMs: number): Promise<Reply> {
   const prompt = content.flatMap((block) => (block.type === "text" ? block.text : [])).join("\n");
   const schema = request.output_config?.format?.schema?.properties ?? {};
 
-  if (isPagePlan(schema)) return message(request, prompt, planPage(prompt), "page plan");
   if (!("parts" in schema)) {
     return {
       status: 400,

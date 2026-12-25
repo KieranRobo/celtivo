@@ -90,9 +90,9 @@ name doesn't end in `_fake`.
 `ANTHROPIC_API_KEY=fake-key-for-local-use`. The fake refuses any other key. Forwarded emails need `next dev`: a production
 build reads them only from R2.
 
-The answers must fit the schemas in `src/features/extraction/items/schema.ts` and `src/features/trip-page/schema.ts`.
-`scripts/fake-claude/fake-claude.test.ts` checks them with the app's own code. It can't show whether the real API accepts a
-schema, or how well Claude reads something: that still takes `pnpm extract`.
+The answers must fit the schema in `src/features/extraction/items/schema.ts`, and
+`scripts/fake-claude/fake-claude.test.ts` checks that with the app's own code. It can't show whether the real API accepts
+a schema, or how well Claude reads something: that still takes `pnpm extract`.
 
 ## Docker
 

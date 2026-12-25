@@ -13,7 +13,6 @@ import { parseEmail } from "@/features/extraction/email";
 import { claudeItemReader } from "@/features/extraction/items/claude";
 import { extractItems } from "@/features/extraction/items/extract";
 import type { ExtractionSource } from "@/features/extraction/items/prompt";
-import { claudePageComposer } from "@/features/trip-page/claude";
 
 import { assertFakeEnv, FAKE_API_KEY, fakeEnv } from "./env";
 import { startFakeClaude } from "./server";
@@ -115,37 +114,6 @@ describe("reading", () => {
     expect(items).toMatchObject([{ title: "Hostal Ficticio" }, { title: "Cooking class" }]);
     expect(items.flatMap((item) => item.issues)).toEqual([]);
   });
-});
-
-// Goes with page-plan.ts.
-it("arranges a page that passes the app's checks", async () => {
-  const item = { id: "a", category: "food" as const, kind: "food", title: "Dinner", summary: null };
-  const { plan, issues, leftOut } = await claudePageComposer(client())({
-    trip: { name: "Trip", destination: null },
-    items: [
-      {
-        ...item,
-        provider: null,
-        location: null,
-        startsLocal: null,
-        endsLocal: null,
-        timeZone: null,
-        endTimeZone: null,
-        startsAt: null,
-        people: [],
-        addedBy: null,
-        details: [],
-        legs: [],
-        needsCheck: false,
-        duplicateNote: null,
-      },
-    ],
-    previous: null,
-    now: new Date("2027-06-09"),
-    hide: (text) => text,
-  });
-  expect(plan.blocks.map((block) => block.type)).toEqual(["timeline", "checklist"]);
-  expect([...issues, ...leftOut]).toEqual([]);
 });
 
 describe("staying away from the real API and data", () => {
