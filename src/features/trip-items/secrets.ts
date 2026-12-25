@@ -77,6 +77,19 @@ export function isPriceDetail({ label, value }: { label: string; value: string }
   return PRICE_LABEL.test(label) && (MONEY.test(value) || /^[\d.,\s]+$/.test(value));
 }
 
+const AMOUNT = "\\d[\\d.,]*";
+const UNIT =
+  "(?:[£€$¥₹]|(?:EUR|GBP|USD|CHF|SEK|NOK|DKK|PLN|CZK|HUF|MAD|TRY|AUD|CAD|NZD|JPY|euros?|pounds?|dollars?)(?![\\p{L}]))";
+const ANY_MONEY = new RegExp(
+  `(?:(?<![\\p{L}])${UNIT}\\s?${AMOUNT}|(?<![\\p{L}\\p{N}])${AMOUNT}\\s?${UNIT})`,
+  "giu",
+);
+
+/** Hides every amount of money, whoever it's owed to. For text that must hold no prices at all. */
+export function hideMoney(text: string): string {
+  return text.replace(ANY_MONEY, HIDDEN);
+}
+
 /** How many decimal places a currency has: 2 for GBP, 0 for JPY. */
 export function currencyDecimals(currency: string): number {
   const format = new Intl.NumberFormat("en", { style: "currency", currency });

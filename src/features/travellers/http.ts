@@ -1,3 +1,5 @@
+import { tagLog } from "@/lib/log";
+
 import type { Traveller, TravellerRefusal } from "./schema";
 
 const STATUS: Record<TravellerRefusal, number> = {
@@ -8,7 +10,8 @@ const STATUS: Record<TravellerRefusal, number> = {
 };
 
 /** Answers with the traveller, or with why the change was refused. */
-export const replyWith = (result: Traveller | TravellerRefusal, status = 200) =>
-  typeof result === "string"
-    ? Response.json({ error: result }, { status: STATUS[result] })
-    : Response.json(result, { status });
+export function replyWith(result: Traveller | TravellerRefusal, status = 200) {
+  if (typeof result !== "string") return Response.json(result, { status });
+  tagLog({ refused: result });
+  return Response.json({ error: result }, { status: STATUS[result] });
+}

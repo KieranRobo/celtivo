@@ -3,6 +3,7 @@
 
 import {
   HEADER_BLOCK_LIMIT,
+  newRawKey,
   notifyApp,
   receive,
   sweep,
@@ -64,20 +65,26 @@ export default {
     const raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
     // If the R2 put itself throws, the error propagates: that's the one case where the
     // message isn't safe, and Cloudflare's handling of it is out of our hands.
+    const key = newRawKey(new Date());
     const outcome = await receive(
       raw,
       { to: message.to, from: message.from },
       r2Store(env.INBOUND),
       (notice) => notifyApp(app(env), notice),
+      key,
     );
+    // The app logs the same key. Not the address, which anyone could use to add to the trip.
+    console.info(`email.handled key=${key} bytes=${raw.length} outcome=${outcome}`);
     if (outcome === "unknown-address") message.setReject("No Celtivo trip has this address");
     // "failed" is accepted, not bounced: the message is in R2 and the sweep retries it.
   },
 
   async scheduled(_controller, env) {
-    const waiting = await sweep(r2Store(env.INBOUND), (notice) =>
-      notifyApp(app(env), notice, { delays: [] }),
-    );
+    const waiting = await sweep(r2Store(env.INBOUND), async (notice) => {
+      const outcome = await notifyApp(app(env), notice, { delays: [] });
+      console.info(`email.retried key=${notice.key} outcome=${outcome}`);
+      return outcome;
+    });
     if (waiting > 0) console.warn(`${waiting} inbound emails still unacknowledged by the app`);
   },
 } satisfies ExportedHandler<Env>;

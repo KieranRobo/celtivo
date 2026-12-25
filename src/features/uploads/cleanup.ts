@@ -1,3 +1,5 @@
+import { describeError, log } from "@/lib/log";
+
 import { clearOldResults, failInterrupted } from "./repository";
 
 const EVERY_MS = 10 * 60_000;
@@ -9,7 +11,7 @@ export function startUploadCleanup() {
       await failInterrupted();
       await clearOldResults();
     } catch (error) {
-      console.error("Upload clean-up failed", error);
+      log.error("upload.cleanup_failed", { error: describeError(error) });
     }
   };
   setInterval(run, EVERY_MS).unref();

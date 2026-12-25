@@ -12,7 +12,9 @@ import {
   RawEmailMissing,
   type RawEmailStore,
 } from "@/features/inbound/storage";
+import { logItems } from "@/features/trip-items/log";
 import { replaceEmailItems } from "@/features/trip-items/repository";
+import { describeError, log, withLog } from "@/lib/log";
 
 import { MAX_CALLS_PER_READ, PermanentExtractionError } from "./ai";
 import { parseEmail } from "./email";
@@ -39,13 +41,13 @@ class AiDeferred extends Error {}
 /** Starts the job unless it's missing configuration. Returns a function that stops it. */
 export function startExtractionJob(options: JobOptions = {}): () => void {
   if (!process.env.ANTHROPIC_API_KEY && !options.read) {
-    console.warn("Extraction job not started: ANTHROPIC_API_KEY is not set.");
+    log.warn("email_job.not_started", { needs: "ANTHROPIC_API_KEY" });
     return () => {};
   }
   if (process.env.NODE_ENV === "production" && !isR2Configured() && !options.store) {
-    console.warn(
-      "Extraction job not started: R2_ENDPOINT / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY are not set.",
-    );
+    log.warn("email_job.not_started", {
+      needs: ["R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"],
+    });
     return () => {};
   }
 
@@ -66,10 +68,15 @@ export function startExtractionJob(options: JobOptions = {}): () => void {
       do {
         again = false;
         let claimed: Claimed | undefined;
-        while (!stopped && (claimed = await claimNext())) await processEmail(claimed, store, read);
+        while (!stopped && (claimed = await claimNext())) {
+          const email = claimed;
+          await withLog({ trip: email.trip_id, email: email.id }, () =>
+            processEmail(email, store, read),
+          );
+        }
       } while (again && !stopped);
     } catch (error) {
-      console.error("Extraction job error", error);
+      log.error("email_job.error", { error: describeError(error) });
     } finally {
       running = false;
     }
@@ -80,14 +87,14 @@ export function startExtractionJob(options: JobOptions = {}): () => void {
       listener = await pool.connect();
       listener.on("notification", () => void drain());
       listener.on("error", (error) => {
-        console.error("Extraction job lost its LISTEN connection", error);
+        log.warn("email_job.listen_lost", { error: describeError(error) });
         listener?.release(true);
         listener = undefined;
         if (!stopped) setTimeout(listen, 5_000);
       });
       await listener.query(`listen ${NOTIFY_CHANNEL}`);
     } catch (error) {
-      console.error("Extraction job couldn't LISTEN; relying on polling", error);
+      log.error("email_job.listen_failed", { error: describeError(error) });
       listener?.release(true);
       listener = undefined;
       if (!stopped) setTimeout(listen, POLL_MS);
@@ -98,7 +105,7 @@ export function startExtractionJob(options: JobOptions = {}): () => void {
   poll.unref();
   void listen();
   void drain();
-  console.info(`Extraction job started (model ${process.env.EXTRACTION_MODEL || "default"}).`);
+  log.info("email_job.started");
 
   return () => {
     stopped = true;
@@ -131,6 +138,8 @@ async function claimNext(): Promise<Claimed | undefined> {
 
 async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItems) {
   const context = { tripId: email.trip_id, emailId: email.id };
+  const started = Date.now();
+  log.info("email.reading", { attempt: email.attempts });
   try {
     const source = {
       type: "email" as const,
@@ -138,6 +147,11 @@ async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItem
     };
     const callsLeft = await db.transaction((tx) => aiCallsLeft(tx, email.trip_id, email.id));
     if (callsLeft === 0) throw new AiDeferred();
+    log.info("email.parsed", {
+      chars: source.email.text.length,
+      markup: source.email.schemaOrg.length,
+      calls_left: callsLeft,
+    });
 
     // The destination settles the time zone when an email never names its town.
     const trip = await db.query.trips.findFirst({
@@ -151,7 +165,9 @@ async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItem
       maxCalls: Math.min(callsLeft, MAX_CALLS_PER_READ),
     });
 
-    const { added, matched } = await db.transaction(async (tx) => {
+    logItems("item.read", items, () => ({}));
+
+    const { added, matched, replaced } = await db.transaction(async (tx) => {
       const saved = await replaceEmailItems(tx, context, items);
       await tx
         .update(inboundEmails)
@@ -169,9 +185,23 @@ async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItem
       return saved;
     });
 
-    console.info(
-      `Email ${email.id}: ${added} added, ${matched} already on the trip, ${missing.length} incomplete (${usage.model}, ${calls} call(s), ${usage.inputTokens} in / ${usage.outputTokens} out)`,
+    logItems(
+      "item.added",
+      added.map(({ item }) => item),
+      (index) => ({ item: added[index].id }),
     );
+    for (const { id, item } of matched) {
+      log.info("item.already_on_trip", { matches: id, category: item.category });
+    }
+    log.info("email.read", {
+      result: items.length > 0 ? "extracted" : "ignored",
+      added: added.length,
+      already_on_trip: matched.length,
+      replaced,
+      missing: missing.length,
+      calls,
+      ms: Date.now() - started,
+    });
   } catch (error) {
     await recordFailure(email, error);
   }
@@ -180,6 +210,7 @@ async function processEmail(email: Claimed, store: RawEmailStore, read: ReadItem
 async function recordFailure(email: Claimed, error: unknown) {
   if (error instanceof AiDeferred) {
     // Not the email's fault: try again in an hour without spending an attempt.
+    log.warn("email.waiting", { reason: "ai-limit", retry_minutes: 60 });
     await reschedule(email.id, 60, sql`${inboundEmails.attempts} - 1`, null);
     return;
   }
@@ -192,15 +223,17 @@ async function recordFailure(email: Claimed, error: unknown) {
   const delay = RETRY_DELAYS_MINUTES[email.attempts - 1];
 
   if (permanent || delay === undefined) {
-    console.error(`Email ${email.id} failed after ${email.attempts} attempt(s): ${message}`);
+    log.error("email.failed", { attempts: email.attempts, error: describeError(error) });
     await db
       .update(inboundEmails)
       .set({ status: "failed", error: message, processedAt: new Date(), lockedUntil: null })
       .where(eq(inboundEmails.id, email.id));
   } else {
-    console.warn(
-      `Email ${email.id} attempt ${email.attempts} failed, retrying in ${delay} min: ${message}`,
-    );
+    log.warn("email.retrying", {
+      attempt: email.attempts,
+      retry_minutes: delay,
+      error: describeError(error),
+    });
     await reschedule(email.id, delay, sql`${inboundEmails.attempts}`, message);
   }
 }

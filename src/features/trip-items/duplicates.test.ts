@@ -15,7 +15,7 @@ const flight = (reference: string | null, ...starts: string[]): Matchable => ({
   starts,
 });
 const matched = (incoming: Matchable[], existing: Matchable[]) => [
-  ...alreadyOnTrip(incoming, existing),
+  ...alreadyOnTrip(incoming, existing).keys(),
 ];
 
 describe("alreadyOnTrip", () => {

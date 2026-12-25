@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { trips } from "@/db/schema";
+import { log, tagLog } from "@/lib/log";
 
 import { inboundToken } from "../inbound/address";
 import { insertTravellers } from "../travellers/repository";
@@ -31,7 +32,7 @@ export async function insertTrip({
   others,
   ...details
 }: CreateTripInput): Promise<CreatedTrip> {
-  return db.transaction(async (tx) => {
+  const trip = await db.transaction(async (tx) => {
     for (let attempt = 0; attempt < 5; attempt++) {
       const [row] = await tx
         .insert(trips)
@@ -44,6 +45,12 @@ export async function insertTrip({
     }
     throw new Error(`Couldn't find a free slug for "${details.name}"`);
   });
+  tagLog({ trip: trip.id });
+  log.info("trip.created", {
+    travellers: 1 + others.length,
+    has: Object.entries(details).flatMap(([name, value]) => (value ? name : [])),
+  });
+  return trip;
 }
 
 export async function findTripBySlug(slug: string): Promise<Trip | null> {

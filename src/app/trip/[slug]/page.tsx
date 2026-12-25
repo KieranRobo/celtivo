@@ -14,6 +14,7 @@ import { getTripStatus } from "@/features/trip-live/repository";
 import { TripDashboard, TripDashboardSkeleton } from "@/features/trips/components/trip-dashboard";
 import { findTripBySlug } from "@/features/trips/repository";
 import { AddSomething } from "@/features/uploads/components/add-something";
+import { log } from "@/lib/log";
 
 // The board's dark ground, `ink` in globals.css.
 export const viewport: Viewport = { themeColor: "#1c0f3a" };
@@ -62,6 +63,13 @@ async function Trip({ slug }: { slug: string }) {
     getAiSpend(trip.id),
   ]);
   const now = await requestTime();
+  log.info("page.viewed", {
+    trip: trip.id,
+    travellers: travellers.length,
+    items: items.length,
+    to_check: items.filter((item) => item.needsCheck).length,
+    emails: emails.length,
+  });
   return (
     <LiveTrip slug={trip.slug} rendered={status}>
       <TripDashboard

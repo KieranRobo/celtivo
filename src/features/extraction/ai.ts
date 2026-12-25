@@ -1,3 +1,5 @@
+import { LoggableError } from "@/lib/loggable-error";
+
 export const DEFAULT_MODEL = "claude-haiku-5-5";
 
 /** Most Claude calls one read makes: the second only when a listed plan came back missing. */
@@ -12,4 +14,4 @@ export type AiUsage = { model: string; inputTokens: number; outputTokens: number
 export type OnAiCall = (usage: AiUsage) => Promise<void> | void;
 
 /** Raised for results a retry won't change (a refusal), so there's no point trying again. */
-export class PermanentExtractionError extends Error {}
+export class PermanentExtractionError extends LoggableError {}

@@ -181,3 +181,4 @@ separate project.
 | 2026-12-24 | Remove Claude's page plan: alerts, checklists, notes           | The clock orders the page; one clash missed in 6 of 20 plans, some notes wrong   |
 | 2026-12-24 | Clash alerts return only if real trips show the need           | Two of five trips with a missed clash, then 19 of 20 found with no wrong facts   |
 | 2026-12-24 | Keep the unused `trip_pages` table for one release             | Dropping it in the same deploy would break the old version and rollback          |
+| 2026-12-25 | Logs follow a trip by its id; `LOG_CONTENT=on` adds content    | Shows each step while testing, without private data unless asked for             |
