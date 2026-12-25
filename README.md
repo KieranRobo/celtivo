@@ -11,9 +11,14 @@ pnpm db:up        # local Postgres in Docker on :5432
 pnpm dev          # http://localhost:3000 — applies pending migrations on start
 ```
 
+Or run everything with sample trips and no API key: `pnpm dev:fake`
+([Running without Claude](#running-without-claude)).
+
 | Script                | What it does                                         |
 | --------------------- | ---------------------------------------------------- |
 | `pnpm dev`            | Dev server (Turbopack)                               |
+| `pnpm dev:fake`       | Dev server with a fake Claude and sample trips       |
+| `pnpm fake:claude`    | Only the fake Claude, for tests                      |
 | `pnpm build`          | Production build                                     |
 | `pnpm check`          | Typecheck + lint + format check + unit tests         |
 | `pnpm test`           | Vitest in watch mode                                 |
@@ -27,6 +32,67 @@ pnpm dev          # http://localhost:3000 — applies pending migrations on star
 | `pnpm inbound:reread` | Read a stored email again, replacing its items       |
 | `pnpm inbound:deploy` | Deploy the inbound Email Worker to Cloudflare        |
 | `pnpm extract`        | Read trip items from emails and images (no database) |
+
+## Running without Claude
+
+```bash
+pnpm install
+pnpm dev:fake     # http://localhost:3000, with no .env.local needed
+```
+
+This starts Postgres if it isn't running, a fake Claude, and the dev server. It prints links to three sample trips
+(empty, upcoming and mid-trip) and a command that forwards a sample email. Nothing it does costs money.
+
+The app is unchanged: its Anthropic client is sent to the fake by `ANTHROPIC_BASE_URL`. The code is in
+`scripts/fake-claude/`.
+
+**What it reads.** The fake understands nothing, so the same input always gives the same items. Each line like these,
+in pasted text or an email, becomes an item:
+
+```
+stay: Hotel Falso | start=+1 15:00 | end=+4 11:00 | zone=Europe/Madrid | where=Calle Inventada 12 | ref=ABC123 | Breakfast=Included
+flight: FK101 | with=Fake Air | from=LGW | to=AGP | start=2027-06-11 09:10 | zone=Europe/London | endzone=Europe/Madrid
+```
+
+- It starts with a category: `flight`, `stay`, `transport`, `food`, `activity` or `other`.
+- `+1` is a day after today. Leave out the time for a date only.
+- The other fields it knows are `people` (separated by commas), `price` (`384.00 EUR`), `code` (kept private), `kind`
+  and `summary`. Anything else becomes a detail.
+- Flights with the same `ref` are legs of one booking.
+- Any other text becomes one item named after its first line or the email's subject, marked as a guess.
+
+**Cases to test.** Put a trigger anywhere in the text or email. Images can't hold one, so their width in pixels picks the
+case; there's one of each in `scripts/fake-claude/samples/`.
+
+| Trigger          | Image          | What happens                                                             |
+| ---------------- | -------------- | ------------------------------------------------------------------------ |
+| none             | `one-item.png` | One item from an image, or as above from text                            |
+| `[fake:several]` | `several.png`  | Three items: a stay, a meal and a flight                                 |
+| `[fake:check]`   | `check.png`    | An item that ends before it starts, so it needs checking                 |
+| `[fake:nothing]` | `nothing.png`  | Nothing found                                                            |
+| `[fake:missing]` | `missing.png`  | A stay is listed but never filled in                                     |
+| `[fake:error]`   | `error.png`    | The API answers 500. `[fake:error-529]` picks another status             |
+| `[fake:refusal]` | `refusal.png`  | Claude declines to read it                                               |
+| `[fake:slow]`    | —              | The answer takes 5 seconds. Can be combined with another trigger or line |
+
+An email that gets a 500 is tried again after a minute; a 400 fails at once.
+
+**Settings.** `PORT` (default 3000), `FAKE_CLAUDE_PORT` (4010) and `FAKE_DATABASE_URL` change where things run. Two
+copies need their own of all three. `.env.local` can't override any setting that matters here, including the key.
+
+**Data.** It uses its own database, `celtivo_fake`, so `pnpm dev` with a real key never picks up what it leaves behind.
+Each start moves the sample trips' dates to today and keeps what you added. To start again, stop it and run
+`docker compose exec db dropdb -U celtivo celtivo_fake`. It refuses a database that isn't on this machine, or whose
+name doesn't end in `_fake`.
+
+**Only the fake,** for tests that start the app themselves: run `pnpm fake:claude`, wait for
+`http://127.0.0.1:4010/health`, and start the app with `ANTHROPIC_BASE_URL=http://127.0.0.1:4010` and
+`ANTHROPIC_API_KEY=fake-key-for-local-use`. The fake refuses any other key. Forwarded emails need `next dev`: a production
+build reads them only from R2.
+
+The answers must fit the schemas in `src/features/extraction/items/schema.ts` and `src/features/trip-page/schema.ts`.
+`scripts/fake-claude/fake-claude.test.ts` checks them with the app's own code. It can't show whether the real API accepts a
+schema, or how well Claude reads something: that still takes `pnpm extract`.
 
 ## Docker
 

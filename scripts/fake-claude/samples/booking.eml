@@ -1,0 +1,17 @@
+From: Maya Example <maya@example.com>
+To: trip@example.com
+Subject: Fwd: Your invented booking
+Date: Fri, 01 Jan 2027 10:00:00 +0000
+Message-ID: <sample-booking@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Here are the hotel and the cooking class.
+
+---------- Forwarded message ----------
+Everything here is invented. The lines below are the fake Claude's format,
+described in the README under "Running without Claude".
+
+> stay: Hostal Ficticio | start=+20 15:00 | end=+23 11:00 | zone=Europe/Madrid | where=Calle Ejemplo 5, Cádiz | ref=SAMPLE-5501 | price=231.00 EUR | code=6180 | Breakfast=Included
+> activity: Cooking class | kind=cooking class | start=+21 11:00 | end=+21 14:00 | zone=Europe/Madrid | where=Calle Ejemplo 9, Cádiz | ref=SAMPLE-5502
