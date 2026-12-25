@@ -54,3 +54,7 @@ next-env.d.ts
 
 # real booking emails for `pnpm extract` (personal data: never commit)
 /fixtures/emails/
+
+# Claude Code: personal settings and worktrees (the rest of .claude/ is shared)
+/.claude/settings.local.json
+/.claude/worktrees/

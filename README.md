@@ -192,6 +192,18 @@ else uses the app.**
 When adding a line: log ids and field names, never a slug, address, token or an error's message (use
 `describeError`), and log a database change only once its transaction has committed.
 
+## Claude Code
+
+`.claude/` holds settings shared by everyone using [Claude Code](https://code.claude.com/docs) here:
+
+- **`settings.json`** lets the checks (`pnpm check` and its parts, `pnpm format`) and reading Dokploy logs run without
+  asking. Changing anything in Dokploy, and scripts that call Claude's API, ask first.
+- **`hooks/format.mjs`** runs Prettier on each file Claude edits.
+- **`/investigate-trip <link, slug or id>`** compares a production trip's logs with its stored rows and
+  explains what happened. It only reads.
+
+Personal overrides go in `.claude/settings.local.json` (gitignored).
+
 ## Stack
 
 - **Next.js 16** (App Router, React 19, TypeScript, Cache Components) — read the
